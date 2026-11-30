@@ -129,7 +129,7 @@ Orchestrates pytest for each changed agent project (`corto`, `lungo`, `recruiter
 
 ## test-reusable
 
-Runs `pytest` via `uv` for a single project directory and explicit path list. Before pytest it sources `scripts/lib/versions.sh` and exports `NODE_VERSION` and `UV_VERSION`, so the integration tests' `docker compose` calls can interpolate those build args.
+Runs `pytest` via `uv` for a single project directory and explicit path list. It sources `scripts/lib/versions.sh` only to read `UV_VERSION` for `astral-sh/setup-uv`. The integration tests' `docker compose` calls need no version setup, because the Dockerfiles carry generated defaults.
 
 | Input | Description |
 |-------|-------------|

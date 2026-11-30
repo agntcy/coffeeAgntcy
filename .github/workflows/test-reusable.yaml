@@ -46,18 +46,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # pytest starts docker compose, which interpolates NODE_VERSION and
-      # UV_VERSION. Later steps in this job inherit the exported pins. The
-      # uv pin is also a step output, which the setup-uv step reads because
-      # editors cannot see variables set through GITHUB_ENV.
-      - name: Export image build pins
+      # The setup-uv step below reads the uv pin from this step's output.
+      # Docker builds need no pin: the Dockerfiles carry generated defaults.
+      - name: Read the uv pin
         id: pins
         working-directory: ${{ github.workspace }}
         run: |
           # shellcheck source=scripts/lib/versions.sh
           . scripts/lib/versions.sh
-          echo "NODE_VERSION=${NODE_VERSION}" >> "$GITHUB_ENV"
-          echo "UV_VERSION=${UV_VERSION}" >> "$GITHUB_ENV"
           echo "UV_VERSION=${UV_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python

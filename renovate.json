@@ -139,7 +139,7 @@
     {
       "description": [
         "Group updates to the pinned tool versions in scripts/lib/versions.sh in a single PR.",
-        "Regenerate the pinned archive checksums (scripts/lib/checksums.txt), the npm tools' lockfile (scripts/lib/npm-tools/package-lock.json), and, when NODE_VERSION or UV_VERSION changes, the image digests plus the Node literals task versions:check compares, once per branch. Each command must also be allowed by the host's RENOVATE_ALLOWED_COMMANDS (see .github/workflows/renovate.yaml)."
+        "Regenerate the pinned archive checksums (scripts/lib/checksums.txt), the npm tools' lockfile (scripts/lib/npm-tools/package-lock.json), the OpenSpec skill stamps, and, through scripts/tools/sync_versions.bash (task versions:sync), every derived copy of NODE_VERSION and UV_VERSION: the Dockerfile ARG defaults, the image digests, the engines.node floors and the docs, once per branch. Each command must also be allowed by the host's RENOVATE_ALLOWED_COMMANDS (see .github/workflows/renovate.yaml)."
       ],
       "groupName": "Toolchain",
       "groupSlug": "toolchain",
@@ -151,8 +151,7 @@
           "scripts/tools/update_checksums.bash",
           "scripts/tools/update_npm_lock.bash",
           "scripts/tools/update_openspec_skills.bash",
-          "scripts/tools/update_node_version.bash",
-          "scripts/tools/update_uv_image.bash"
+          "scripts/tools/sync_versions.bash"
         ],
         "executionMode": "branch",
         "fileFilters": [
@@ -196,7 +195,7 @@
     },
     {
       "description": [
-        "docker/Dockerfile.ui takes its Node tag from ARG NODE_VERSION (scripts/lib/versions.sh). The dockerfile manager substitutes an empty ARG and would rewrite the FROM line into a numeric tag. The digest is refreshed by scripts/tools/update_node_version.bash when NODE_VERSION changes. This rule is last so a vulnerability alert does not re-enable that rewrite."
+        "docker/Dockerfile.ui takes its Node tag from ARG NODE_VERSION, whose default is generated from scripts/lib/versions.sh by scripts/tools/sync_versions.bash. The dockerfile manager resolves that default into the FROM line and would open its own Node bump, or rewrite the line into a numeric tag. The default and the digest are refreshed by sync_versions.bash when NODE_VERSION changes. This rule is last so a vulnerability alert does not re-enable that rewrite."
       ],
       "enabled": false,
       "matchFileNames": [
@@ -208,7 +207,7 @@
     },
     {
       "description": [
-        "docker/Dockerfile.python-agent takes its uv tag from ARG UV_VERSION (scripts/lib/versions.sh). The dockerfile manager substitutes an empty ARG and would rewrite that FROM line into a numeric tag. The digest is refreshed by scripts/tools/update_uv_image.bash when UV_VERSION changes. This rule matches the astral/uv package only, so the dir-ctl and dir-mcp FROM lines in the same file stay managed. This rule is last so a vulnerability alert does not re-enable that rewrite."
+        "docker/Dockerfile.python-agent takes its uv tag from ARG UV_VERSION, whose default is generated from scripts/lib/versions.sh by scripts/tools/sync_versions.bash. The dockerfile manager resolves that default into the FROM line and would open its own uv bump, or rewrite that line into a numeric tag. The default and the digest are refreshed by sync_versions.bash when UV_VERSION changes. This rule matches the astral/uv package only, so the dir-ctl and dir-mcp FROM lines in the same file stay managed. This rule is last so a vulnerability alert does not re-enable that rewrite."
       ],
       "enabled": false,
       "matchFileNames": [

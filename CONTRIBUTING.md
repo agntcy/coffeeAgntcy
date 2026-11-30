@@ -160,12 +160,14 @@ workflow.
 #### Tool versions
 
 Every tool install reads its pin from `scripts/lib/versions.sh`
-(`task versions:check`). Node and uv image builds take `NODE_VERSION`
-and `UV_VERSION` as build arguments. The Python test workflow exports
-both pins before pytest, so Compose interpolation in the integration
-tests succeeds. Helm CI reads `HELM_VERSION`.
-`task tools:sync-node` and `task tools:sync-uv` rewrite the digests
-those images cannot read from the shell. The map of every pin is
+(`task versions:check`). The Node and uv image Dockerfiles carry
+`ARG NODE_VERSION` and `ARG UV_VERSION` defaults that
+`task versions:sync` generates from `versions.sh`, so an image build
+needs no setup and no compose file or workflow passes a version build
+argument. Helm CI reads `HELM_VERSION`. `task versions:sync` also
+rewrites the digests, `engines.node` floors, and doc sentences those
+consumers cannot read from the shell, and `task versions:check` fails
+when any of them drift. The map of every pin is
 [`docs/tool-versions.md`](/docs/tool-versions.md). See
 [`.agents/rules/quality/version-sync.md`](/.agents/rules/quality/version-sync.md)
 for the full rule. Runs as part of `task check:all` and the `Checks`

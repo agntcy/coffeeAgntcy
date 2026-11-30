@@ -3,8 +3,8 @@ name: checking-version-sync
 description: >-
   Runs task versions:check to confirm every versions.sh pin is the only
   copy of that tool. Use when changing a pin, a Node or uv install,
-  docker/Dockerfile.ui, docker/Dockerfile.python-agent, a frontend
-  engines field, or a doc that states the Node version.
+  docker/Dockerfile.ui, docker/Dockerfile.python-agent, a compose build,
+  a frontend engines field, or a doc that states the Node version.
 ---
 
 # Checking version sync
@@ -28,11 +28,15 @@ for the underlying rule.
 
 ```
 - [ ] 1. Run: task versions:check
-- [ ] 2. For a hardcoded node-version, FROM node tag, or compose
-        NODE_VERSION value, delete the literal and read NODE_VERSION
-        (source scripts/lib/versions.sh, or pass the build-arg)
-- [ ] 3. For a digest, engines.node floor, or doc sentence that disagrees
-        with NODE_VERSION, run: task tools:sync-node
+- [ ] 2. For a hardcoded node-version or FROM node tag, delete the
+        literal and read NODE_VERSION (source scripts/lib/versions.sh in
+        a workflow, or ${NODE_VERSION} in a Dockerfile). For a compose
+        build or workflow build-args block that "passes NODE_VERSION" or
+        "passes UV_VERSION as a build arg", delete that line: the
+        Dockerfile ARG default is the version.
+- [ ] 3. For an ARG default, marker line, image digest, digest record,
+        engines.node floor, or doc sentence that "differs from what task
+        versions:sync would write", run: task versions:sync
         Review the new digest against
         docker buildx imagetools inspect node:<NODE_VERSION>-alpine
 - [ ] 4. For a numeric uv tag, a Helm version literal, a lockfile
@@ -42,25 +46,20 @@ for the underlying rule.
         reports "outside scripts/setup.sh" or an action that installs
         actionlint, bats, shellcheck, shfmt, or task, replace the action
         or install line with a task command (scripts/setup.sh installs
-        the tool at its pin). For a test-reusable.yaml message that it
-        does not source versions.sh or export NODE_VERSION or
-        UV_VERSION, restore the "Export image build pins" step in
-        .github/workflows/test-reusable.yaml (a comment copy of it does
-        not count). For a setup-uv step that reports
-        "without passing UV_VERSION", export UV_VERSION from
-        scripts/lib/versions.sh into $GITHUB_ENV and pass
-        version: ${{ env.UV_VERSION }}. For the uv digest, run:
-        task tools:sync-uv
+        the tool at its pin). For a setup-uv step that reports
+        "without passing UV_VERSION", read UV_VERSION from
+        scripts/lib/versions.sh into a step output and pass
+        version: ${{ steps.<id>.outputs.UV_VERSION }}. For a uv digest
+        or ARG default, run: task versions:sync
 - [ ] 5. Re-run task versions:check to confirm it's clean
 ```
 
 ## Notes
 
-- `source scripts/env.sh` exports `NODE_VERSION` and `UV_VERSION` for
-  local image builds. It does not export the other pins.
-- `.github/workflows/test-reusable.yaml` sources `scripts/lib/versions.sh`
-  and exports those two pins before pytest. `task versions:check` fails
-  when that export is missing or is a literal.
-- `task tools:sync-node` does not talk to the registry when
-  `scripts/lib/node-image.txt` already records the current `NODE_VERSION`
-  and the consumers already agree.
+- Image builds need no setup. `scripts/env.sh` only puts `.tools/*` on
+  `PATH` and exports no pin.
+- `task versions:check` runs `scripts/tools/sync_versions.bash --check`
+  for every derived copy. It compares against what a sync would write,
+  needs no network, and never changes a file.
+- `task versions:sync` does not talk to the registry when each digest
+  record already names its current pin and the consumers already agree.

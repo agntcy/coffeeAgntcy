@@ -11,37 +11,30 @@ flowchart TD
     assets --> checksums["scripts/lib/checksums.txt"]
     checksums --> toolsnode[".tools/node"]
 
-    pin --> envsh["2 scripts/env.sh"]
-    envsh --> compose["corto/docker-compose.yaml and lungo/docker-compose.yaml"]
-    compose --> dockerfile["4 docker/Dockerfile.ui"]
-
-    pin --> feci["3 .github/workflows/fe-ci.yaml"]
+    pin --> feci["2 .github/workflows/fe-ci.yaml"]
     feci --> setupnode["actions/setup-node"]
 
-    push[".github/workflows/docker-build-push.yaml"] --> reusable[".github/workflows/docker-build-reusable.yaml"]
-    pin --> reusable
-    reusable --> dockerfile
-
-    pin --> byhand["5 Taskfile.yaml: tools:checksums, then tools:sync-node"]
-    pin --> reno["5 renovate.json bumps the pin"]
+    pin --> byhand["4 Taskfile.yaml: tools:checksums, then versions:sync"]
+    pin --> reno["4 renovate.json bumps the pin"]
     reno --> allow[".github/workflows/renovate.yaml"]
-    byhand --> updsum["6 scripts/tools/update_checksums.bash"]
+    byhand --> updsum["5 scripts/tools/update_checksums.bash"]
     allow --> updsum
     updsum --> checksums
-    byhand --> updsync["6 scripts/tools/update_node_version.bash"]
-    allow --> updsync
-    updsync --> image["scripts/lib/node-image.txt"]
+    byhand --> sync["5 scripts/tools/sync_versions.bash"]
+    allow --> sync
+    sync --> image["scripts/lib/node-image.txt"]
+    sync --> dockerfile["3 docker/Dockerfile.ui: ARG default and @sha256"]
     image --> dockerfile
-    updsync --> engines["frontend package.json and package-lock.json, both apps"]
-    updsync --> docs["TUTORIAL.md, both app READMEs, both frontend READMEs"]
+    sync --> engines["frontend package.json and package-lock.json, both apps"]
+    sync --> docs["TUTORIAL.md, both app READMEs, both frontend READMEs"]
 
-    pin --> checker["7 scripts/checks/check_versions.bash"]
+    compose["corto and lungo docker-compose.yaml"] --> dockerfile
+    reusable[".github/workflows/docker-build-reusable.yaml"] --> dockerfile
+
+    pin --> checker["6 scripts/checks/check_versions.bash"]
     toolsnode --> checker
     setupnode --> checker
-    dockerfile --> checker
-    image --> checker
-    engines --> checker
-    docs --> checker
+    sync -->|"--check, offline"| checker
     checker --> allchecks["scripts/checks/check_all.bash"]
     allchecks --> checksci[".github/workflows/checks.yaml"]
 ```
@@ -56,47 +49,48 @@ flowchart TD
 
 `scripts/lib/assets.sh` turns `NODE_VERSION` into the nodejs.org tarball URL. `scripts/lib/checksums.txt` must already contain that URL's SHA-256. `scripts/setup.sh` refuses the download otherwise, then unpacks it into `.tools/node`.
 
-## 2. Export it for local builds
+`scripts/env.sh` only puts `.tools/node/bin` and the other tool directories on `PATH`. It exports no version, and no image build needs it.
 
-`scripts/env.sh` sources `scripts/lib/versions.sh` and exports `NODE_VERSION` and `UV_VERSION`. It puts `.tools/node/bin` on `PATH`. Local UI builds start here: `source scripts/env.sh`. The uv image path is in [tool-versions.md](tool-versions.md).
-
-## 3. Frontend CI
+## 2. Frontend CI
 
 `.github/workflows/fe-ci.yaml` sources `scripts/lib/versions.sh` and passes the value to `actions/setup-node`.
 
-## 4. UI image
+## 3. UI image
 
-These callers pass the same variable in. `docker/Dockerfile.ui` takes `ARG NODE_VERSION` with no default and uses it in `FROM node:${NODE_VERSION}-alpine@<digest>`. A build with the arg unset fails.
+`docker/Dockerfile.ui` declares `ARG NODE_VERSION=<pin>` before the first `FROM`, with the comment `# managed by task versions:sync` on the line above it, and uses it in `FROM node:${NODE_VERSION}-alpine@<digest>`. Nobody edits that default by hand. Step 5 writes it from `versions.sh`, like the digest.
 
-- Local: `coffeeAGNTCY/coffee_agents/corto/docker-compose.yaml` and `coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml` pass `${NODE_VERSION}` from the environment set in step 2.
-- CI image build: `.github/workflows/docker-build-push.yaml` calls `.github/workflows/docker-build-reusable.yaml`, which sources `scripts/lib/versions.sh` and adds the build-arg only when the dockerfile is `docker/Dockerfile.ui`.
-- Python tests: `.github/workflows/test-reusable.yaml` sources `scripts/lib/versions.sh` and exports `NODE_VERSION` before pytest. The integration tests run `docker compose`, which interpolates the UI build arg from that environment.
+No caller passes the version in, so a plain `docker compose build` or `docker build` works with nothing sourced:
 
-The `@sha256:` on that `FROM` line is not the variable. Step 6 writes it.
+- Local: `coffeeAGNTCY/coffee_agents/corto/docker-compose.yaml` and `coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml` pass no `NODE_VERSION`.
+- CI image build: `.github/workflows/docker-build-push.yaml` calls `.github/workflows/docker-build-reusable.yaml`, which passes no `NODE_VERSION` either.
+- Python tests: the integration tests run `docker compose`, which builds with the same default.
 
-## 5. Bump
+A build arg would be a second copy of the version, so the check fails any compose `build:` block or workflow `build-args:` that passes one.
+
+## 4. Bump
 
 Change `NODE_VERSION` only in `scripts/lib/versions.sh`.
 
-By hand, run `task tools:checksums` and then `task tools:sync-node` (`Taskfile.yaml`).
+By hand, run `task tools:checksums` and then `task versions:sync` (`Taskfile.yaml`).
 
-Renovate does the same on a branch. `renovate.json` (`customManagers`) bumps the pin. Its toolchain `postUpgradeTasks` runs `scripts/tools/update_checksums.bash` and `scripts/tools/update_node_version.bash`. `.github/workflows/renovate.yaml` allowlists those commands. The same `renovate.json` disables the dockerfile manager for `docker/Dockerfile.ui`, so Renovate does not replace `${NODE_VERSION}` with a number.
+Renovate does the same on a branch. `renovate.json` (`customManagers`) bumps the pin. Its toolchain `postUpgradeTasks` runs `scripts/tools/update_checksums.bash` and `scripts/tools/sync_versions.bash`. `.github/workflows/renovate.yaml` allowlists those commands. The same `renovate.json` disables the dockerfile manager for `docker/Dockerfile.ui`, so Renovate does not open its own Node bump from the `ARG` default or rewrite `${NODE_VERSION}` into a number.
 
-## 6. Rewrite the copies that cannot source the pin
+## 5. Rewrite the copies that cannot source the pin
 
 `scripts/tools/update_checksums.bash` (`task tools:checksums`) refreshes `scripts/lib/checksums.txt`, which step 1 requires for the new tarball.
 
-`scripts/tools/update_node_version.bash` (`task tools:sync-node`) reads `NODE_VERSION`. If `scripts/lib/node-image.txt` is missing or names another version, it fetches the `node:<version>-alpine` manifest-list digest. It then writes:
+`scripts/tools/sync_versions.bash` (`task versions:sync`) reads `NODE_VERSION`. If `scripts/lib/node-image.txt` is missing or names another version, it fetches the `node:<version>-alpine` manifest-list digest. It then writes:
 
 - `scripts/lib/node-image.txt` (version and digest)
+- the `ARG NODE_VERSION=<pin>` default and its marker line in `docker/Dockerfile.ui`
 - the `@sha256:` in `docker/Dockerfile.ui`
 - the root `engines.node` floor (`>=` plus the pin) in `coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package.json`, `coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package-lock.json`, `coffeeAGNTCY/coffee_agents/lungo/frontend/package.json`, and `coffeeAGNTCY/coffee_agents/lungo/frontend/package-lock.json`
 - the Node.js sentence in `TUTORIAL.md`, `coffeeAGNTCY/coffee_agents/corto/README.md`, `coffeeAGNTCY/coffee_agents/lungo/README.md`, `coffeeAGNTCY/coffee_agents/corto/exchange/frontend/README.md`, and `coffeeAGNTCY/coffee_agents/lungo/frontend/README.md`
 
-If `scripts/lib/node-image.txt` already records this `NODE_VERSION` and those files already agree, the script exits without contacting the registry.
+The same script handles the uv image, so one run refreshes both pins. If every record already names its pin and those files already agree, it exits without contacting the registry.
 
-## 7. Check
+## 6. Check
 
-`scripts/checks/check_versions.bash` (`task versions:check` in `Taskfile.yaml`) reads `scripts/lib/versions.sh` and fails when any install in steps 1 to 4 uses a literal, or when `scripts/lib/node-image.txt`, the digest, the engine floors, or the doc sentences disagree with `NODE_VERSION`. The same script also checks the other pins in `versions.sh`.
+`scripts/checks/check_versions.bash` (`task versions:check` in `Taskfile.yaml`) reads `scripts/lib/versions.sh` and fails when an install in steps 1 to 3 uses a literal, or when a build passes the version as a build arg. For the copies step 5 writes, it runs `scripts/tools/sync_versions.bash --check`. That mode builds what a sync would write in a temp directory, compares it with the committed files, names each file that differs, and tells the reader to run `task versions:sync`. It never writes to the repo and never uses the network, so a stale digest record is caught offline. The same script also checks the other pins in `versions.sh`.
 
 `scripts/checks/check_all.bash` runs that check. `.github/workflows/checks.yaml` runs `task check:all`.

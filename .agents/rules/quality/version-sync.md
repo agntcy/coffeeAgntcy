@@ -2,11 +2,12 @@
 name: version-sync
 description: >-
   Every pin in scripts/lib/versions.sh is the only copy of that tool.
-  Installs read it. Image digests and other literals that cannot read the
-  variable are rewritten from it and checked by task versions:check. Apply
-  when changing a pin, a Node or uv install, docker/Dockerfile.ui,
-  docker/Dockerfile.python-agent, a frontend engines field, or a doc that
-  states the Node version.
+  Installs read it. Dockerfile ARG defaults, image digests, and other
+  literals that cannot read the variable are generated from it by
+  task versions:sync and checked by task versions:check. Apply when
+  changing a pin, a Node or uv install, docker/Dockerfile.ui,
+  docker/Dockerfile.python-agent, a compose build, a frontend engines
+  field, or a doc that states the Node version.
 ---
 
 # Version sync
@@ -22,15 +23,19 @@ Node.js version this repo pins. Every install reads that variable:
 - Frontend CI
   ([`.github/workflows/fe-ci.yaml`](../../../.github/workflows/fe-ci.yaml))
   sources the file and passes the value to `actions/setup-node`.
-- [`docker/Dockerfile.ui`](../../../docker/Dockerfile.ui) takes
-  `ARG NODE_VERSION` with no default. The corto and lungo UI services, and
-  [`.github/workflows/docker-build-reusable.yaml`](../../../.github/workflows/docker-build-reusable.yaml),
-  pass it. A build without it fails.
+- [`docker/Dockerfile.ui`](../../../docker/Dockerfile.ui) declares
+  `ARG NODE_VERSION=<NODE_VERSION>` before its `FROM`, with
+  `# managed by task versions:sync` on the line above. A human never
+  edits that default. No compose file and no workflow passes
+  `NODE_VERSION` as a build arg, so a plain `docker compose build` works
+  with nothing sourced.
 
 Consumers that cannot read a shell variable match the same pin.
-[`task tools:sync-node`](../../../Taskfile.yaml) rewrites them from
+[`task versions:sync`](../../../Taskfile.yaml) rewrites them from
 `NODE_VERSION`:
 
+- The `ARG NODE_VERSION` default and its marker line in
+  `docker/Dockerfile.ui`.
 - [`scripts/lib/node-image.txt`](../../../scripts/lib/node-image.txt) and
   the `@sha256:` in `docker/Dockerfile.ui` are the manifest-list digest of
   `node:<NODE_VERSION>-alpine`. Docker pulls by digest, so a tag change
@@ -43,15 +48,23 @@ Consumers that cannot read a shell variable match the same pin.
 `task versions:check`
 ([`scripts/checks/check_versions.bash`](../../../scripts/checks/check_versions.bash))
 fails when any of those drift. It has one function per pin in
-`versions.sh`, and it runs inside `task check:all`.
+`versions.sh`, and it runs inside `task check:all`. For the copies
+`versions:sync` writes it runs
+[`scripts/tools/sync_versions.bash --check`](../../../scripts/tools/sync_versions.bash),
+which builds the expected files in a temp directory, compares them with
+the committed ones, names each file that differs, and never writes or
+uses the network. The writer and the checker are one script, so they
+cannot disagree.
 
 The same check covers the other pins. The map of every pin is [docs/tool-versions.md](../../../docs/tool-versions.md), and the Node procedure is [docs/node-version.md](../../../docs/node-version.md).
 
-- `docker/Dockerfile.python-agent` takes `ARG UV_VERSION` with no default.
-  `scripts/lib/uv-image.txt` and the `@sha256:` on that `FROM` line are
-  the manifest-list digest of
-  `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. `task tools:sync-uv`
-  rewrites them. `python3.13-trixie-slim` stays a literal.
+- `docker/Dockerfile.python-agent` declares
+  `ARG UV_VERSION=<UV_VERSION>` before its first `FROM`, under the same
+  marker line. `scripts/lib/uv-image.txt` and the `@sha256:` on that
+  `FROM` line are the manifest-list digest of
+  `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. `task versions:sync`
+  rewrites the default and the digest. `python3.13-trixie-slim` stays a
+  literal.
 - Helm CI
   ([`.github/workflows/helm-package-reusable.yaml`](../../../.github/workflows/helm-package-reusable.yaml))
   sources `HELM_VERSION` and passes it without the leading `v`. Only the
@@ -63,11 +76,13 @@ The same check covers the other pins. The map of every pin is [docs/tool-version
   `UV_VERSION` from `scripts/lib/versions.sh` first. A step with no
   `version:` input or a literal one fails the check, because the action
   would install its own choice of uv.
-- Python tests
-  ([`.github/workflows/test-reusable.yaml`](../../../.github/workflows/test-reusable.yaml))
-  source `scripts/lib/versions.sh` and export `NODE_VERSION` and
-  `UV_VERSION` before pytest. The integration tests run `docker compose`,
-  which reads those variables.
+- No compose `build:` block, and no workflow `build-args:` or
+  `extra_build_args:` block, passes `NODE_VERSION` or `UV_VERSION`, as a
+  map entry, a list item, quoted or bare. The value would be a second
+  copy of the Dockerfile default. The message names the line that opens
+  the block. A workflow job that happens to be called `build:` is not a
+  block, and a pin named outside a build block (for example under
+  `environment:`) is not a build arg.
 - The npm tools lockfile records `OPENSPEC_VERSION` and
   `RENOVATE_VERSION`. Each OpenSpec skill `generatedBy` stamp equals
   `OPENSPEC_VERSION`. After an openspec bump, `task tools:sync-openspec`
@@ -123,23 +138,28 @@ does not:
   the action name count. Every workflow is scanned, and so is any
   `HELM_VERSION` or `NODE_VERSION` literal assignment. A version manager
   install (`nvm install 20.1.0`) at a literal fails.
-- Every compose `build:` block that names `docker/Dockerfile.ui` or
-  `docker/Dockerfile.python-agent` passes its build arg as
-  `${VAR:?...}`, so a service that leaves it out is named. A default
-  (`:-`, `:=`) or a literal fails. The message is
-  `run: source "$(git rev-parse --show-toplevel)/scripts/env.sh"`, which
-  works from any directory. Docs that run `docker compose` or the
-  integration tests tell the reader to run that line first.
+- A compose service that builds one of the two generated Dockerfiles and
+  passes no version arg is fine. The Dockerfile default supplies it.
 - Any `FROM node:` or `image: node:` line (with `--platform` flags, a
   `docker.io/library/` prefix, or quotes) must use `${NODE_VERSION}`.
-  Only `docker/Dockerfile.ui` must carry the digest in
+  Only `docker/Dockerfile.ui` carries the digest in
   `scripts/lib/node-image.txt`, because another Node variant has its own.
+  The sync check requires that digest, and a digest-pinned `FROM node:`
+  line, in `docker/Dockerfile.ui`.
+- A generated `ARG NODE_VERSION=<pin>` or `ARG UV_VERSION=<pin>` line is
+  not a literal install, but only when the marker line is directly above
+  it. The same line under any other comment still fails, and so does a
+  default that is not the current pin.
 - The root `engines.node` floor is the first one in a lockfile, before
   any `node_modules/` entry. A root entry with no `>=` floor is an error,
-  never a dependency's floor.
+  never a dependency's floor. The sync check reads it that way.
+- A derived file is compared byte for byte, so a hand edit of a digest
+  record (including its header comment) is a difference. Run
+  `task versions:sync` to put it back.
 - Every OpenSpec skill has a `generatedBy` stamp, quoted or not.
-- The two digest generators accept only a manifest list or an OCI index,
-  read from the last response, and refuse a single-platform manifest.
+- The generator accepts a digest only from a manifest list or an OCI
+  index, read from the last response, and refuses a single-platform
+  manifest.
 - A change to `scripts/lib/versions.sh` alone runs the Helm and image
   build workflows on a pull request, because both list it in their path
   filters.
@@ -148,14 +168,16 @@ Renovate's dockerfile manager is disabled for the `astral/uv` package in
 `docker/Dockerfile.python-agent` only. The dir-ctl and dir-mcp `FROM`
 lines in that file stay managed. A `UV_VERSION` bump still refreshes the
 digest: the toolchain post-upgrade tasks run
-`scripts/tools/update_uv_image.bash`.
+`scripts/tools/sync_versions.bash`.
 
-Renovate's dockerfile manager substitutes an empty `ARG NODE_VERSION` and
-would rewrite the `FROM` line, so `docker/Dockerfile.ui` is disabled for
-that manager in
+Renovate's dockerfile manager would resolve the generated `ARG` default
+into the `FROM` line and open its own bump, or rewrite the line into a
+number, so `docker/Dockerfile.ui` is disabled for that manager in
 [`renovate.json`](../../../renovate.json). A `NODE_VERSION` bump still
-refreshes the digest: the toolchain post-upgrade tasks run
-`scripts/tools/update_node_version.bash`.
+refreshes the default and the digest: the toolchain post-upgrade tasks run
+`scripts/tools/sync_versions.bash`, which `RENOVATE_ALLOWED_COMMANDS` in
+[`.github/workflows/renovate.yaml`](../../../.github/workflows/renovate.yaml)
+allows.
 
 `docker/Dockerfile.python-agent` does not install Node. The check fails if
 a Dockerfile or workflow starts installing a different version. It does
@@ -172,15 +194,16 @@ copies that can read it. The check keeps the copies that cannot.
 
 - Change `NODE_VERSION` only in `scripts/lib/versions.sh`. Then run
   `task tools:checksums` (the Node tarball hashes) and
-  `task tools:sync-node`, and review the digest against
+  `task versions:sync`, and review the digest against
   `docker buildx imagetools inspect node:<version>-alpine`. Then run
   `task versions:check`.
 - Do not put a Node version literal in a workflow `node-version:`, a
-  `FROM node:` tag, or a compose `NODE_VERSION` value.
-- After bumping `UV_VERSION`, run `task tools:sync-uv`, and review the
+  `FROM node:` tag, or a build arg, and do not edit a generated `ARG`
+  default by hand.
+- After bumping `UV_VERSION`, run `task versions:sync`, and review the
   digest against
   `docker buildx imagetools inspect astral/uv:<version>-python3.13-trixie-slim`.
   Then run `task versions:check`.
-- `source scripts/env.sh` before a local UI or Python agent image build.
-  It exports `NODE_VERSION` and `UV_VERSION`, and no other pin.
+- An image build needs no setup. `scripts/env.sh` is only for putting
+  `.tools/*` on `PATH`, and it exports no pin.
 - See the `checking-version-sync` skill for the check workflow.

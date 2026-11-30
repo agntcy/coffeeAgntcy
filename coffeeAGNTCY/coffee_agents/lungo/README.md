@@ -477,13 +477,7 @@ For advanced observability of your multi-agent system, integrate the [Observe SD
 
 #### Option 1: Docker Compose (Recommended)
 
-Every `docker compose` command (including `down` and infra-only `up`) needs the pinned image versions in the environment. Run this once per shell, from anywhere in the repo:
-
-```sh
-source "$(git rev-parse --show-toplevel)/scripts/env.sh"
-```
-
-Then, from **`lungo/`**, run:
+From **`lungo/`**, run:
 
 ```sh
 docker compose up --build

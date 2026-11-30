@@ -1,11 +1,12 @@
 # Copyright AGNTCY Contributors (https://github.com/agntcy)
 # SPDX-License-Identifier: Apache-2.0
 
-# UV_VERSION is required. Callers pass the pin from scripts/lib/versions.sh.
-# Declared before the first FROM so the uv base stage can read it. There is
-# no default: a build without the arg fails instead of picking a second copy
-# of the version. python3.13-trixie-slim is not a pin.
-ARG UV_VERSION
+# The default below is generated from UV_VERSION in scripts/lib/versions.sh.
+# Do not edit it by hand: change versions.sh and run task versions:sync.
+# Declared before the first FROM so the uv base stage can read it.
+# python3.13-trixie-slim is not a pin.
+# managed by task versions:sync
+ARG UV_VERSION=0.12.23
 
 # dirctl (only fetched when referenced by agent-with-dirctl)
 FROM ghcr.io/agntcy/dir-ctl:v1.8.0@sha256:a6cd66961f89ee0b4cc768996b6f621d6424a7059c8571c8faa2489c55218c4e AS dirctl

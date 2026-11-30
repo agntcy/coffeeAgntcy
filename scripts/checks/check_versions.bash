@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Fails when any pin in scripts/lib/versions.sh has a second copy: a
-# literal Node, uv, or Helm install, an image digest, an engines.node
-# floor, a doc sentence, an npm lockfile version, or an OpenSpec skill
-# stamp that disagrees, an install of a setup.sh-only tool outside
-# scripts/setup.sh, or a scripts/lib/checksums.txt that does not hold
-# exactly one checksum per archive URL the pins produce.
+# literal Node, uv, or Helm install, a derived copy of the Node or uv pin
+# that is out of date, an npm lockfile version or an OpenSpec skill stamp
+# that disagrees, an install of a setup.sh-only tool outside
+# scripts/setup.sh, a compose or workflow build that passes NODE_VERSION
+# or UV_VERSION as a build arg, or a scripts/lib/checksums.txt that does
+# not hold exactly one checksum per archive URL the pins produce.
 #
 # One function per versions.sh pin. Node, uv, Helm, the npm tools, the
 # OpenSpec skill stamps, and the tools that are installed only by setup.sh.
-# check_pytest_pins covers the Python test workflow, which exports both
-# NODE_VERSION and UV_VERSION for docker compose.
+# The derived copies of the Node and uv pins (the Dockerfile ARG defaults
+# and their marker lines, the image digests and records, the engines.node
+# floors, and the doc sentences) are owned by scripts/tools/sync_versions.bash.
+# check_synced runs its offline --check mode instead of repeating that
+# logic here, so the writer and the checker cannot disagree.
 #
 # Usage: scripts/checks/check_versions.bash
 set -euo pipefail
@@ -21,30 +25,15 @@ cd "$REPO_ROOT"
 # shellcheck source=scripts/lib/versions.sh
 source "$REPO_ROOT/scripts/lib/versions.sh"
 
-NODE_IMAGE_FILE="scripts/lib/node-image.txt"
-UV_IMAGE_FILE="scripts/lib/uv-image.txt"
+SYNC_GENERATOR="scripts/tools/sync_versions.bash"
 HELM_WORKFLOW=".github/workflows/helm-package-reusable.yaml"
 NPM_LOCK="scripts/lib/npm-tools/package-lock.json"
-# Literal markdown backticks, and the ${NODE_VERSION} text callers write.
-# Neither is a shell expansion. shellcheck disable applies to the next command.
-# shellcheck disable=SC2016
-MARKER='(`NODE_VERSION` in `scripts/lib/versions.sh`)'
+# The text a Dockerfile writes. Not a shell expansion. shellcheck disable
+# applies to the next command.
 # shellcheck disable=SC2016
 NODE_EXPANSION='${NODE_VERSION}'
-DOC_FILES=(
-    "TUTORIAL.md"
-    "coffeeAGNTCY/coffee_agents/corto/README.md"
-    "coffeeAGNTCY/coffee_agents/lungo/README.md"
-    "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/README.md"
-    "coffeeAGNTCY/coffee_agents/lungo/frontend/README.md"
-)
-
-ENGINE_FILES=(
-    "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package.json"
-    "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package-lock.json"
-    "coffeeAGNTCY/coffee_agents/lungo/frontend/package.json"
-    "coffeeAGNTCY/coffee_agents/lungo/frontend/package-lock.json"
-)
+# The comment the generator writes above each managed ARG default.
+ARG_MARKER='# managed by task versions:sync'
 
 failed=0
 
@@ -127,59 +116,21 @@ check_action_version_input() {
     ' "$file")
 }
 
-first_node_semver() {
-    local file="$1" line
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        # The install sentence has Node.js, a semver, and " or higher". An
-        # earlier versionless Node.js mention is not the sentence.
-        if [[ "$line" == *"Node.js"* && "$line" == *" or higher"* && "$line" =~ [0-9]+\.[0-9]+\.[0-9]+ ]]; then
-            printf '%s' "${BASH_REMATCH[0]}"
-            return 0
-        fi
-    done <"$file"
-    return 1
-}
-
-first_node_engine() {
-    local file="$1" line
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        # The root floor comes before the first dependency. Past that point
-        # a match would be a dependency's engines.node, not ours.
-        [[ "$line" == *'"node_modules/'* ]] && return 1
-        if [[ "$line" =~ \"node\":[[:space:]]*\"(>=[0-9]+\.[0-9]+\.[0-9]+)\" ]]; then
-            printf '%s' "${BASH_REMATCH[1]}"
-            return 0
-        fi
-    done <"$file"
-    return 1
-}
-
-read_record() {
-    RECORD_VERSION=""
-    RECORD_DIGEST=""
-    [[ -f "$NODE_IMAGE_FILE" ]] || {
-        report "$NODE_IMAGE_FILE is missing"
-        return 1
-    }
-    local line count=0 version digest
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ "$line" =~ ^# ]] && continue
-        [[ -z "$line" ]] && continue
-        if [[ "$line" =~ ^([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]+(sha256:[0-9a-f]{64})$ ]]; then
-            version="${BASH_REMATCH[1]}"
-            digest="${BASH_REMATCH[2]}"
-            count=$((count + 1))
-        else
-            report "$NODE_IMAGE_FILE has a line that is not '<version> sha256:<64-hex>': $line"
-            return 1
-        fi
-    done <"$NODE_IMAGE_FILE"
-    if [[ "$count" -ne 1 ]]; then
-        report "$NODE_IMAGE_FILE must contain exactly one digest line"
-        return 1
+# Runs the generator's offline --check mode and reports each line it
+# prints. It covers every derived copy of the Node and uv pins: the
+# Dockerfile ARG defaults and marker lines, the digest records and the
+# @sha256: pins, the engines.node floors, and the doc sentences.
+check_synced() {
+    local out line
+    if [[ ! -x "$SYNC_GENERATOR" ]]; then
+        report "$SYNC_GENERATOR is missing or not executable"
+        return 0
     fi
-    RECORD_VERSION="$version"
-    RECORD_DIGEST="$digest"
+    if ! out="$("$SYNC_GENERATOR" --check 2>&1)"; then
+        while IFS= read -r line; do
+            [[ -n "$line" ]] && report "$line"
+        done <<<"$out"
+    fi
 }
 
 check_workflows() {
@@ -206,8 +157,11 @@ check_workflows() {
     done < <(find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -not -path '*/node_modules/*' | sort)
 }
 
+# Every node image must take its tag from ${NODE_VERSION}, never a
+# numeric tag. The UI image must exist. Its digest and the ARG default
+# behind ${NODE_VERSION} are derived copies, checked by check_synced.
 check_images() {
-    local digest="$1" file line found
+    local file line found
     # FROM may carry flags (--platform=...) and a registry prefix, and a
     # compose image: line may be quoted.
     local node_image_re='^[[:space:]]*([Ff][Rr][Oo][Mm][[:space:]]+(--[^[:space:]]+[[:space:]]+)*|image:[[:space:]]*["'\'']?)(docker\.io/)?(library/)?node[:@]'
@@ -222,18 +176,6 @@ check_images() {
             elif [[ "$line" != *"$NODE_EXPANSION"* ]]; then
                 report "$file has a node image that does not use ${NODE_EXPANSION}"
             fi
-            # Only the UI image carries the recorded Alpine digest. Another
-            # Node image (a different variant) has its own digest, and
-            # pins:check already requires it to be immutable.
-            if [[ "${file#./}" == "docker/Dockerfile.ui" ]]; then
-                if [[ "$line" =~ @(sha256:[0-9a-f]{64}) ]]; then
-                    if [[ "${BASH_REMATCH[1]}" != "$digest" ]]; then
-                        report "$file digest ${BASH_REMATCH[1]} does not match $NODE_IMAGE_FILE ($digest)"
-                    fi
-                else
-                    report "$file node image has no @sha256 digest"
-                fi
-            fi
         done <"$file"
         if [[ "${file#./}" == "docker/Dockerfile.ui" && "$found" -eq 0 ]]; then
             report "docker/Dockerfile.ui does not install node from NODE_VERSION"
@@ -241,74 +183,44 @@ check_images() {
     done < <(find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.Dockerfile' -o -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose.yml' -o -name 'compose.yaml' \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.tools/*' | sort)
 }
 
-# check_compose_args <file> <dockerfile> <VAR>
-# Every build: block of a compose file that names <dockerfile> must pass
-# <VAR> as a build arg through ${VAR:?...}, so a missing variable fails
-# the build instead of falling back to a second copy. A default (:- or
-# :=) or a literal anywhere in the file's active lines fails too. Blocks
-# are matched one by one, so a service that leaves the arg out is named
-# even when another service in the same file has it.
-check_compose_args() {
-    local file="$1" dockerfile="$2" var="$3" msg
-    has_active "$file" F "$dockerfile" || return 0
-    if has_active "$file" E "\\\$\\{${var}:?[-=]|${var}[[:space:]]*[=:][[:space:]]*[\"']?v?[0-9]"; then
-        report "$file gives $var a default or a literal. Pass it with \${$var:?...} only."
-    fi
-    while IFS= read -r msg; do
-        [[ -n "$msg" ]] && report "$msg"
-    done < <(awk -v df="$dockerfile" -v var="$var" '
-        function flush_block() {
-            if (in_build && has_df) {
-                if (!has_var) print FILENAME ":" build_line " builds " df " without passing " var
-                else if (!has_guard) print FILENAME ":" build_line " passes " var " without ${" var ":?...}"
-            }
-            in_build = 0; has_df = 0; has_var = 0; has_guard = 0
-        }
-        /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
-        {
-            match($0, /^[[:space:]]*/)
-            indent = RLENGTH
-            if (in_build && indent <= build_indent) flush_block()
-            if (!in_build && $0 ~ /^[[:space:]]*build:[[:space:]]*$/) {
-                in_build = 1; build_indent = indent; build_line = NR
-                next
-            }
-            if (in_build) {
-                if (index($0, "dockerfile:") > 0 && index($0, df) > 0) has_df = 1
-                if ($0 ~ (var "[[:space:]]*(:|=)")) {
-                    has_var = 1
-                    if (index($0, "${" var ":?") > 0) has_guard = 1
-                }
-            }
-        }
-        END { flush_block() }
-    ' "$file")
-}
-
-check_ui_callers() {
-    local file
+# A compose build or a workflow build step must not pass NODE_VERSION or
+# UV_VERSION. The Dockerfile ARG default is the version, and a build arg
+# would be a second copy of it. In a compose file a block starts at
+# build:. In a workflow it starts at build-args: (docker/build-push-action)
+# or extra_build_args: (a caller of the reusable build), never at build:,
+# because that is a common job name. A block runs while lines are indented
+# deeper. The pin may be a map entry, a list item, quoted, or bare. Each
+# block is read on its own, and the message names the line that opens it.
+check_build_args() {
+    local file msg keys
     while IFS= read -r file; do
         [[ -n "$file" ]] || continue
-        check_compose_args "$file" docker/Dockerfile.ui NODE_VERSION
-    done < <(find . -type f \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose.yml' -o -name 'compose.yaml' \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.tools/*' | sort)
-
-    local reusable=".github/workflows/docker-build-reusable.yaml"
-    if [[ ! -f "$reusable" ]]; then
-        report "$reusable is missing; CI UI builds must inject NODE_VERSION"
-        return 0
-    fi
-    if ! has_active "$reusable" F 'scripts/lib/versions.sh'; then
-        report "$reusable does not source scripts/lib/versions.sh"
-    fi
-    if ! has_active "$reusable" F 'docker/Dockerfile.ui'; then
-        report "$reusable does not limit the Node build-arg to docker/Dockerfile.ui"
-    fi
-    if ! has_active "$reusable" F "NODE_VERSION=$NODE_EXPANSION"; then
-        report "$reusable does not pass NODE_VERSION from scripts/lib/versions.sh"
-    fi
-    if has_active "$reusable" E 'NODE_VERSION=["'\'']?v?[0-9]'; then
-        report "$reusable assigns NODE_VERSION a literal"
-    fi
+        case "$file" in
+            ./.github/*) keys='build-args|extra_build_args' ;;
+            *) keys='build' ;;
+        esac
+        while IFS= read -r msg; do
+            [[ -n "$msg" ]] && report "$msg"
+        done < <(awk -v keys="$keys" '
+            function flush_block() { in_block = 0 }
+            /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+            {
+                match($0, /^[[:space:]]*/)
+                indent = RLENGTH
+                if (in_block && indent <= block_indent) flush_block()
+                opens = ($0 ~ ("^[[:space:]-]*(" keys "):"))
+                if (opens && !in_block) {
+                    in_block = 1; block_indent = indent; block_line = NR; block_key = $0
+                    sub(/^[[:space:]-]*/, "", block_key); sub(/:.*/, "", block_key)
+                }
+                if ((in_block || opens) && $0 ~ /(^|[^A-Za-z0-9_])(NODE|UV)_VERSION([^A-Za-z0-9_]|$)/) {
+                    match($0, /(NODE|UV)_VERSION/)
+                    print FILENAME ":" block_line " " block_key " passes " substr($0, RSTART, RLENGTH) " as a build arg. Remove it: the Dockerfile default is generated by task versions:sync."
+                    in_block = 0
+                }
+            }
+        ' "$file")
+    done < <(find . -type f \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose.yml' -o -name 'compose.yaml' -o -path './.github/workflows/*.yml' -o -path './.github/workflows/*.yaml' -o -path './.github/actions/*.yml' -o -path './.github/actions/*.yaml' \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.tools/*' | sort)
 }
 
 check_setup() {
@@ -326,95 +238,22 @@ check_setup() {
     fi
 }
 
-check_engines() {
-    local file got
-    for file in "${ENGINE_FILES[@]}"; do
-        if [[ ! -f "$file" ]]; then
-            report "$file is missing"
-            continue
-        fi
-        if ! got="$(first_node_engine "$file")"; then
-            report "$file has no root engines.node floor"
-            continue
-        fi
-        if [[ "$got" != ">=$NODE_VERSION" ]]; then
-            report "$file engines.node is $got, want >=$NODE_VERSION"
-        fi
-    done
-}
-
-check_docs() {
-    local file got
-    for file in "${DOC_FILES[@]}"; do
-        if [[ ! -f "$file" ]]; then
-            report "$file is missing"
-            continue
-        fi
-        if ! got="$(first_node_semver "$file")"; then
-            report "$file has no Node.js install sentence"
-            continue
-        fi
-        if [[ "$got" != "$NODE_VERSION" ]]; then
-            report "$file states Node.js $got, NODE_VERSION is $NODE_VERSION"
-        fi
-        if ! grep -Fq "$MARKER" "$file"; then
-            report "$file Node.js sentence does not name NODE_VERSION in scripts/lib/versions.sh"
-        fi
-    done
-}
-
+# Node: the tag in every node image, setup-node, the local install, and
+# the build args are checked here. The record, the digest, the ARG
+# default, the engines floors and the docs are derived copies, checked
+# by check_synced.
 check_node() {
-    if ! read_record; then
-        return 0
-    fi
-    if [[ "$RECORD_VERSION" != "$NODE_VERSION" ]]; then
-        report "$NODE_IMAGE_FILE records $RECORD_VERSION, NODE_VERSION is $NODE_VERSION"
-    fi
     check_workflows
-    check_images "$RECORD_DIGEST"
-    check_ui_callers
+    check_images
     check_setup
-    check_engines
-    check_docs
 }
 
 # shellcheck disable=SC2016
 UV_EXPANSION='${UV_VERSION}'
-check_uv_record() {
-    UV_RECORD_VERSION=""
-    UV_RECORD_DIGEST=""
-    [[ -f "$UV_IMAGE_FILE" ]] || {
-        report "$UV_IMAGE_FILE is missing"
-        return 1
-    }
-    local line count=0 version digest
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ "$line" =~ ^# ]] && continue
-        [[ -z "$line" ]] && continue
-        if [[ "$line" =~ ^([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]+(sha256:[0-9a-f]{64})$ ]]; then
-            version="${BASH_REMATCH[1]}"
-            digest="${BASH_REMATCH[2]}"
-            count=$((count + 1))
-        else
-            report "$UV_IMAGE_FILE has a line that is not '<version> sha256:<64-hex>': $line"
-            return 1
-        fi
-    done <"$UV_IMAGE_FILE"
-    if [[ "$count" -ne 1 ]]; then
-        report "$UV_IMAGE_FILE must contain exactly one digest line"
-        return 1
-    fi
-    UV_RECORD_VERSION="$version"
-    UV_RECORD_DIGEST="$digest"
-}
 
+# uv: the Python agent image must take its tag from ${UV_VERSION}. The
+# record, the digest and the ARG default are checked by check_synced.
 check_uv() {
-    if ! check_uv_record; then
-        return 0
-    fi
-    if [[ "$UV_RECORD_VERSION" != "$UV_VERSION" ]]; then
-        report "$UV_IMAGE_FILE records $UV_RECORD_VERSION, UV_VERSION is $UV_VERSION"
-    fi
     local file="docker/Dockerfile.python-agent" line found=0
     if [[ ! -f "$file" ]]; then
         report "$file is missing"
@@ -428,36 +267,9 @@ check_uv() {
         elif [[ "$line" != *"$UV_EXPANSION"* ]]; then
             report "$file has a uv image that does not use ${UV_EXPANSION}"
         fi
-        if [[ "$line" =~ @(sha256:[0-9a-f]{64}) ]]; then
-            if [[ "${BASH_REMATCH[1]}" != "$UV_RECORD_DIGEST" ]]; then
-                report "$file digest ${BASH_REMATCH[1]} does not match $UV_IMAGE_FILE ($UV_RECORD_DIGEST)"
-            fi
-        else
-            report "$file uv image has no @sha256 digest"
-        fi
     done <"$file"
     if [[ "$found" -eq 0 ]]; then
         report "$file does not install uv from UV_VERSION"
-    fi
-
-    while IFS= read -r file; do
-        [[ -n "$file" ]] || continue
-        check_compose_args "$file" docker/Dockerfile.python-agent UV_VERSION
-    done < <(find . -type f \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose.yml' -o -name 'compose.yaml' \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.tools/*' | sort)
-
-    local reusable=".github/workflows/docker-build-reusable.yaml"
-    if [[ ! -f "$reusable" ]]; then
-        report "$reusable is missing; CI Python image builds must inject UV_VERSION"
-        return 0
-    fi
-    if ! has_active "$reusable" F 'docker/Dockerfile.python-agent'; then
-        report "$reusable does not limit the uv build-arg to docker/Dockerfile.python-agent"
-    fi
-    if ! has_active "$reusable" F "UV_VERSION=$UV_EXPANSION"; then
-        report "$reusable does not pass UV_VERSION from scripts/lib/versions.sh"
-    fi
-    if has_active "$reusable" E 'UV_VERSION=["'\'']?v?[0-9]'; then
-        report "$reusable assigns UV_VERSION a literal"
     fi
 }
 
@@ -497,31 +309,6 @@ check_setup_uv() {
             report "$file$msg"
         fi
     done < <(find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -not -path '*/node_modules/*' 2>/dev/null | sort)
-}
-
-# pytest runs docker compose, which interpolates both pins. The test
-# workflow has to export them from versions.sh or CI compose fails.
-check_pytest_pins() {
-    local tests=".github/workflows/test-reusable.yaml"
-    if [[ ! -f "$tests" ]]; then
-        report "$tests is missing; Python tests must export NODE_VERSION and UV_VERSION"
-        return 0
-    fi
-    if ! has_active "$tests" E '^[[:space:]]*(\.|source)[[:space:]]+scripts/lib/versions\.sh'; then
-        report "$tests does not source scripts/lib/versions.sh"
-    fi
-    if ! has_active "$tests" F "NODE_VERSION=$NODE_EXPANSION"; then
-        report "$tests does not export NODE_VERSION from scripts/lib/versions.sh"
-    fi
-    if ! has_active "$tests" F "UV_VERSION=$UV_EXPANSION"; then
-        report "$tests does not export UV_VERSION from scripts/lib/versions.sh"
-    fi
-    if has_active "$tests" E 'NODE_VERSION=["'\'']?v?[0-9]'; then
-        report "$tests assigns NODE_VERSION a literal"
-    fi
-    if has_active "$tests" E 'UV_VERSION=["'\'']?v?[0-9]'; then
-        report "$tests assigns UV_VERSION a literal"
-    fi
 }
 
 check_helm() {
@@ -641,9 +428,21 @@ check_single_installs() {
     # (a step name that lists other versions, another tool's version) are
     # not a pin.
     local pinned_re='(shellcheck|actionlint|shfmt|bats-core|go-task/task)(-py)?[-_@:=/[:space:]]+[vV]?[0-9]+\.[0-9]+\.[0-9]+'
+    local prev was_marker
     while IFS= read -r file; do
         [[ -n "$file" ]] || continue
+        prev=""
         while IFS= read -r line || [[ -n "$line" ]]; do
+            # The generated ARG default is a derived copy, not an install:
+            # task versions:sync writes it under the marker line, and
+            # check_synced verifies it. The same ARG without the marker
+            # above it is still a literal.
+            was_marker=0
+            [[ "$prev" == "$ARG_MARKER" ]] && was_marker=1
+            prev="$line"
+            if [[ "$was_marker" -eq 1 && "$line" =~ ^ARG[[:space:]]+(NODE|UV)_VERSION=[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$ ]]; then
+                continue
+            fi
             # A comment that mentions an install is not an install.
             [[ "$line" =~ ^[[:space:]]*# ]] && continue
             # Nor is a trailing comment: "run: task lint # shellcheck 0.10.0"
@@ -743,7 +542,8 @@ check_checksums() {
 check_node
 check_uv
 check_setup_uv
-check_pytest_pins
+check_build_args
+check_synced
 check_helm
 check_npm_pins
 check_openspec_stamps

@@ -63,9 +63,8 @@ bumps a version fails `setup.sh` (and the `assets.bats` test) until
 Renovate does this itself: a `postUpgradeTasks` entry in `renovate.json`
 reruns `scripts/tools/update_checksums.bash`,
 `scripts/tools/update_npm_lock.bash`,
-`scripts/tools/update_openspec_skills.bash`,
-`scripts/tools/update_node_version.bash`, and
-`scripts/tools/update_uv_image.bash` on every `versions.sh` bump (the
+`scripts/tools/update_openspec_skills.bash`, and
+`scripts/tools/sync_versions.bash` on every `versions.sh` bump (the
 self-hosted workflow allows exactly those commands, plus the frontend
 lint autofix, via `RENOVATE_ALLOWED_COMMANDS`). Hashes computed that way are
 trust-on-first-use at bump time, so the PR diff is where a reviewer
@@ -85,11 +84,10 @@ cross-checks them.
   checksums where it has any), and commit `checksums.txt` with the bump.
 - After bumping a pin, actually run `task setup` (not just edit the file)
   and confirm the tool's `--version`/`-version` output changed.
-- After bumping `NODE_VERSION`, also run `task tools:sync-node` and
-  `task versions:check`. The sync rewrites the UI image digest, the
-  frontend `engines.node` floors, and the docs that state the Node
-  version. After bumping `UV_VERSION`, run `task tools:sync-uv` and
-  `task versions:check`. See
+- After bumping `NODE_VERSION` or `UV_VERSION`, also run
+  `task versions:sync` and `task versions:check`. The sync rewrites the
+  Dockerfile `ARG` defaults, the image digests, the frontend
+  `engines.node` floors, and the docs that state the Node version. See
   [`version-sync`](../quality/version-sync.md).
 - None of "update a pin" / "add a tool" / "remove a tool" gets a dedicated
   CI check of the bump procedure itself - they're one-shot maintenance

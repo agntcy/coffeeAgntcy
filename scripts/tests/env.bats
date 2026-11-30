@@ -43,25 +43,17 @@ teardown() {
     [[ "$PATH" == "$work_dir/.tools/bin:$work_dir/.tools/node/bin:$work_dir/.tools/bats/bin:"* ]]
 }
 
-@test "env.sh: exports NODE_VERSION and UV_VERSION from versions.sh and no other pin" {
-    local repo_root want
-    repo_root="$(git rev-parse --show-toplevel)"
-    want="$(
-        . "$repo_root/scripts/lib/versions.sh"
-        printf '%s %s' "$NODE_VERSION" "$UV_VERSION"
-    )"
+@test "env.sh: exports no version pin, so a Docker build needs nothing sourced" {
     unset NODE_VERSION UV_VERSION HELM_VERSION
 
     source "$ENV_SH"
 
-    [ "$NODE_VERSION $UV_VERSION" = "$want" ]
-    [ -n "$NODE_VERSION" ]
-    [ -n "$UV_VERSION" ]
-    run bash -c 'printenv HELM_VERSION'
+    run bash -c 'printenv NODE_VERSION UV_VERSION HELM_VERSION'
     [ "$status" -ne 0 ]
+    [ -z "$output" ]
 }
 
-@test "env.sh: sourcing outside the repo without versions.sh neither aborts a set -e shell nor exports empty pins" {
+@test "env.sh: sourcing outside the repo neither aborts a set -e shell nor exports a pin" {
     mock_command git 'exit 1'
     local work_dir="$BATS_TEST_TMPDIR/no-versions"
     mkdir -p "$work_dir"
