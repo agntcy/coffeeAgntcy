@@ -43,6 +43,29 @@ teardown() {
     [[ "$PATH" == "$work_dir/.tools/bin:$work_dir/.tools/node/bin:$work_dir/.tools/bats/bin:"* ]]
 }
 
+@test "env.sh: exports no version pin, so a Docker build needs nothing sourced" {
+    unset NODE_VERSION UV_VERSION HELM_VERSION
+
+    source "$ENV_SH"
+
+    run bash -c 'printenv NODE_VERSION UV_VERSION HELM_VERSION'
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "env.sh: sourcing outside the repo neither aborts a set -e shell nor exports a pin" {
+    mock_command git 'exit 1'
+    local work_dir="$BATS_TEST_TMPDIR/no-versions"
+    mkdir -p "$work_dir"
+    cd "$work_dir" || return 1
+    unset NODE_VERSION UV_VERSION
+
+    run bash -c 'set -eu; source "$1"; echo reached; printenv NODE_VERSION UV_VERSION || true' _ "$ENV_SH"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == "reached" ]]
+}
+
 @test "env.sh: unsets its own helper function and variable after sourcing" {
     source "$ENV_SH"
 

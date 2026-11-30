@@ -120,11 +120,11 @@ fresh clone; see `scripts/setup.sh`), then [`task`](https://taskfile.dev)
 formatting); the `Checks` workflow runs the same check (along with every
 other standing check, via `task check:all`) on every pull request.
 
-`scripts/lint/lint_shell.bash` (like `scripts/checks/find_strings.bash` and
-`scripts/checks/check_pinned_references.bash`) uses Bash 4 features
-(`mapfile`, associative arrays). Stock macOS ships Bash 3.2; macOS
-contributors need a newer Bash on `PATH` (e.g. `brew install bash`) to run
-these scripts directly.
+Repo scripts require bash 4.4 or newer. That is the version where an empty
+`"${array[@]}"` under `set -u` is legal, and where `mapfile -d` exists.
+Stock macOS ships bash 3.2 as `/bin/bash`. Install a current bash
+(`brew install bash`) and put it ahead of `/bin` on `PATH`.
+`./scripts/setup.sh` exits at the start when its bash is older than 4.4.
 
 #### Bash script tests
 
@@ -154,6 +154,22 @@ Every relative link in a markdown file must resolve to a file that
 actually exists (`task links:check`) - check this after moving, renaming,
 or removing any file. See
 [`.agents/rules/quality/markdown-link-integrity.md`](/.agents/rules/quality/markdown-link-integrity.md)
+for the full rule. Runs as part of `task check:all` and the `Checks`
+workflow.
+
+#### Tool versions
+
+Every tool install reads its pin from `scripts/lib/versions.sh`
+(`task versions:check`). The Node and uv image Dockerfiles carry
+`ARG NODE_VERSION` and `ARG UV_VERSION` defaults that
+`task versions:sync` generates from `versions.sh`, so an image build
+needs no setup and no compose file or workflow passes a version build
+argument. Helm CI reads `HELM_VERSION`. `task versions:sync` also
+rewrites the digests, `engines.node` floors, and doc sentences those
+consumers cannot read from the shell, and `task versions:check` fails
+when any of them drift. The map of every pin is
+[`docs/tool-versions.md`](/docs/tool-versions.md). See
+[`.agents/rules/quality/version-sync.md`](/.agents/rules/quality/version-sync.md)
 for the full rule. Runs as part of `task check:all` and the `Checks`
 workflow.
 

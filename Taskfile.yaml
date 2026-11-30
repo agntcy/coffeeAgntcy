@@ -288,6 +288,21 @@ tasks:
     cmds:
       - scripts/tools/update_npm_lock.bash
 
+  tools:sync-openspec:
+    desc: >-
+      Regenerate the OpenSpec skills so every generatedBy stamp matches
+      OPENSPEC_VERSION in scripts/lib/versions.sh.
+    summary: |
+      Usage:   task tools:sync-openspec
+      Example: task tools:sync-openspec
+      Run after bumping OPENSPEC_VERSION and refreshing the lockfile with
+      task tools:npm-lock. Installs the pinned openspec from the committed
+      lockfile into a temp dir (npm ci --ignore-scripts) and runs
+      openspec update. No network when every stamp already matches. Review
+      the skill diff. See scripts/tools/update_openspec_skills.bash.
+    cmds:
+      - scripts/tools/update_openspec_skills.bash
+
   tools:versions:
     desc: >-
       Print the version and pinned hash of every tool this repo pins (the
@@ -302,6 +317,37 @@ tasks:
       manage-repo-tooling skill. See scripts/tools/print_versions.bash.
     cmds:
       - scripts/tools/print_versions.bash
+
+  versions:check:
+    desc: >-
+      Verify every pin in scripts/lib/versions.sh is the only copy of
+      that tool (see .agents/rules/quality/version-sync.md).
+    summary: |
+      Usage:   task versions:check
+      Example: task versions:check
+      Fails when a Node, uv, or Helm install hardcodes a version, or
+      when a Dockerfile ARG default, image digest, engines.node floor,
+      npm tool pin, OpenSpec skill stamp, or Node install sentence
+      disagrees with versions.sh. See scripts/checks/check_versions.bash.
+    cmds:
+      - scripts/checks/check_versions.bash
+
+  versions:sync:
+    desc: >-
+      Rewrite every copy of the Node and uv pins that cannot read
+      scripts/lib/versions.sh (Dockerfile ARG defaults, image digests,
+      frontend engines.node floors, and the docs that state the Node
+      version) so they match it.
+    summary: |
+      Usage:   task versions:sync
+      Example: task versions:sync
+      Run after bumping NODE_VERSION or UV_VERSION. Fetches an image
+      manifest-list digest only when its record (scripts/lib/node-image.txt
+      or scripts/lib/uv-image.txt) is for a different version; otherwise
+      no network. Pass --check (task versions:sync -- --check) to compare
+      without writing anything. See scripts/tools/sync_versions.bash.
+    cmds:
+      - scripts/tools/sync_versions.bash {{.CLI_ARGS}}
 
   workflows:check-permissions:
     desc: >-

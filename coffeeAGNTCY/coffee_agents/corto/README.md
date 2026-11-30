@@ -119,7 +119,7 @@ Before you begin, ensure the following tools are installed:
   brew install uv
   ```
 
-- **Node.js** 26.13.1 or higher with **npm** 11.20.0 or higher  
+- **Node.js** 26.13.1 (`NODE_VERSION` in `scripts/lib/versions.sh`) or higher with **npm** 11.20.0 or higher  
   Check your version:
   ```sh
   node -v
@@ -331,7 +331,9 @@ For advanced observability of your multi-agent system, integrate the [Observe SD
 
 #### Option 1: Docker Compose (Recommended)
 
-The fastest way to get started is using Docker Compose to spin up the entire stack:
+The fastest way to get started is using Docker Compose to spin up the entire stack.
+
+Start the stack:
 ```sh
 docker compose up
 ```

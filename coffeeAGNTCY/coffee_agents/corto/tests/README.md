@@ -37,7 +37,7 @@ cp coffeeAGNTCY/coffee_agents/corto/.env.example .env
 # Set LLM settings required by agents
 ```
 
-3. Integration and LLM suites require Docker.
+3. Integration and LLM suites require Docker. They run `docker compose`, which builds the images with the pinned versions from the Dockerfiles, so no version setup is needed.
 
 ## Running tests
 

@@ -26,4 +26,4 @@ docker build \
 
 ---
 
-Alternatively, use `docker compose up` from `coffeeAGNTCY/coffee_agents/recruiter/docker/` or `coffeeAGNTCY/coffee_agents/lungo/` - the `docker-compose.yaml` files already pass all required build args and set the correct target.
+Alternatively, use `docker compose up` from `coffeeAGNTCY/coffee_agents/recruiter/docker/` or `coffeeAGNTCY/coffee_agents/lungo/`. The compose files set the correct target. No version build argument is needed: the Dockerfiles carry `NODE_VERSION` and `UV_VERSION` defaults that `task versions:sync` generates from `scripts/lib/versions.sh`, so a plain build uses the pinned versions.

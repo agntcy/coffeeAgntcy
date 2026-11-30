@@ -159,4 +159,4 @@ docker build \
 
 ---
 
-Alternatively, use `docker compose up` from `coffeeAGNTCY/coffee_agents/lungo/` - the `docker-compose.yaml` already passes all required build args.
+Alternatively, use `docker compose up` from `coffeeAGNTCY/coffee_agents/lungo/`. No version build argument is needed: the Dockerfiles carry `NODE_VERSION` and `UV_VERSION` defaults that `task versions:sync` generates from `scripts/lib/versions.sh`, so a plain build uses the pinned versions.

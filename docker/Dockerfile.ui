@@ -1,4 +1,8 @@
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+# The default below is generated from NODE_VERSION in scripts/lib/versions.sh.
+# Do not edit it by hand: change versions.sh and run task versions:sync.
+# managed by task versions:sync
+ARG NODE_VERSION=26.13.1
+FROM node:${NODE_VERSION}-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 
 # Build arguments - required:
 #   PROJECT_PATH  path to the frontend directory (relative to build context)
