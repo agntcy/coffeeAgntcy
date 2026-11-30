@@ -120,11 +120,11 @@ fresh clone; see `scripts/setup.sh`), then [`task`](https://taskfile.dev)
 formatting); the `Checks` workflow runs the same check (along with every
 other standing check, via `task check:all`) on every pull request.
 
-`scripts/lint/lint_shell.bash` (like `scripts/checks/find_strings.bash` and
-`scripts/checks/check_pinned_references.bash`) uses Bash 4 features
-(`mapfile`, associative arrays). Stock macOS ships Bash 3.2; macOS
-contributors need a newer Bash on `PATH` (e.g. `brew install bash`) to run
-these scripts directly.
+Repo scripts require bash 4.4 or newer. That is the version where an empty
+`"${array[@]}"` under `set -u` is legal, and where `mapfile -d` exists.
+Stock macOS ships bash 3.2 as `/bin/bash`. Install a current bash
+(`brew install bash`) and put it ahead of `/bin` on `PATH`.
+`./scripts/setup.sh` exits at the start when its bash is older than 4.4.
 
 #### Bash script tests
 

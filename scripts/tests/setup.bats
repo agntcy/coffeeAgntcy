@@ -330,6 +330,23 @@ seed_all_installed_except() {
     [ ! -e "$FIXTURE_ROOT/.tools/bin/shfmt" ]
 }
 
+@test "bash older than 4.4 is refused before any install" {
+    run env SETUP_BASH_MAJOR=3 SETUP_BASH_MINOR=2 "$FIXTURE_ROOT/scripts/setup.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"error: bash 4.4 or newer is required (this is 3.2)"* ]]
+    [[ "$output" == *"brew install bash"* ]]
+    [ ! -s "$CURL_LOG" ]
+    [ ! -e "$FIXTURE_ROOT/.tools/bin/task" ]
+}
+
+@test "bash 4.3 is refused before any install" {
+    run env SETUP_BASH_MAJOR=4 SETUP_BASH_MINOR=3 "$FIXTURE_ROOT/scripts/setup.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"error: bash 4.4 or newer is required (this is 4.3)"* ]]
+    [ ! -s "$CURL_LOG" ]
+    [ ! -e "$FIXTURE_ROOT/.tools/bin/task" ]
+}
+
 @test "a tool whose download URL has no pinned checksum is rejected before any fetch" {
     seed_all_installed_except task
     grep -v "go-task/task" "$FIXTURE_ROOT/scripts/lib/checksums.txt" >"$BATS_TEST_TMPDIR/trimmed"

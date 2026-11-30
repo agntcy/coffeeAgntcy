@@ -19,7 +19,30 @@
 # (task, actionlint, shellcheck, shfmt) plus bats (needed by the bash test
 # suite, which does run under --lint-only), uv (needed by the uv.lock
 # sync check) and helm (needed by the Chart.lock sync check).
+#
+# Refuses bash older than 4.4 before installing anything. Repo scripts
+# need that version: an empty "${array[@]}" under set -u, and mapfile -d.
+# macOS /bin/bash is 3.2.
 set -euo pipefail
+
+# SETUP_BASH_MAJOR, when set, stands in for this interpreter's major
+# version (tests). SETUP_BASH_MINOR is the minor version and defaults to
+# 0. A normal run leaves both unset.
+if [[ -n "${SETUP_BASH_MAJOR:-}" ]]; then
+    bash_major="$SETUP_BASH_MAJOR"
+    bash_minor="${SETUP_BASH_MINOR:-0}"
+    bash_reported="${bash_major}.${bash_minor}"
+else
+    bash_major="${BASH_VERSINFO[0]}"
+    bash_minor="${BASH_VERSINFO[1]}"
+    bash_reported="$BASH_VERSION"
+fi
+if ((bash_major < 4 || (bash_major == 4 && bash_minor < 4))); then
+    echo "error: bash 4.4 or newer is required (this is ${bash_reported})" >&2
+    echo "On macOS, /bin/bash is 3.2. Install a current bash (brew install bash) and put it before /bin on PATH." >&2
+    exit 1
+fi
+unset bash_major bash_minor bash_reported
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
