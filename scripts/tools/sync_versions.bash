@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rewrites every copy of the Node and uv pins that cannot read
+# Rewrites every copy of the Node, uv and dir-mcp image pins that cannot read
 # scripts/lib/versions.sh itself, so they match it. A human edits only
 # versions.sh. This is the one generator for those copies.
 #
@@ -13,18 +13,29 @@
 # astral/uv manifest-list digest (record scripts/lib/uv-image.txt and the
 # @sha256: on the FROM astral/uv line).
 #
-# Each ARG default has the line "# managed by task versions:sync" above it.
-# A digest is fetched from Docker Hub only when its record is missing or
-# names another version than the pin. Otherwise the record is reused and
-# nothing touches the network.
+# dir-mcp: the ARG DIR_MCP_VERSION default in docker/Dockerfile.python-agent,
+# the dir-mcp image digest (record scripts/lib/dir-mcp-image.txt and the
+# @sha256: on the FROM ghcr.io/agntcy/dir-mcp line), and the literal image:
+# line of the dir-mcp service in the lungo and recruiter compose files, which
+# cannot read an ARG. The digest comes from ghcr.io.
+#
+# Each ARG default, and each compose image line, has the line
+# "# managed by task versions:sync" above it.
+# A digest is fetched from its registry (Docker Hub for node and uv, ghcr.io
+# for dir-mcp) only when its record is missing or names another version than
+# the pin. Otherwise the record is reused and nothing touches the network.
+#
+# DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version, because
+# the digest record reader accepts nothing else. Both modes refuse any other
+# value before they write a file.
 #
 # With --check nothing is written and the network is never used. The
 # script builds the files it would write in a temp copy and compares them
 # with the committed ones. Any difference, or a digest record for another
 # version than the pin, is reported and the exit status is 1.
 #
-# NODE_IMAGE_DIGEST and UV_IMAGE_DIGEST, when set, are used instead of a
-# registry fetch (tests). REPO_ROOT, when set, is the tree to edit (tests).
+# NODE_IMAGE_DIGEST, UV_IMAGE_DIGEST and DIR_MCP_IMAGE_DIGEST, when set, are
+# used instead of a registry fetch (tests). REPO_ROOT, when set, is the tree to edit (tests).
 # Otherwise the repo that contains this script.
 #
 # Usage: scripts/tools/sync_versions.bash [--check]
@@ -57,6 +68,9 @@ NODE_DOCKERFILE_REL="docker/Dockerfile.ui"
 UV_IMAGE_REL="scripts/lib/uv-image.txt"
 UV_DOCKERFILE_REL="docker/Dockerfile.python-agent"
 UV_TAG_SUFFIX="-python3.13-trixie-slim"
+DIR_MCP_IMAGE_REL="scripts/lib/dir-mcp-image.txt"
+DIR_MCP_DOCKERFILE_REL="docker/Dockerfile.python-agent"
+DIR_MCP_REPOSITORY="ghcr.io/agntcy/dir-mcp"
 
 # Literal markdown backticks: the marker the version check looks for.
 # shellcheck disable=SC2016
@@ -71,6 +85,11 @@ DOC_RELS=(
     "coffeeAGNTCY/coffee_agents/lungo/frontend/README.md"
 )
 
+DIR_MCP_COMPOSE_RELS=(
+    "coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml"
+    "coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml"
+)
+
 ENGINE_RELS=(
     "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package.json"
     "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package-lock.json"
@@ -83,6 +102,8 @@ ALL_RELS=(
     "$NODE_DOCKERFILE_REL"
     "$UV_IMAGE_REL"
     "$UV_DOCKERFILE_REL"
+    "$DIR_MCP_IMAGE_REL"
+    "${DIR_MCP_COMPOSE_RELS[@]}"
     "${ENGINE_RELS[@]}"
     "${DOC_RELS[@]}"
 )
@@ -94,6 +115,15 @@ STALE=()
 die() {
     echo "error: $*" >&2
     exit 1
+}
+
+# The digest record reader accepts only a plain x.y.z version, so a pin with
+# a suffix such as -mcp.1 would be written to a record that no later run can
+# read. Stop before anything is written.
+validate_dir_mcp_version() {
+    if [[ ! "$DIR_MCP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        die "DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version, got ${DIR_MCP_VERSION}: a -mcp.<build> suffix is not supported"
+    fi
 }
 
 # Scratch space for the rewrites. A rewrite is built here and copied over
@@ -142,19 +172,36 @@ read_record() {
 }
 
 # fetch_manifest_list_digest <registry repository> <tag>
+# A repository that starts with ghcr.io/ is read from ghcr.io, any other
+# from Docker Hub.
 fetch_manifest_list_digest() {
     local repo="$1" tag="$2" token headers content_type digest name
-    name="${repo#library/}:${tag}"
+    local token_url registry_host registry_label
+    case "$repo" in
+        ghcr.io/*)
+            name="${repo}:${tag}"
+            repo="${repo#ghcr.io/}"
+            token_url="https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull"
+            registry_host="ghcr.io"
+            registry_label="ghcr.io"
+            ;;
+        *)
+            name="${repo#library/}:${tag}"
+            token_url="https://auth.docker.io/token?service=registry.docker.io&scope=repository:${repo}:pull"
+            registry_host="registry-1.docker.io"
+            registry_label="Docker Hub"
+            ;;
+    esac
     token="$(
-        curl -fsSL "https://auth.docker.io/token?service=registry.docker.io&scope=repository:${repo}:pull" |
+        curl -fsSL "$token_url" |
             sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
     )"
-    [[ -n "$token" ]] || die "Docker Hub token response had no token"
+    [[ -n "$token" ]] || die "${registry_label} token response had no token"
     headers="$(
         curl -fsSLI \
             -H "Authorization: Bearer ${token}" \
             -H "Accept: application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.index.v1+json" \
-            "https://registry-1.docker.io/v2/${repo}/manifests/${tag}" | tr -d '\r'
+            "https://${registry_host}/v2/${repo}/manifests/${tag}" | tr -d '\r'
     )"
     # The registry may answer with a single-platform manifest even when the
     # Accept header asks for a list, and -L can leave several response
@@ -242,6 +289,39 @@ rewrite_arg_default() {
     cat "$tmp" >"$file"
 }
 
+# rewrite_compose_image <relative path> <image prefix> <version> <digest>
+# Replaces the tag and digest of every digest-pinned image: line that names
+# the image prefix (for example "ghcr.io/agntcy/dir-mcp:"), keeping its
+# indentation and any trailing comment, and puts the managed-by marker on
+# the line above each.
+rewrite_compose_image() {
+    local file="$ROOT/$1" prefix="$2" version="$3" digest="$4" tmp="$TMP_DIR/out"
+    awk -v prefix="$prefix" -v ver="$version" -v digest="$digest" -v marker="$ARG_MARKER" '
+        BEGIN { done = 0; prev = "" }
+        {
+            line = $0
+            if (match(line, /^[[:space:]]*image:[[:space:]]+/)) {
+                head = substr(line, 1, RLENGTH)
+                rest = substr(line, RLENGTH + 1)
+                if (index(rest, prefix) == 1 && match(rest, /^[^@[:space:]]+@sha256:[0-9a-f]+/)) {
+                    tail = substr(rest, RLENGTH + 1)
+                    match(line, /^[[:space:]]*/)
+                    indent = substr(line, 1, RLENGTH)
+                    if (prev != indent marker) print indent marker
+                    print head prefix ver "@" digest tail
+                    prev = "image"
+                    done = 1
+                    next
+                }
+            }
+            print line
+            prev = line
+        }
+        END { if (done == 0) exit 2 }
+    ' "$file" >"$tmp" || die "$file has no digest-pinned ${prefix%:} image line"
+    cat "$tmp" >"$file"
+}
+
 rewrite_engines() {
     local file="$ROOT/$1" tmp="$TMP_DIR/out"
     awk -v ver="$NODE_VERSION" '
@@ -302,6 +382,27 @@ sync_uv() {
     rewrite_arg_default "$UV_DOCKERFILE_REL" UV_VERSION "$UV_VERSION"
 }
 
+sync_dir_mcp() {
+    local rel compose_digest
+    resolve_digest "${DIR_MCP_IMAGE_DIGEST:-}" "$DIR_MCP_VERSION" "$DIR_MCP_IMAGE_REL" "$DIR_MCP_REPOSITORY" "$DIR_MCP_VERSION"
+    compose_digest="$DIGEST"
+    if [[ -n "$DIGEST" ]]; then
+        write_record "$DIR_MCP_IMAGE_REL" "${DIR_MCP_REPOSITORY}:<version>" "$DIR_MCP_VERSION" "$DIGEST"
+        rewrite_from_digest "$DIR_MCP_DOCKERFILE_REL" "${DIR_MCP_REPOSITORY}:" "$DIGEST"
+    else
+        # Check mode with a stale or missing record: the fresh digest cannot
+        # be known offline, but the version in the tag can. Build the compose
+        # files with the recorded digest (or a placeholder) so that they
+        # still differ from the committed ones, and are named, whenever the
+        # tag is stale.
+        compose_digest="${RECORD_DIGEST:-sha256:0000000000000000000000000000000000000000000000000000000000000000}"
+    fi
+    for rel in "${DIR_MCP_COMPOSE_RELS[@]}"; do
+        rewrite_compose_image "$rel" "${DIR_MCP_REPOSITORY}:" "$DIR_MCP_VERSION" "$compose_digest"
+    done
+    rewrite_arg_default "$DIR_MCP_DOCKERFILE_REL" DIR_MCP_VERSION "$DIR_MCP_VERSION"
+}
+
 # One checksum per file under ROOT, so a run that changes nothing can say so.
 snapshot() {
     local rel
@@ -316,14 +417,16 @@ snapshot() {
 
 run_sync() {
     local before after
+    validate_dir_mcp_version
     before="$(snapshot)"
     sync_node
     sync_uv
+    sync_dir_mcp
     after="$(snapshot)"
     if [[ "$before" == "$after" ]]; then
-        echo "node and uv consumers already match $NODE_VERSION and $UV_VERSION" >&2
+        echo "node, uv and dir-mcp consumers already match $NODE_VERSION, $UV_VERSION and $DIR_MCP_VERSION" >&2
     else
-        echo "updated node consumers to $NODE_VERSION and the uv image to $UV_VERSION" >&2
+        echo "updated node consumers to $NODE_VERSION, the uv image to $UV_VERSION and the dir-mcp image to $DIR_MCP_VERSION" >&2
     fi
 }
 
@@ -331,6 +434,7 @@ run_sync() {
 # compares it with the committed files.
 run_check() {
     local rel differs=0 message
+    validate_dir_mcp_version
     ROOT="$TMP_DIR/tree"
     for rel in "${ALL_RELS[@]}"; do
         if [[ -f "$REPO_ROOT/$rel" ]]; then
@@ -340,6 +444,7 @@ run_check() {
     done
     sync_node
     sync_uv
+    sync_dir_mcp
     for message in "${STALE[@]}"; do
         echo "$message" >&2
         differs=1
@@ -357,7 +462,7 @@ run_check() {
         echo "Run: task versions:sync" >&2
         exit 1
     fi
-    echo "node and uv consumers match $NODE_VERSION and $UV_VERSION" >&2
+    echo "node, uv and dir-mcp consumers match $NODE_VERSION, $UV_VERSION and $DIR_MCP_VERSION" >&2
 }
 
 if [[ "$MODE" == "check" ]]; then

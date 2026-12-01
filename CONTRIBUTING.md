@@ -160,14 +160,15 @@ workflow.
 #### Tool versions
 
 Every tool install reads its pin from `scripts/lib/versions.sh`
-(`task versions:check`). The Node and uv image Dockerfiles carry
-`ARG NODE_VERSION` and `ARG UV_VERSION` defaults that
-`task versions:sync` generates from `versions.sh`, so an image build
+(`task versions:check`). The Node, uv and dir-mcp image Dockerfiles carry
+`ARG NODE_VERSION`, `ARG UV_VERSION` and `ARG DIR_MCP_VERSION` defaults
+that `task versions:sync` generates from `versions.sh`, so an image build
 needs no setup and no compose file or workflow passes a version build
 argument. Helm CI reads `HELM_VERSION`. `task versions:sync` also
-rewrites the digests, `engines.node` floors, and doc sentences those
-consumers cannot read from the shell, and `task versions:check` fails
-when any of them drift. The map of every pin is
+rewrites the digests, the dir-mcp image lines in the lungo and recruiter
+compose files, `engines.node` floors, and doc sentences those consumers
+cannot read from the shell, and `task versions:check` fails when any of
+them drift. The map of every pin is
 [`docs/tool-versions.md`](/docs/tool-versions.md). See
 [`.agents/rules/quality/version-sync.md`](/.agents/rules/quality/version-sync.md)
 for the full rule. Runs as part of `task check:all` and the `Checks`
