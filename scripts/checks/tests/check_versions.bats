@@ -15,16 +15,33 @@ RENOVATE_PIN="4.4.4"
 DIGEST="sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 CHECKSUM="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 
+# A file created in a fresh temp directory pays a first-execution scan on
+# every run (about 0.6 s on a machine with endpoint security), so the
+# fixture links to the real scripts and one shared stub instead of copying
+# them. Both scripts find the repo from the path they were started by, not
+# from where the link points, so they still see the fixture.
+setup_file() {
+    export STUB_GENERATOR="$BATS_FILE_TMPDIR/sync_versions_stub.bash"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$STUB_GENERATOR"
+    chmod +x "$STUB_GENERATOR"
+}
+
 setup() {
     REPO="$BATS_TEST_TMPDIR/repo"
     rm -rf "$REPO"
     build_passing
     mkdir -p "$REPO/scripts/checks"
-    cp "$SCRIPT" "$REPO/scripts/checks/check_versions.bash"
-    chmod +x "$REPO/scripts/checks/check_versions.bash"
+    ln -s "$(cd "$(dirname "$SCRIPT")" && pwd)/check_versions.bash" "$REPO/scripts/checks/check_versions.bash"
+    # check_versions.bash runs the sync generator in --check mode, which is
+    # the slowest step of a run and irrelevant to most of these tests, so a
+    # stub that reports "in sync" is the default; a test about derived
+    # copies calls use_real_generator.
     mkdir -p "$REPO/scripts/tools"
-    cp "$SYNC_SCRIPT" "$REPO/scripts/tools/sync_versions.bash"
-    chmod +x "$REPO/scripts/tools/sync_versions.bash"
+    ln -s "$STUB_GENERATOR" "$REPO/scripts/tools/sync_versions.bash"
+}
+
+use_real_generator() {
+    ln -sf "$(cd "$(dirname "$SYNC_SCRIPT")" && pwd)/sync_versions.bash" "$REPO/scripts/tools/sync_versions.bash"
 }
 
 # Writes a checksums.txt that holds one line for every archive URL the
@@ -211,6 +228,7 @@ EOF
 }
 
 @test "fails when the UI image digest disagrees with node-image.txt" {
+    use_real_generator
     local other="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     printf '# managed by task versions:sync\nARG NODE_VERSION=%s\nFROM node:${NODE_VERSION}-alpine@%s\n' "$PIN" "$other" >"$REPO/docker/Dockerfile.ui"
     run_check
@@ -220,6 +238,7 @@ EOF
 }
 
 @test "fails when engines.node is a different floor" {
+    use_real_generator
     printf '{ "engines": { "node": ">=1.2.3" } }\n' >"$REPO/coffeeAGNTCY/coffee_agents/lungo/frontend/package.json"
     run_check
     [ "$status" -eq 1 ]
@@ -234,6 +253,7 @@ EOF
 }
 
 @test "fails when the uv image digest disagrees with uv-image.txt" {
+    use_real_generator
     local other="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     printf '# managed by task versions:sync\nARG UV_VERSION=8.8.8\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$other" >"$REPO/docker/Dockerfile.python-agent"
     run_check
@@ -774,6 +794,7 @@ EOF
 }
 
 @test "fails when the root engines floor is missing and a dependency has one" {
+    use_real_generator
     printf '%s\n' '{' '  "packages": {' '    "": {' '      "engines": { "node": "^9.9.9" }' '    },' '    "node_modules/x": {' "      \"engines\": { \"node\": \">=$PIN\" }" '    }' '  }' '}' >"$REPO/coffeeAGNTCY/coffee_agents/lungo/frontend/package-lock.json"
     run_check
     [ "$status" -eq 1 ]
@@ -810,6 +831,7 @@ EOF
 }
 
 @test "fails when no line is a Node.js install sentence" {
+    use_real_generator
     printf '%s\n' "Node.js $PIN is used for the UI (\`NODE_VERSION\` in \`scripts/lib/versions.sh\`)." >"$REPO/TUTORIAL.md"
     run_check
     [ "$status" -eq 1 ]
@@ -817,6 +839,7 @@ EOF
 }
 
 @test "fails when a doc states a different Node version" {
+    use_real_generator
     printf -- '- **Node.js** 1.2.3 (`NODE_VERSION` in `scripts/lib/versions.sh`) or higher\n' >"$REPO/TUTORIAL.md"
     run_check
     [ "$status" -eq 1 ]
@@ -824,6 +847,7 @@ EOF
 }
 
 @test "fails when an ARG default differs from the pin" {
+    use_real_generator
     printf '# managed by task versions:sync\nARG UV_VERSION=%s\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$OTHER_UV" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
     run_check
     [ "$status" -eq 1 ]
@@ -831,6 +855,7 @@ EOF
 }
 
 @test "fails when the UI ARG default differs from the pin" {
+    use_real_generator
     printf '# managed by task versions:sync\nARG NODE_VERSION=%s\nFROM node:${NODE_VERSION}-alpine@%s\n' "$OTHER_UV" "$DIGEST" >"$REPO/docker/Dockerfile.ui"
     run_check
     [ "$status" -eq 1 ]
@@ -838,6 +863,7 @@ EOF
 }
 
 @test "fails when the marker line above an ARG default is missing" {
+    use_real_generator
     printf 'ARG NODE_VERSION=%s\nFROM node:${NODE_VERSION}-alpine@%s\n' "$PIN" "$DIGEST" >"$REPO/docker/Dockerfile.ui"
     run_check
     [ "$status" -eq 1 ]
@@ -852,6 +878,7 @@ EOF
 }
 
 @test "fails when a digest record names a different version than the pin, with no network" {
+    use_real_generator
     write_record uv-image.txt "astral/uv:<version>-python3.13-trixie-slim" "$OTHER_UV" "$DIGEST"
     run_check
     [ "$status" -eq 1 ]
