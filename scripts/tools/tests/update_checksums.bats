@@ -53,6 +53,10 @@ esac'
     : >"$UV_LOG"
     : >"$VERIFY_LOG"
     export CHECKSUMS_FILE="$BATS_TEST_TMPDIR/checksums.txt"
+    # Every fetch costs a process start per asset (about 1.4 s each on a
+    # machine whose endpoint security inspects curl calls), so a test runs
+    # against dir-mcp alone unless it needs the full tool list and unsets this.
+    export CHECKSUM_TOOLS="dir-mcp"
     # shellcheck disable=SC1091
     source "$BATS_TEST_DIRNAME/../../lib/versions.sh"
     export SIGSTORE_REQUIREMENTS_FILE="$BATS_TEST_TMPDIR/requirements.txt"
@@ -64,6 +68,7 @@ teardown() {
 }
 
 @test "writes one sorted '<sha256>  <url>' line per distinct asset URL" {
+    unset CHECKSUM_TOOLS
     run "$SCRIPT"
     [ "$status" -eq 0 ]
 
@@ -239,6 +244,9 @@ STUB
 }
 
 @test "only dir-mcp assets are ever verified" {
+    # bats is a single, platform-independent asset: enough to prove that a
+    # tool other than dir-mcp is fetched but never verified.
+    export CHECKSUM_TOOLS="bats dir-mcp"
     run "$SCRIPT"
     [ "$status" -eq 0 ]
 
@@ -247,4 +255,53 @@ STUB
     [ "$(grep -c '^verify ' "$VERIFY_LOG")" -eq 4 ]
     [ "$(grep -c '^bundle-content: ' "$VERIFY_LOG")" -eq 4 ]
     [ "$(grep '^bundle-content: ' "$VERIFY_LOG" | grep -c 'https://github.com/agntcy/dir-mcp/releases/download/')" -eq 4 ]
+    grep -q 'bats-core' "$CHECKSUMS_FILE"
+}
+
+@test "CHECKSUM_TOOLS limits the run to the named tools" {
+    export CHECKSUM_TOOLS="dir-mcp"
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+
+    # Only dir-mcp assets (4) and their bundles (4) are fetched, and only
+    # dir-mcp lines are written.
+    [ "$(wc -l <"$CURL_LOG" | tr -d ' ')" -eq 8 ]
+    [ "$(grep -vc 'github.com/agntcy/dir-mcp/' "$CURL_LOG")" -eq 0 ]
+    [ "$(wc -l <"$CHECKSUMS_FILE" | tr -d ' ')" -eq 4 ]
+    [ "$(grep -vc ' https://github.com/agntcy/dir-mcp/' "$CHECKSUMS_FILE")" -eq 0 ]
+}
+
+@test "CHECKSUM_TOOLS accepts several tools and never prepares the verifier without dir-mcp" {
+    export CHECKSUM_TOOLS="task bats"
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+
+    [ ! -s "$UV_LOG" ]
+    [ ! -s "$VERIFY_LOG" ]
+    [ "$(grep -c 'go-task/task' "$CHECKSUMS_FILE")" -ge 1 ]
+    [ "$(grep -c 'bats-core' "$CHECKSUMS_FILE")" -eq 1 ]
+    [ "$(grep -vcE 'go-task/task|bats-core' "$CHECKSUMS_FILE")" -eq 0 ]
+}
+
+@test "CHECKSUM_TOOLS names an unknown tool and writes nothing" {
+    export CHECKSUM_TOOLS="dir-mcp nosuchtool"
+    printf 'previous content\n' >"$CHECKSUMS_FILE"
+
+    run "$SCRIPT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"nosuchtool"* ]]
+    [ ! -s "$CURL_LOG" ]
+    [ "$(cat "$CHECKSUMS_FILE")" = "previous content" ]
+}
+
+@test "CHECKSUM_TOOLS refuses to write the default checksums file" {
+    export CHECKSUM_TOOLS="dir-mcp"
+    unset CHECKSUMS_FILE
+
+    run "$SCRIPT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"CHECKSUMS_FILE"* ]]
+    [ ! -s "$CURL_LOG" ]
 }

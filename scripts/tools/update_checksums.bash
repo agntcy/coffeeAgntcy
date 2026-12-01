@@ -35,6 +35,8 @@
 # CHECKSUMS_FILE (default scripts/lib/checksums.txt),
 # SIGSTORE_REQUIREMENTS_FILE (default scripts/lib/sigstore/requirements.txt)
 # and UV_BIN are overridable so the test can use fixtures instead of the real files.
+# CHECKSUM_TOOLS, a space separated subset of the tools in scripts/lib/assets.sh,
+# limits the run to those tools; it needs an explicit CHECKSUMS_FILE.
 #
 # Usage: scripts/tools/update_checksums.bash
 set -euo pipefail
@@ -50,6 +52,25 @@ source "$REPO_ROOT/scripts/lib/fetch.sh"
 source "$REPO_ROOT/scripts/lib/assets.sh"
 
 ensure_fetcher
+
+# CHECKSUM_TOOLS (space separated tool names from ASSET_TOOLS) limits the run
+# to those tools, so a test about one tool does not download every other
+# one. A partial run must never replace the real checksums file, so it is
+# only accepted together with an explicit CHECKSUMS_FILE.
+if [[ -n "${CHECKSUM_TOOLS:-}" ]]; then
+    if [[ -z "${CHECKSUMS_FILE:-}" ]]; then
+        echo "error: CHECKSUM_TOOLS writes a partial file, so CHECKSUMS_FILE must be set explicitly" >&2
+        exit 2
+    fi
+    read -r -a wanted_tools <<<"$CHECKSUM_TOOLS"
+    for wanted in "${wanted_tools[@]}"; do
+        if [[ ! " ${ASSET_TOOLS[*]} " == *" $wanted "* ]]; then
+            echo "error: CHECKSUM_TOOLS names unknown tool '$wanted' (known: ${ASSET_TOOLS[*]})" >&2
+            exit 2
+        fi
+    done
+    ASSET_TOOLS=("${wanted_tools[@]}")
+fi
 
 : "${CHECKSUMS_FILE:=$REPO_ROOT/scripts/lib/checksums.txt}"
 : "${SIGSTORE_REQUIREMENTS_FILE:=$REPO_ROOT/scripts/lib/sigstore/requirements.txt}"
