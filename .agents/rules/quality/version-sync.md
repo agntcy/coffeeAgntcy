@@ -6,8 +6,9 @@ description: >-
   literals that cannot read the variable are generated from it by
   task versions:sync and checked by task versions:check. Apply when
   changing a pin, a Node or uv install, docker/Dockerfile.ui,
-  docker/Dockerfile.python-agent, a compose build, a frontend engines
-  field, or a doc that states the Node version.
+  docker/Dockerfile.python-agent, a compose build or dir-mcp image line,
+  a frontend engines field, or a doc that states the Node version or
+  names a dir-mcp image tag.
 ---
 
 # Version sync
@@ -65,6 +66,16 @@ The same check covers the other pins. The map of every pin is [docs/tool-version
   `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. `task versions:sync`
   rewrites the default and the digest. `python3.13-trixie-slim` stays a
   literal.
+- The same Dockerfile declares `ARG DIR_MCP_VERSION=<DIR_MCP_VERSION>`
+  before its first `FROM`, under the marker line, and the dir-mcp `FROM`
+  reads `ghcr.io/agntcy/dir-mcp:${DIR_MCP_VERSION}@sha256:<digest>`.
+  `scripts/lib/dir-mcp-image.txt`, that digest and the literal `image:`
+  line of the `dir-mcp-server` service in the lungo and recruiter compose
+  files (each under the marker line) are the manifest-list digest of
+  `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>`. `task versions:sync`
+  rewrites them. No doc names a versioned dir-mcp image tag: a doc says
+  "the pinned dir-mcp image". `CHANGELOG.md` records released tags and is
+  exempt.
 - Helm CI
   ([`.github/workflows/helm-package-reusable.yaml`](../../../.github/workflows/helm-package-reusable.yaml))
   sources `HELM_VERSION` and passes it without the leading `v`. Only the
@@ -77,7 +88,7 @@ The same check covers the other pins. The map of every pin is [docs/tool-version
   `version:` input or a literal one fails the check, because the action
   would install its own choice of uv.
 - No compose `build:` block, and no workflow `build-args:` or
-  `extra_build_args:` block, passes `NODE_VERSION` or `UV_VERSION`, as a
+  `extra_build_args:` block, passes `NODE_VERSION`, `UV_VERSION` or `DIR_MCP_VERSION`, as a
   map entry, a list item, quoted or bare. The value would be a second
   copy of the Dockerfile default. The message names the line that opens
   the block. A workflow job that happens to be called `build:` is not a
@@ -164,10 +175,12 @@ does not:
   build workflows on a pull request, because both list it in their path
   filters.
 
-Renovate's dockerfile manager is disabled for the `astral/uv` package in
-`docker/Dockerfile.python-agent` only. The dir-ctl and dir-mcp `FROM`
-lines in that file stay managed. A `UV_VERSION` bump still refreshes the
-digest: the toolchain post-upgrade tasks run
+Renovate's dockerfile manager is disabled for the `astral/uv` and
+`ghcr.io/agntcy/dir-mcp` packages in `docker/Dockerfile.python-agent`
+only. The dir-ctl `FROM` line in that file stays managed. Its
+docker-compose manager is disabled for the dir-mcp image in the lungo and
+recruiter compose files. A `UV_VERSION` or `DIR_MCP_VERSION` bump still
+refreshes the digest and the copies: the toolchain post-upgrade tasks run
 `scripts/tools/sync_versions.bash`.
 
 Renovate's dockerfile manager would resolve the generated `ARG` default
@@ -204,6 +217,11 @@ copies that can read it. The check keeps the copies that cannot.
   digest against
   `docker buildx imagetools inspect astral/uv:<version>-python3.13-trixie-slim`.
   Then run `task versions:check`.
+- After bumping `DIR_MCP_VERSION`, run `task tools:checksums` (the
+  binary hashes) and `task versions:sync`, and review the digest against
+  `docker buildx imagetools inspect ghcr.io/agntcy/dir-mcp:<version>`.
+  Then run `task versions:check`. Do not edit the `dir-mcp-server` image
+  lines by hand.
 - An image build needs no setup. `scripts/env.sh` is only for putting
   `.tools/*` on `PATH`, and it exports no pin.
 - See the `checking-version-sync` skill for the check workflow.

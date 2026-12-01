@@ -3,8 +3,9 @@ name: checking-version-sync
 description: >-
   Runs task versions:check to confirm every versions.sh pin is the only
   copy of that tool. Use when changing a pin, a Node or uv install,
-  docker/Dockerfile.ui, docker/Dockerfile.python-agent, a compose build,
-  a frontend engines field, or a doc that states the Node version.
+  docker/Dockerfile.ui, docker/Dockerfile.python-agent, a compose build
+  or dir-mcp image line, a frontend engines field, or a doc that states
+  the Node version or names a dir-mcp image tag.
 ---
 
 # Checking version sync
@@ -31,14 +32,18 @@ for the underlying rule.
 - [ ] 2. For a hardcoded node-version or FROM node tag, delete the
         literal and read NODE_VERSION (source scripts/lib/versions.sh in
         a workflow, or ${NODE_VERSION} in a Dockerfile). For a compose
-        build or workflow build-args block that "passes NODE_VERSION" or
-        "passes UV_VERSION as a build arg", delete that line: the
-        Dockerfile ARG default is the version.
+        build or workflow build-args block that "passes NODE_VERSION",
+        "passes UV_VERSION" or "passes DIR_MCP_VERSION as a build arg",
+        delete that line: the Dockerfile ARG default is the version. For
+        a doc that "names a versioned dir-mcp image tag", reword it to
+        "the pinned dir-mcp image" with no version.
 - [ ] 3. For an ARG default, marker line, image digest, digest record,
-        engines.node floor, or doc sentence that "differs from what task
-        versions:sync would write", run: task versions:sync
+        compose image line, engines.node floor, or doc sentence that
+        "differs from what task versions:sync would write", run:
+        task versions:sync
         Review the new digest against
         docker buildx imagetools inspect node:<NODE_VERSION>-alpine
+        (or ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION> for dir-mcp)
 - [ ] 4. For a numeric uv tag, a Helm version literal, a lockfile
         openspec or renovate version, or an OpenSpec generatedBy stamp
         that disagrees, read the pin. For a stale generatedBy stamp,
@@ -50,7 +55,8 @@ for the underlying rule.
         "without passing UV_VERSION", read UV_VERSION from
         scripts/lib/versions.sh into a step output and pass
         version: ${{ steps.<id>.outputs.UV_VERSION }}. For a uv digest
-        or ARG default, run: task versions:sync
+        or ARG default, or a dir-mcp digest or compose image line, run:
+        task versions:sync
 - [ ] 5. Re-run task versions:check to confirm it's clean
 ```
 
