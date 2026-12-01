@@ -21,9 +21,13 @@
 #
 # Each ARG default, and each compose image line, has the line
 # "# managed by task versions:sync" above it.
-# A digest is fetched from Docker Hub only when its record is missing or
-# names another version than the pin. Otherwise the record is reused and
-# nothing touches the network.
+# A digest is fetched from its registry (Docker Hub for node and uv, ghcr.io
+# for dir-mcp) only when its record is missing or names another version than
+# the pin. Otherwise the record is reused and nothing touches the network.
+#
+# DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version, because
+# the digest record reader accepts nothing else. Both modes refuse any other
+# value before they write a file.
 #
 # With --check nothing is written and the network is never used. The
 # script builds the files it would write in a temp copy and compares them
@@ -111,6 +115,15 @@ STALE=()
 die() {
     echo "error: $*" >&2
     exit 1
+}
+
+# The digest record reader accepts only a plain x.y.z version, so a pin with
+# a suffix such as -mcp.1 would be written to a record that no later run can
+# read. Stop before anything is written.
+validate_dir_mcp_version() {
+    if [[ ! "$DIR_MCP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        die "DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version, got ${DIR_MCP_VERSION}: a -mcp.<build> suffix is not supported"
+    fi
 }
 
 # Scratch space for the rewrites. A rewrite is built here and copied over
@@ -370,15 +383,23 @@ sync_uv() {
 }
 
 sync_dir_mcp() {
-    local rel
+    local rel compose_digest
     resolve_digest "${DIR_MCP_IMAGE_DIGEST:-}" "$DIR_MCP_VERSION" "$DIR_MCP_IMAGE_REL" "$DIR_MCP_REPOSITORY" "$DIR_MCP_VERSION"
+    compose_digest="$DIGEST"
     if [[ -n "$DIGEST" ]]; then
         write_record "$DIR_MCP_IMAGE_REL" "${DIR_MCP_REPOSITORY}:<version>" "$DIR_MCP_VERSION" "$DIGEST"
         rewrite_from_digest "$DIR_MCP_DOCKERFILE_REL" "${DIR_MCP_REPOSITORY}:" "$DIGEST"
-        for rel in "${DIR_MCP_COMPOSE_RELS[@]}"; do
-            rewrite_compose_image "$rel" "${DIR_MCP_REPOSITORY}:" "$DIR_MCP_VERSION" "$DIGEST"
-        done
+    else
+        # Check mode with a stale or missing record: the fresh digest cannot
+        # be known offline, but the version in the tag can. Build the compose
+        # files with the recorded digest (or a placeholder) so that they
+        # still differ from the committed ones, and are named, whenever the
+        # tag is stale.
+        compose_digest="${RECORD_DIGEST:-sha256:0000000000000000000000000000000000000000000000000000000000000000}"
     fi
+    for rel in "${DIR_MCP_COMPOSE_RELS[@]}"; do
+        rewrite_compose_image "$rel" "${DIR_MCP_REPOSITORY}:" "$DIR_MCP_VERSION" "$compose_digest"
+    done
     rewrite_arg_default "$DIR_MCP_DOCKERFILE_REL" DIR_MCP_VERSION "$DIR_MCP_VERSION"
 }
 
@@ -396,6 +417,7 @@ snapshot() {
 
 run_sync() {
     local before after
+    validate_dir_mcp_version
     before="$(snapshot)"
     sync_node
     sync_uv
@@ -412,6 +434,7 @@ run_sync() {
 # compares it with the committed files.
 run_check() {
     local rel differs=0 message
+    validate_dir_mcp_version
     ROOT="$TMP_DIR/tree"
     for rel in "${ALL_RELS[@]}"; do
         if [[ -f "$REPO_ROOT/$rel" ]]; then

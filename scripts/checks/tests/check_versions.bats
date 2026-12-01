@@ -275,12 +275,39 @@ EOF
     [[ "$output" == *"lungo/frontend/package.json differs from what task versions:sync would write"* ]]
 }
 
-@test "fails when the Python image uses a numeric uv tag" {
-    printf 'FROM astral/uv:%s-python3.13-trixie-slim@%s\n' "$OTHER_UV" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
+# --- the Python agent image takes its tags from the pins ----------------------
+
+# python_image_is_reported <writer function> <message>: write a Python agent
+# Dockerfile that breaks one rule and expect the check to fail with the
+# message. Each case is one row of the table below.
+python_image_is_reported() {
+    local writer="$1" expected="$2"
+    "$writer"
     run_check
     [ "$status" -eq 1 ]
-    [[ "$output" == *"numeric uv image tag"* ]]
+    [[ "$output" == *"$expected"* ]]
 }
+
+write_numeric_uv_dockerfile() {
+    printf 'FROM astral/uv:%s-python3.13-trixie-slim@%s\n' "$OTHER_UV" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
+}
+
+write_numeric_dir_mcp_dockerfile() {
+    printf 'ARG UV_VERSION=8.8.8\nFROM ghcr.io/agntcy/dir-mcp:%s@%s AS dirmcp\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$DIR_MCP_PIN" "$DIGEST" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
+}
+
+write_floating_dir_mcp_dockerfile() {
+    printf 'ARG UV_VERSION=8.8.8\nFROM ghcr.io/agntcy/dir-mcp:latest@%s AS dirmcp\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$DIGEST" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
+}
+
+write_dockerfile_without_dir_mcp() {
+    printf 'ARG UV_VERSION=8.8.8\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
+}
+
+bats_test_function --description "fails when the Python image uses a numeric uv tag" -- python_image_is_reported write_numeric_uv_dockerfile "numeric uv image tag"
+bats_test_function --description "fails when the Python image uses a numeric dir-mcp tag" -- python_image_is_reported write_numeric_dir_mcp_dockerfile "docker/Dockerfile.python-agent pins a numeric dir-mcp image tag"
+bats_test_function --description "fails when the dir-mcp image tag does not use DIR_MCP_VERSION" -- python_image_is_reported write_floating_dir_mcp_dockerfile 'docker/Dockerfile.python-agent has a dir-mcp image that does not use ${DIR_MCP_VERSION}'
+bats_test_function --description "fails when the Python image has no dir-mcp stage" -- python_image_is_reported write_dockerfile_without_dir_mcp "docker/Dockerfile.python-agent does not install dir-mcp from DIR_MCP_VERSION"
 
 @test "fails when the uv image digest disagrees with uv-image.txt" {
     use_real_generator
@@ -1094,27 +1121,6 @@ EOF
 
 # --- dir-mcp image pins -------------------------------------------------------
 
-@test "fails when the Python image uses a numeric dir-mcp tag" {
-    printf 'ARG UV_VERSION=8.8.8\nFROM ghcr.io/agntcy/dir-mcp:%s@%s AS dirmcp\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$DIR_MCP_PIN" "$DIGEST" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.python-agent pins a numeric dir-mcp image tag"* ]]
-}
-
-@test "fails when the dir-mcp image tag does not use DIR_MCP_VERSION" {
-    printf 'ARG UV_VERSION=8.8.8\nFROM ghcr.io/agntcy/dir-mcp:latest@%s AS dirmcp\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$DIGEST" "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.python-agent has a dir-mcp image that does not use \${DIR_MCP_VERSION}"* ]]
-}
-
-@test "fails when the Python image has no dir-mcp stage" {
-    printf 'ARG UV_VERSION=8.8.8\nFROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@%s\n' "$DIGEST" >"$REPO/docker/Dockerfile.python-agent"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.python-agent does not install dir-mcp from DIR_MCP_VERSION"* ]]
-}
-
 @test "fails when a compose build passes DIR_MCP_VERSION as a build arg" {
     cat >"$REPO/coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml" <<'EOF'
 services:
@@ -1169,6 +1175,21 @@ EOF
 
 @test "passes with the real generator on a fully synced dir-mcp fixture" {
     use_real_generator
+    run_check
+    [ "$status" -eq 0 ]
+}
+
+# --- a literal dir-mcp pin outside versions.sh ----------------------------------
+
+@test "fails when another Dockerfile assigns a literal DIR_MCP_VERSION" {
+    printf '%s\n' 'FROM scratch' 'ARG DIR_MCP_VERSION=1.3.9' >"$REPO/docker/Dockerfile.extra"
+    run_check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Dockerfile.extra assigns DIR_MCP_VERSION a literal"* ]]
+}
+
+@test "passes another Dockerfile's DIR_MCP_VERSION default only under the generated marker" {
+    printf '%s\n' '# managed by task versions:sync' 'ARG DIR_MCP_VERSION=1.3.9' 'FROM scratch' >"$REPO/docker/Dockerfile.extra"
     run_check
     [ "$status" -eq 0 ]
 }

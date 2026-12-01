@@ -75,7 +75,9 @@ The same check covers the other pins. The map of every pin is [docs/tool-version
   `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>`. `task versions:sync`
   rewrites them. No doc names a versioned dir-mcp image tag: a doc says
   "the pinned dir-mcp image". `CHANGELOG.md` records released tags and is
-  exempt.
+  exempt. `DIR_MCP_VERSION` is a plain `<major>.<minor>.<patch>` version:
+  the sync refuses a `-mcp.<build>` suffix before it writes any file, and a
+  `DIR_MCP_VERSION` literal in any other Dockerfile fails the check.
 - Helm CI
   ([`.github/workflows/helm-package-reusable.yaml`](../../../.github/workflows/helm-package-reusable.yaml))
   sources `HELM_VERSION` and passes it without the leading `v`. Only the

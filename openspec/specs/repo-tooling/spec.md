@@ -230,11 +230,10 @@ generator, with the sigstore lock first because the checksum generator
 installs the verifier from it. Renovate's dockerfile manager SHALL stay
 disabled for the Node and uv `FROM` lines in the two Dockerfiles, so it
 does not open its own version bump from the `ARG` default.
-A Renovate bump of `DIR_MCP_VERSION` SHALL propose every newer release,
-whether published as `<major>.<minor>.<patch>` or as
-`<major>.<minor>.<patch>-mcp.<build>`, ordering `-mcp.<build>` above the plain
-release of the same version, so Renovate never proposes the older plain release
-of a version whose `-mcp.<build>` release is already pinned.
+A Renovate bump of `DIR_MCP_VERSION` SHALL propose only plain
+`<major>.<minor>.<patch>` releases and SHALL NOT propose a release with a
+`-mcp.<build>` suffix, because the generated digest record and the image
+copies read only a plain version.
 
 #### Scenario: Renovate bumps shellcheck
 - **WHEN** Renovate opens a pull request changing `SHELLCHECK_VERSION`
@@ -272,12 +271,16 @@ of a version whose `-mcp.<build>` release is already pinned.
   and `task tools:checksums` succeeds on its branch
 
 #### Scenario: A newer plain release of dir-mcp is published
-- **WHEN** `agntcy/dir-mcp` publishes `v1.3.9` (no `-mcp.<build>` suffix) while
-  `DIR_MCP_VERSION` is `1.3.8-mcp.1`
-- **THEN** Renovate proposes `1.3.9` for `DIR_MCP_VERSION`
+- **WHEN** `agntcy/dir-mcp` publishes `v1.4.0` while `DIR_MCP_VERSION` is
+  `1.3.9`
+- **THEN** Renovate proposes `1.4.0` for `DIR_MCP_VERSION`
+
+#### Scenario: A release with a build suffix is published
+- **WHEN** `agntcy/dir-mcp` publishes `v1.4.0-mcp.1`
+- **THEN** Renovate does not propose it for `DIR_MCP_VERSION`
 
 #### Scenario: The older plain release of the pinned version exists
-- **WHEN** `DIR_MCP_VERSION` is `1.3.8-mcp.1` and `v1.3.8` (plain) exists
+- **WHEN** `DIR_MCP_VERSION` is `1.3.9` and `v1.3.8` exists
 - **THEN** Renovate does not propose `1.3.8`
 
 ### Requirement: Dockerfile version defaults are generated from versions.sh
@@ -700,3 +703,34 @@ generated copy.
   line for dir-mcp
 - **THEN** it opens no pull request for the dir-mcp image, because the
   dockerfile and docker-compose managers are disabled for it
+
+### Requirement: The generator refuses a dir-mcp pin it cannot read back
+`task versions:sync`, in write and check mode, SHALL fail before it writes
+any file when `DIR_MCP_VERSION` is not a plain
+`<major>.<minor>.<patch>` version, and the error SHALL name the pin and say
+that a `-mcp.<build>` suffix is not supported.
+
+#### Scenario: The pin carries a build suffix
+- **WHEN** `DIR_MCP_VERSION` is `1.4.0-mcp.1` and `task versions:sync` runs
+- **THEN** it exits non-zero, names `DIR_MCP_VERSION`, and no file changes,
+  including the Node and uv copies
+
+#### Scenario: Check mode sees the same pin
+- **WHEN** `DIR_MCP_VERSION` is `1.4.0-mcp.1` and check mode runs
+- **THEN** it exits non-zero with the same error and no file changes
+
+### Requirement: A literal dir-mcp pin outside versions.sh fails the check
+`task versions:check` SHALL fail when a Dockerfile, workflow or script other
+than `scripts/lib/versions.sh` assigns `DIR_MCP_VERSION` a literal version,
+except the generated `ARG DIR_MCP_VERSION=<pin>` default that has the
+`# managed by task versions:sync` comment directly above it.
+
+#### Scenario: Another Dockerfile assigns the pin
+- **WHEN** a Dockerfile other than `docker/Dockerfile.python-agent` contains
+  `ARG DIR_MCP_VERSION=1.3.9`
+- **THEN** `task versions:check` fails and names that file
+
+#### Scenario: The generated default is present
+- **WHEN** `docker/Dockerfile.python-agent` has the generated default under
+  its marker comment
+- **THEN** `task versions:check` does not fail for it

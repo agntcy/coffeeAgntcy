@@ -186,8 +186,8 @@ check_images() {
     done < <(find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.Dockerfile' -o -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' -o -name 'compose.yml' -o -name 'compose.yaml' \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.tools/*' | sort)
 }
 
-# A compose build or a workflow build step must not pass NODE_VERSION or
-# UV_VERSION. The Dockerfile ARG default is the version, and a build arg
+# A compose build or a workflow build step must not pass NODE_VERSION,
+# UV_VERSION or DIR_MCP_VERSION. The Dockerfile ARG default is the version, and a build arg
 # would be a second copy of it. In a compose file a block starts at
 # build:. In a workflow it starts at build-args: (docker/build-push-action)
 # or extra_build_args: (a caller of the reusable build), never at build:,
@@ -284,6 +284,9 @@ DIR_MCP_EXPANSION='${DIR_MCP_VERSION}'
 # doc would be a second copy of the pin). The record, the digest, the ARG
 # default and the compose image lines are checked by check_synced.
 # CHANGELOG.md records released tags and is left out.
+# A missing Dockerfile is reported and ends the function before the doc
+# scan, the same way check_uv ends on a missing file: the check already
+# fails, and the doc findings appear once the file is back.
 check_dir_mcp() {
     local file="docker/Dockerfile.python-agent" line found=0 doc
     if [[ ! -f "$file" ]]; then
@@ -452,7 +455,7 @@ check_single_installs() {
     # apk --no-cache add).
     local pm_re="(apt-get|apt|apk|brew|dnf|yum|pip3?|pipx|npm|npx|go|cargo|snap|conda|mamba|gem|asdf|mise|choco|winget|scoop)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*(install|add|i)[[:space:]]+(.*[[:space:]/@=])?($tools)([[:space:]@=:]|\$)"
     # A literal version assigned to any tool pin outside versions.sh.
-    local literal_re='(^|[^A-Za-z0-9_])(ACTIONLINT|BATS|OPENSPEC|RENOVATE|SHELLCHECK|SHFMT|TASK|UV)_VERSION[[:space:]]*[:=][[:space:]]*["'\'']?v?[0-9]+\.[0-9]+'
+    local literal_re='(^|[^A-Za-z0-9_])(ACTIONLINT|BATS|DIR_MCP|OPENSPEC|RENOVATE|SHELLCHECK|SHFMT|TASK|UV)_VERSION[[:space:]]*[:=][[:space:]]*["'\'']?v?[0-9]+\.[0-9]+'
     # A pre-commit repo that ships one of the tools brings its own copy.
     local hook_re='(^|[[:space:]-])repo:[[:space:]]*[^[:space:]]*(shellcheck|actionlint|shfmt|bats)'
     local download_re='taskfile\.dev/install\.sh|github\.com/(koalaman/shellcheck|rhysd/actionlint|mvdan/sh|bats-core/bats-core|go-task/task)/(releases|archive)'
@@ -475,7 +478,7 @@ check_single_installs() {
             was_marker=0
             [[ "$prev" == "$ARG_MARKER" ]] && was_marker=1
             prev="$line"
-            if [[ "$was_marker" -eq 1 && "$line" =~ ^ARG[[:space:]]+(NODE|UV)_VERSION=[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$ ]]; then
+            if [[ "$was_marker" -eq 1 && "$line" =~ ^ARG[[:space:]]+(NODE|UV|DIR_MCP)_VERSION=[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$ ]]; then
                 continue
             fi
             # A comment that mentions an install is not an install.

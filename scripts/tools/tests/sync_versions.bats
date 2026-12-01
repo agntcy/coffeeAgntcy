@@ -580,40 +580,67 @@ esac'
     [[ "$output" == *"scripts/lib/uv-image.txt names no version, but the pin is ${NEW_VERSION}"* ]]
 }
 
-@test "check fails when an ARG default differs from the pin" {
+# --- --check: a changed copy is named ----------------------------------------
+
+# check_reports_difference <mutation function> <file>...: sync a clean
+# fixture, apply the mutation, and expect check mode to fail and name every
+# file. Each case below is one row of the table at the end of this section.
+check_reports_difference() {
+    local mutate="$1" file
+    shift
     run_sync
-    sed -i.bak "s/^ARG NODE_VERSION=.*/ARG NODE_VERSION=${OLD_VERSION}/" "$FIXTURE/docker/Dockerfile.ui"
+    [ "$status" -eq 0 ]
+    "$mutate"
     run_check
     [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.ui differs from what task versions:sync would write"* ]]
+    for file in "$@"; do
+        [[ "$output" == *"${file} differs from what task versions:sync would write"* ]]
+    done
 }
 
-@test "check fails when the managed-by marker is missing" {
-    run_sync
+mutate_node_arg_default() {
+    sed -i.bak "s/^ARG NODE_VERSION=.*/ARG NODE_VERSION=${OLD_VERSION}/" "$FIXTURE/docker/Dockerfile.ui"
+}
+
+mutate_python_agent_markers() {
     grep -v 'managed by task versions:sync' "$FIXTURE/docker/Dockerfile.python-agent" >"$BATS_TEST_TMPDIR/df"
     cat "$BATS_TEST_TMPDIR/df" >"$FIXTURE/docker/Dockerfile.python-agent"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.python-agent differs from what task versions:sync would write"* ]]
 }
 
-@test "check fails when an image digest in a Dockerfile is not the recorded one" {
-    run_sync
+mutate_node_dockerfile_digest() {
     sed -i.bak "s/@${NEW_DIGEST}/@${OLD_DIGEST}/" "$FIXTURE/docker/Dockerfile.ui"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.ui differs"* ]]
 }
 
-@test "check fails when an engines floor or a doc sentence differs" {
-    run_sync
+mutate_engines_floor_and_doc_sentence() {
     sed -i.bak "s/>=${NEW_VERSION}/>=${OLD_VERSION}/" "$FIXTURE/coffeeAGNTCY/coffee_agents/lungo/frontend/package.json"
     printf -- '- **Node.js** %s (`NODE_VERSION` in `scripts/lib/versions.sh`) or higher\n' "$OLD_VERSION" >"$FIXTURE/TUTORIAL.md"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"coffeeAGNTCY/coffee_agents/lungo/frontend/package.json differs"* ]]
-    [[ "$output" == *"TUTORIAL.md differs"* ]]
 }
+
+mutate_lungo_compose_digest() {
+    sed -i.bak "s/@${DIR_MCP_DIGEST}/@${OLD_DIGEST}/" "$FIXTURE/$LUNGO_COMPOSE"
+}
+
+mutate_recruiter_compose_marker() {
+    grep -v 'managed by task versions:sync' "$FIXTURE/$RECRUITER_COMPOSE" >"$BATS_TEST_TMPDIR/compose"
+    cat "$BATS_TEST_TMPDIR/compose" >"$FIXTURE/$RECRUITER_COMPOSE"
+}
+
+mutate_dir_mcp_arg_default() {
+    sed -i.bak "s/^ARG DIR_MCP_VERSION=.*/ARG DIR_MCP_VERSION=${OLD_VERSION}/" "$FIXTURE/docker/Dockerfile.python-agent"
+}
+
+mutate_dir_mcp_dockerfile_digest() {
+    sed -i.bak "s/@${DIR_MCP_DIGEST}/@${OLD_DIGEST}/" "$FIXTURE/docker/Dockerfile.python-agent"
+}
+
+bats_test_function --description "check fails when an ARG default differs from the pin" -- check_reports_difference mutate_node_arg_default docker/Dockerfile.ui
+bats_test_function --description "check fails when the managed-by marker is missing" -- check_reports_difference mutate_python_agent_markers docker/Dockerfile.python-agent
+bats_test_function --description "check fails when an image digest in a Dockerfile is not the recorded one" -- check_reports_difference mutate_node_dockerfile_digest docker/Dockerfile.ui
+bats_test_function --description "check fails when an engines floor or a doc sentence differs" -- check_reports_difference mutate_engines_floor_and_doc_sentence coffeeAGNTCY/coffee_agents/lungo/frontend/package.json TUTORIAL.md
+bats_test_function --description "check fails when a compose dir-mcp image line is stale" -- check_reports_difference mutate_lungo_compose_digest coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml
+bats_test_function --description "check fails when the managed-by marker above a compose image line is missing" -- check_reports_difference mutate_recruiter_compose_marker coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml
+bats_test_function --description "check fails when the dir-mcp ARG default differs from the pin" -- check_reports_difference mutate_dir_mcp_arg_default docker/Dockerfile.python-agent
+bats_test_function --description "check fails when the dir-mcp digest in the Dockerfile is not the recorded one" -- check_reports_difference mutate_dir_mcp_dockerfile_digest docker/Dockerfile.python-agent
 
 @test "check leaves no temp files behind" {
     export TMPDIR="$BATS_TEST_TMPDIR/tmp"
@@ -632,35 +659,57 @@ esac'
     [[ "$output" == *"Run: task versions:sync"* ]]
 }
 
-@test "check fails when a compose dir-mcp image line is stale" {
-    run_sync
-    sed -i.bak "s/@${DIR_MCP_DIGEST}/@${OLD_DIGEST}/" "$FIXTURE/$LUNGO_COMPOSE"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml differs from what task versions:sync would write"* ]]
+# --- dir-mcp: pin format and check-mode naming -----------------------------------
+
+# bump_dir_mcp <version>: a versions.sh whose dir-mcp pin is <version>.
+bump_dir_mcp() {
+    printf 'NODE_VERSION="%s"\nUV_VERSION="%s"\nDIR_MCP_VERSION="%s"\n' "$NEW_VERSION" "$NEW_VERSION" "$1" >"$FIXTURE/scripts/lib/versions.sh"
 }
 
-@test "check fails when the managed-by marker above a compose image line is missing" {
+@test "refuses a dir-mcp pin with a build suffix, names it, and changes no file" {
+    bump_dir_mcp "1.4.0-mcp.1"
+    local before after
+    before="$(copy_fixture)"
     run_sync
-    grep -v 'managed by task versions:sync' "$FIXTURE/$RECRUITER_COMPOSE" >"$BATS_TEST_TMPDIR/compose"
-    cat "$BATS_TEST_TMPDIR/compose" >"$FIXTURE/$RECRUITER_COMPOSE"
-    run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml differs from what task versions:sync would write"* ]]
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version"* ]]
+    [[ "$output" == *"1.4.0-mcp.1"* ]]
+    [[ "$output" == *"-mcp.<build>"* ]]
+    after="$(copy_fixture)"
+    diff -ru "$before" "$after"
 }
 
-@test "check fails when the dir-mcp ARG default differs from the pin" {
-    run_sync
-    sed -i.bak "s/^ARG DIR_MCP_VERSION=.*/ARG DIR_MCP_VERSION=${OLD_VERSION}/" "$FIXTURE/docker/Dockerfile.python-agent"
+@test "check mode refuses a dir-mcp pin with a build suffix and changes no file" {
+    bump_dir_mcp "1.4.0-mcp.1"
+    local before after
+    before="$(copy_fixture)"
     run_check
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.python-agent differs from what task versions:sync would write"* ]]
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version"* ]]
+    [[ "$output" != *"curl should not run"* ]]
+    after="$(copy_fixture)"
+    diff -ru "$before" "$after"
 }
 
-@test "check fails when the dir-mcp digest in the Dockerfile is not the recorded one" {
+@test "check names both compose files after a dir-mcp bump with no sync" {
     run_sync
-    sed -i.bak "s/@${DIR_MCP_DIGEST}/@${OLD_DIGEST}/" "$FIXTURE/docker/Dockerfile.python-agent"
+    [ "$status" -eq 0 ]
+    bump_dir_mcp "9.9.10"
     run_check
     [ "$status" -eq 1 ]
-    [[ "$output" == *"docker/Dockerfile.python-agent differs"* ]]
+    [[ "$output" == *"scripts/lib/dir-mcp-image.txt names ${NEW_VERSION}, but the pin is 9.9.10"* ]]
+    [[ "$output" == *"${LUNGO_COMPOSE} differs from what task versions:sync would write"* ]]
+    [[ "$output" == *"${RECRUITER_COMPOSE} differs from what task versions:sync would write"* ]]
+}
+
+@test "check names both compose files after a dir-mcp bump when the record is missing" {
+    run_sync
+    [ "$status" -eq 0 ]
+    bump_dir_mcp "9.9.10"
+    rm "$FIXTURE/scripts/lib/dir-mcp-image.txt"
+    run_check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"scripts/lib/dir-mcp-image.txt names no version, but the pin is 9.9.10"* ]]
+    [[ "$output" == *"${LUNGO_COMPOSE} differs from what task versions:sync would write"* ]]
+    [[ "$output" == *"${RECRUITER_COMPOSE} differs from what task versions:sync would write"* ]]
 }
