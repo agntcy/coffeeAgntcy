@@ -71,6 +71,8 @@ BATS_VERSION="1.11.0"
 SHELLCHECK_VERSION="0.10.0"
 SHFMT_VERSION="3.8.0"
 TASK_VERSION="v3.40.0"
+DIR_MCP_VERSION="1.3.8-mcp.1"
+SIGSTORE_VERSION="4.5.1"
 EOF
     write_record node-image.txt "node:<version>-alpine" "$PIN" "$DIGEST"
     write_record uv-image.txt "astral/uv:<version>-python3.13-trixie-slim" "8.8.8" "$DIGEST"
