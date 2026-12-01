@@ -52,28 +52,31 @@ collects, on every commit CI Gate itself runs on.
 ### Requirement: CI Gate has no toolchain dependency of its own
 `ci-gate.yaml` SHALL invoke `scripts/ci-gate/wait-for-sibling-runs.sh`
 and `scripts/ci-gate/summarize-ci-gate.sh` directly (not via `task`, and
-without bootstrapping this repo's pinned toolchain first) - these
-scripts need only `bash`, `jq`, and an authenticated `gh`, all already
-present on a GitHub-hosted runner. `task ci-gate:wait`/`task
-ci-gate:summarize` remain available as the same scripts' Taskfile
-entry points for local/agent use, per
-`.agents/rules/meta/repo-operation-pipeline.md`; CI Gate itself just doesn't
-need to go through `task` to reach them.
+without bootstrapping this repo's pinned toolchain first). These scripts
+need only `bash`, `jq`, and an authenticated `gh`, all already present
+on a GitHub-hosted runner.
 
 #### Scenario: CI Gate runs
 - **WHEN** `ci-gate.yaml` runs
 - **THEN** it does not run `./scripts/setup.sh` or install any pinned
   tool - only checkout, then the two scripts directly
 
+### Requirement: CI Gate's scripts stay reachable through the Taskfile
+`task ci-gate:wait` and `task ci-gate:summarize` SHALL remain the
+Taskfile entry points for `scripts/ci-gate/wait-for-sibling-runs.sh` and
+`scripts/ci-gate/summarize-ci-gate.sh`, for local and agent use, as
+`.agents/rules/meta/repo-operation-pipeline.md` requires. CI Gate itself
+SHALL NOT go through `task` to reach those scripts.
+
+#### Scenario: A local run uses the Taskfile entry points
+- **WHEN** `task ci-gate:wait` or `task ci-gate:summarize` is run
+- **THEN** it invokes the same script `ci-gate.yaml` invokes directly
+
 ### Requirement: CI Gate waits for every sibling run on the same commit to finish
 CI Gate SHALL poll for every other workflow run triggered on the same
 commit SHA (the pull request's head SHA for a `pull_request` event, or
 the pushed SHA otherwise) until each has reached a terminal (`completed`)
-status, or until an overall timeout elapses. It SHALL wait an initial
-settle delay before the first poll (so runs that haven't been scheduled
-yet are still counted), and SHALL require a configured number of
-consecutive polls with nothing pending before considering the set
-settled - not just one.
+status, or until an overall timeout elapses.
 
 #### Scenario: A sibling run is still in progress
 - **WHEN** another workflow run on the same commit is not yet
@@ -85,6 +88,19 @@ settled - not just one.
   terminal status
 - **THEN** CI Gate treats the run as not settled, and every
   still-pending sibling counts as a failure in the summary
+
+### Requirement: CI Gate settles only after a delay and consecutive quiet polls
+CI Gate SHALL wait an initial settle delay before the first poll, so
+runs that have not been scheduled yet are still counted. It SHALL
+require a configured number of consecutive polls with nothing pending
+before considering the set settled, and one quiet poll SHALL NOT be
+enough.
+
+#### Scenario: Sibling runs are not scheduled yet
+- **WHEN** CI Gate begins waiting and a sibling run for the same commit
+  has not been scheduled
+- **THEN** the initial settle delay elapses before the first poll, and
+  one quiet poll is not enough to treat the set as settled
 
 ### Requirement: CI Gate never waits on a run of itself
 CI Gate SHALL exclude every workflow run belonging to the CI Gate
@@ -101,12 +117,11 @@ this specific run's own ID, but every run sharing CI Gate's
 ### Requirement: The summary reports every sibling run and the overall decision
 Once the wait step has finished (settled or timed out), CI Gate SHALL
 write a table listing every sibling run's name, status, conclusion, and
-link, then decide overall pass/fail: a sibling run counts as passing
-only if it is `completed` with conclusion `success` or `skipped`;
-anything else (`failure`, `startup_failure`, `cancelled`, `timed_out`,
-`neutral`, or still pending when the timeout was reached) counts as
-failing. The summary step SHALL always run, regardless of whether the
-wait step settled or timed out.
+link, then decide overall pass/fail. A sibling run counts as passing
+only if it is `completed` with conclusion `success` or `skipped`. Any
+other outcome, including `failure`, `startup_failure`, `cancelled`,
+`timed_out`, `neutral`, or still pending when the timeout was reached,
+counts as failing.
 
 #### Scenario: Every sibling run succeeded
 - **WHEN** every sibling run (including `checks.yaml`) completed with
@@ -120,3 +135,11 @@ wait step settled or timed out.
   timeout
 - **THEN** the summary marks that run as failing and CI Gate exits
   non-zero, even if every other sibling passed
+
+### Requirement: The summary step always runs
+The summary step SHALL run both when the wait step settles and when it
+times out.
+
+#### Scenario: The wait step timed out
+- **WHEN** the wait step reaches the overall timeout instead of settling
+- **THEN** the summary step still runs
