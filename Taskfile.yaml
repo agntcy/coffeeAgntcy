@@ -243,7 +243,9 @@ tasks:
     summary: |
       Usage:   task tests:bash
       Example: task tests:bash
-      Wraps `bats --recursive scripts/`. See
+      Runs every .bats file in every tests/ directory, one bats process
+      per file, up to BATS_JOBS at once (default: the CPU count, at most
+      8; BATS_JOBS=1 runs them one after another). See
       scripts/checks/check_bash_tests.bash.
     cmds:
       - scripts/checks/check_bash_tests.bash
