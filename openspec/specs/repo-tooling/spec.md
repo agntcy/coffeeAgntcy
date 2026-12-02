@@ -13,15 +13,17 @@ and the CI workflow that runs them all together.
 `actionlint`, `shellcheck`, `shfmt`, `bats`, `uv`, `helm`, `node`,
 `openspec`, `renovate`, and `dir-mcp` into this repo's own `.tools/`
 directory, and SHALL NOT modify the invoking user's global `PATH`, shell
-profile, or home directory. `source scripts/env.sh` SHALL put `.tools/bin`,
-`.tools/node/bin`, and `.tools/bats/bin` on `PATH` for the invoking shell
-session only, so that `dir-mcp` is found by `shutil.which("dir-mcp")` and by
-the shell afterwards.
+profile, or home directory.
 
 #### Scenario: Fresh clone with no toolchain installed
 - **WHEN** `task setup` is run in a clone with no `.tools/` directory
 - **THEN** every tool listed above is installed under `.tools/`, and no
   file outside this repo's working tree is modified
+
+### Requirement: Sourcing env.sh exposes the toolchain for the current shell
+`source scripts/env.sh` SHALL put `.tools/bin`, `.tools/node/bin`, and
+`.tools/bats/bin` on `PATH` for the invoking shell session only, so that
+`dir-mcp` is found by `shutil.which("dir-mcp")` and by the shell afterwards.
 
 #### Scenario: dir-mcp is available after setup
 - **WHEN** `task setup` has run and `source scripts/env.sh` was sourced
@@ -36,16 +38,18 @@ install them SHALL be generated from those pins, never separately
 committed. `task setup` SHALL compare each tool's *installed* version against its pin and
 reinstall on any mismatch - a tool already present at the wrong version
 SHALL NOT be treated as satisfying the pin merely because a binary exists
-at its expected path. For a tool whose binary cannot report its own version
-(`dir-mcp`), `task setup` SHALL compare the version recorded when it was
-installed, and SHALL reinstall it when that record is missing or differs from
-the pin.
+at its expected path.
 
 #### Scenario: A pin is bumped after the tool is already installed
 - **WHEN** a tool's pinned version in `scripts/lib/versions.sh` is
   changed and `task setup` is run again
 - **THEN** that tool is reinstalled at the newly pinned version, even
   though a binary from the old version was already present
+
+### Requirement: dir-mcp is reinstalled from its install record
+For a tool whose binary cannot report its own version (`dir-mcp`), `task
+setup` SHALL compare the version recorded when it was installed, and SHALL
+reinstall it when that record is missing or differs from the pin.
 
 #### Scenario: dir-mcp is already installed at the pinned version
 - **WHEN** `task setup` is run again and `.tools/bin/dir-mcp` was installed at
@@ -235,26 +239,30 @@ When Renovate bumps a pinned version, the same pull request SHALL also
 carry the refreshed content pin: `scripts/lib/sigstore/requirements.txt`
 regenerated for a `SIGSTORE_VERSION` bump, `scripts/lib/checksums.txt`
 regenerated for a `scripts/lib/versions.sh` bump, `package-lock.json`
-regenerated for an openspec or renovate bump, the OpenSpec skill
-`generatedBy` stamps regenerated for an openspec bump, and every derived
-copy of the Node and uv pins (the Dockerfile `ARG` defaults, the image
-digests, the `engines.node` floors, and the docs) when `NODE_VERSION` or
-`UV_VERSION` changes. Those refreshes SHALL run via post-upgrade tasks
-limited to the sigstore lock generator, the checksum generator, the npm
-lockfile generator, the OpenSpec skill generator, and the `versions:sync`
-generator, with the sigstore lock first because the checksum generator
-installs the verifier from it. Renovate's dockerfile manager SHALL stay
-disabled for the Node and uv `FROM` lines in the two Dockerfiles, so it
-does not open its own version bump from the `ARG` default.
-A Renovate bump of `DIR_MCP_VERSION` SHALL propose only plain
-`<major>.<minor>.<patch>` releases and SHALL NOT propose a release with a
-`-mcp.<build>` suffix, because the generated digest record and the image
-copies read only a plain version.
+regenerated for an openspec or renovate bump, and the OpenSpec skill
+`generatedBy` stamps regenerated for an openspec bump.
 
 #### Scenario: Renovate bumps shellcheck
 - **WHEN** Renovate opens a pull request changing `SHELLCHECK_VERSION`
 - **THEN** that pull request also changes the shellcheck lines of
   `scripts/lib/checksums.txt`, and `task setup` succeeds on its branch
+
+#### Scenario: Renovate bumps openspec
+- **WHEN** Renovate opens a pull request changing `OPENSPEC_VERSION`
+- **THEN** that pull request also updates the npm lockfile and every
+  OpenSpec skill `generatedBy` stamp, and `task versions:check` passes
+  on its branch
+
+#### Scenario: Renovate bumps SIGSTORE_VERSION
+- **WHEN** Renovate opens a pull request changing `SIGSTORE_VERSION`
+- **THEN** that pull request also changes `scripts/lib/sigstore/requirements.txt`,
+  and `task tools:checksums` succeeds on its branch
+
+### Requirement: Renovate refreshes the Node and uv derived copies
+When Renovate bumps `NODE_VERSION` or `UV_VERSION`, the same pull
+request SHALL also carry every derived copy of that pin: the Dockerfile
+`ARG` defaults, the image digests, the `engines.node` floors, and the
+docs.
 
 #### Scenario: Renovate bumps Node
 - **WHEN** Renovate opens a pull request changing `NODE_VERSION`
@@ -263,17 +271,29 @@ copies read only a plain version.
   floors, and the docs that state the Node version, and
   `task versions:check` passes on its branch
 
-#### Scenario: Renovate bumps openspec
-- **WHEN** Renovate opens a pull request changing `OPENSPEC_VERSION`
-- **THEN** that pull request also updates the npm lockfile and every
-  OpenSpec skill `generatedBy` stamp, and `task versions:check` passes
-  on its branch
-
 #### Scenario: Renovate bumps uv
 - **WHEN** Renovate opens a pull request changing `UV_VERSION`
 - **THEN** that pull request also updates the uv tarball checksums, the
   Python agent image `ARG` default and digest, and
   `task versions:check` passes on its branch
+
+### Requirement: Renovate content refreshes run as post-upgrade tasks
+Those refreshes SHALL run via post-upgrade tasks limited to the sigstore
+lock generator, the checksum generator, the npm lockfile generator, the
+OpenSpec skill generator, and the `versions:sync` generator, with the
+sigstore lock first because the checksum generator installs the verifier
+from it.
+
+#### Scenario: The sigstore lock is refreshed before checksums
+- **WHEN** Renovate opens a pull request changing `SIGSTORE_VERSION`
+- **THEN** the post-upgrade tasks regenerate
+  `scripts/lib/sigstore/requirements.txt` before regenerating
+  `scripts/lib/checksums.txt`
+
+### Requirement: Renovate does not bump generated Node and uv image tags
+Renovate's dockerfile manager SHALL stay disabled for the Node and uv
+`FROM` lines in the two Dockerfiles, so it does not open its own version
+bump from the `ARG` default.
 
 #### Scenario: Renovate sees the ARG default
 - **WHEN** Renovate scans `docker/Dockerfile.ui` or the `astral/uv` line
@@ -281,10 +301,11 @@ copies read only a plain version.
 - **THEN** it opens no pull request for the Node or uv version, because
   the dockerfile manager is disabled for those lines
 
-#### Scenario: Renovate bumps SIGSTORE_VERSION
-- **WHEN** Renovate opens a pull request changing `SIGSTORE_VERSION`
-- **THEN** that pull request also changes `scripts/lib/sigstore/requirements.txt`,
-  and `task tools:checksums` succeeds on its branch
+### Requirement: Renovate proposes only plain dir-mcp releases
+A Renovate bump of `DIR_MCP_VERSION` SHALL propose only plain
+`<major>.<minor>.<patch>` releases and SHALL NOT propose a release with a
+`-mcp.<build>` suffix, because the generated digest record and the image
+copies read only a plain version.
 
 #### Scenario: A newer plain release of dir-mcp is published
 - **WHEN** `agntcy/dir-mcp` publishes `v1.4.0` while `DIR_MCP_VERSION` is
@@ -306,8 +327,7 @@ each before the first `FROM` and each with the value from
 `scripts/lib/versions.sh`. A comment on the line above each `ARG` SHALL say
 `# managed by task versions:sync`. A human SHALL edit only
 `scripts/lib/versions.sh`. The default is a derived copy, like the image
-digest. No compose file and no workflow SHALL pass a `NODE_VERSION` or
-`UV_VERSION` build arg.
+digest.
 
 #### Scenario: An image is built without any setup
 - **WHEN** a developer who has not sourced `scripts/env.sh` runs
@@ -321,6 +341,10 @@ digest. No compose file and no workflow SHALL pass a `NODE_VERSION` or
   value in `scripts/lib/versions.sh`
 - **THEN** `task versions:check` fails and names the Dockerfile
 
+### Requirement: Compose files and workflows do not pass Node or uv build args
+No compose file and no workflow SHALL pass a `NODE_VERSION` or
+`UV_VERSION` build arg.
+
 #### Scenario: A compose service passes the build arg
 - **WHEN** a compose build block passes `NODE_VERSION` or `UV_VERSION`
 - **THEN** `task versions:check` fails and names the `build:` line,
@@ -332,15 +356,19 @@ digest. No compose file and no workflow SHALL pass a `NODE_VERSION` or
 defaults, the digest records and the `@sha256:` pins in the two
 Dockerfiles, the frontend `engines.node` floors, and the Node sentences in
 the docs. It SHALL change nothing and exit zero when every copy already
-matches. It SHALL have a check mode that reports every copy that differs
-from the pin and exits non-zero, without writing any file and without
-network access. The check mode SHALL treat a digest record for a different
-version than the pin as a difference.
+matches.
 
 #### Scenario: The pin is bumped
 - **WHEN** `NODE_VERSION` or `UV_VERSION` changes and `task versions:sync`
   runs
 - **THEN** every derived copy of that pin matches the new version
+
+### Requirement: versions:sync check mode reports stale Node and uv copies
+`task versions:sync` SHALL have a check mode that reports every copy of
+`NODE_VERSION` or `UV_VERSION` that differs from the pin and exits
+non-zero, without writing any file and without network access. The check
+mode SHALL treat a digest record for a different version than the pin as
+a difference.
 
 #### Scenario: Check mode finds a stale copy
 - **WHEN** a pin is bumped and `task versions:sync` is not run, and check
@@ -358,9 +386,7 @@ Every install of Node.js in this repo SHALL take its version from
 a second copy of that version, except a derived copy that
 `task versions:sync` writes and `task versions:check` verifies. This
 covers the local toolchain install, frontend CI, and the UI image
-(`docker/Dockerfile.ui` and every build that uses it). An image or
-workflow that does not install Node SHALL stay that way. If one of those
-later gains a Node install, that install SHALL use `NODE_VERSION` too.
+(`docker/Dockerfile.ui` and every build that uses it).
 
 #### Scenario: Frontend CI sets up Node
 - **WHEN** the frontend CI workflow sets up Node
@@ -374,15 +400,20 @@ later gains a Node install, that install SHALL use `NODE_VERSION` too.
   `docker/Dockerfile.ui`, which equals the pin, and the build needs no
   build argument
 
-#### Scenario: A Python agent image does not install Node
-- **WHEN** `docker/Dockerfile.python-agent` is built
-- **THEN** the image still has no Node install, and the build is not
-  required to receive `NODE_VERSION`
-
 #### Scenario: A new Node install names a different version
 - **WHEN** a Dockerfile or workflow installs Node at a version other
   than `NODE_VERSION`
 - **THEN** the standing Node version check fails and names that file
+
+### Requirement: An image or workflow without Node does not gain a Node install
+An image or workflow that does not install Node SHALL stay that way. If
+one of those later gains a Node install, that install SHALL use
+`NODE_VERSION` too.
+
+#### Scenario: A Python agent image does not install Node
+- **WHEN** `docker/Dockerfile.python-agent` is built
+- **THEN** the image still has no Node install, and the build is not
+  required to receive `NODE_VERSION`
 
 ### Requirement: Node consumers that cannot read the variable match NODE_VERSION
 A frontend `package.json` `engines.node` value, the committed UI base
@@ -414,8 +445,9 @@ pin that digest.
 - **THEN** the check fails and names that file
 
 ### Requirement: One standing check enforces the Node pin
-`task versions:check` SHALL read `NODE_VERSION` and enforce the two
-requirements above. It SHALL be one script, with one function for Node.
+`task versions:check` SHALL read `NODE_VERSION` and enforce the Node
+install requirement and the Node consumer requirement. It SHALL be one
+script, with one function for Node.
 It SHALL run as part of `task check:all`.
 
 #### Scenario: Node agrees everywhere it is installed
@@ -512,15 +544,9 @@ fail the check, whatever the action's tag.
   whatever the action's version tag
 
 ### Requirement: The version check reads active lines and whole steps
-`task versions:check` SHALL ignore full-line comments, SHALL read an
-action's version input from the whole step that uses it, and SHALL check
-each compose build block on its own. A comment SHALL NOT satisfy or
-trigger a check. An `actions/setup-node` or `azure/setup-helm` step
-whose version input is missing, is a literal, or is any expression other
-than `${{ env.<PIN> }}` or `${{ steps.<id>.outputs.<name> }}` SHALL fail,
-in any workflow and in any YAML form. A compose build block that passes
-`NODE_VERSION` or `UV_VERSION`, in any form or with any value, SHALL
-fail. An OpenSpec skill with no `generatedBy` stamp SHALL fail.
+`task versions:check` SHALL ignore full-line comments and SHALL read an
+action's version input from the whole step that uses it. A comment SHALL
+NOT satisfy or trigger a check.
 
 #### Scenario: A comment mentions the export
 - **WHEN** a workflow contains a pin assignment only inside comment lines
@@ -531,6 +557,22 @@ fail. An OpenSpec skill with no `generatedBy` stamp SHALL fail.
 - **WHEN** a workflow has a step written as one flow mapping that uses
   `azure/setup-helm` and sets `version` to `4.3.0`
 - **THEN** the version check fails and names that file
+
+### Requirement: setup-node and setup-helm pass the pin expression
+An `actions/setup-node` or `azure/setup-helm` step whose version input
+is missing, is a literal, or is any expression other than
+`${{ env.<PIN> }}` or `${{ steps.<id>.outputs.<name> }}` SHALL fail the
+version check, in any workflow and in any YAML form.
+
+#### Scenario: A setup-node step passes a literal version
+- **WHEN** a workflow step uses `actions/setup-node` and sets `version`
+  to a literal
+- **THEN** the version check fails and names that file
+
+### Requirement: The version check rejects a Node or uv compose build arg
+`task versions:check` SHALL check each compose build block on its own. A
+compose build block that passes `NODE_VERSION` or `UV_VERSION`, in any
+form or with any value, SHALL fail the version check.
 
 #### Scenario: A compose service passes a version build arg
 - **WHEN** a service in a compose file lists `NODE_VERSION` or
@@ -543,6 +585,14 @@ fail. An OpenSpec skill with no `generatedBy` stamp SHALL fail.
   while no other service passes it either
 - **THEN** the version check does not fail, because the Dockerfile default
   supplies the version
+
+### Requirement: An OpenSpec skill without a generatedBy stamp fails the check
+An OpenSpec skill with no `generatedBy` stamp SHALL fail the version
+check.
+
+#### Scenario: An OpenSpec skill has no stamp
+- **WHEN** a generated OpenSpec skill file has no `generatedBy` stamp
+- **THEN** the version check fails and names that file
 
 ### Requirement: Digest generators refuse single-platform manifests
 `scripts/tools/sync_versions.bash` SHALL record a digest only when the
@@ -565,19 +615,13 @@ the Node pin requirements. It SHALL run as part of `task check:all`.
 - **THEN** the command exits zero
 
 ### Requirement: Checksum pins for dir-mcp come only from signature-verified assets
-`task tools:checksums` SHALL verify each `dir-mcp` release asset against its
-published sigstore bundle before recording the asset's SHA-256 in
+`task tools:checksums` SHALL verify each `dir-mcp` release asset against
+its published sigstore bundle before recording the asset's SHA-256 in
 `scripts/lib/checksums.txt`. The expected signer SHALL be the `dir-mcp`
-repository's release workflow at the tag matching the pinned version, issued by
-GitHub Actions. If verification fails for any platform, the task SHALL exit
-non-zero and SHALL NOT write any checksum line for `dir-mcp`. `task setup`
-SHALL keep verifying only the pinned SHA-256 and SHALL NOT need network access
-beyond the download itself.
-
-The verifier itself SHALL be installed only from a committed requirements file
-that pins `sigstore` and every transitive package by SHA-256, with hash
-checking enforced, and `task tools:checksums` SHALL refuse to run when that
-file's `sigstore` version differs from the pin in `scripts/lib/versions.sh`.
+repository's release workflow at the tag matching the pinned version,
+issued by GitHub Actions. If verification fails for any platform, the
+task SHALL exit non-zero and SHALL NOT write any checksum line for
+`dir-mcp`.
 
 #### Scenario: Genuine release asset
 - **WHEN** `task tools:checksums` runs and every `dir-mcp` asset matches its
@@ -592,6 +636,23 @@ file's `sigstore` version differs from the pin in `scripts/lib/versions.sh`.
 - **WHEN** a bundle verifies but its signer is not the expected release
   workflow at the pinned tag
 - **THEN** the task fails and writes no `dir-mcp` line
+
+### Requirement: task setup verifies dir-mcp by the pinned checksum only
+`task setup` SHALL keep verifying a `dir-mcp` download only against the
+pinned SHA-256, and SHALL NOT need network access beyond the download
+itself.
+
+#### Scenario: Setup verifies the pinned digest only
+- **WHEN** `task setup` installs `dir-mcp`
+- **THEN** it checks the download against the pinned SHA-256 and makes no
+  network request beyond the download itself
+
+### Requirement: The dir-mcp verifier is installed from a hashed lock
+The verifier itself SHALL be installed only from a committed requirements
+file that pins `sigstore` and every transitive package by SHA-256, with
+hash checking enforced, and `task tools:checksums` SHALL refuse to run
+when that file's `sigstore` version differs from the pin in
+`scripts/lib/versions.sh`.
 
 #### Scenario: A verifier package does not match its pinned hash
 - **WHEN** any package in the verifier's requirements file does not match its
