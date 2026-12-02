@@ -11,6 +11,8 @@ Tests cover Exchange ↔ Farm behavior across message transports (SLIM, NATS): u
 | `tests/unit/` | Mocks only |
 | `tests/integration/` | Docker-compose session; no live webserver; no LLM |
 | `tests/integration/llm/` | Docker + LLM credentials (needs `.env`) |
+| `tests/prompt_cases/` | Expectations of each suggested prompt, one `<prompt id>.json` per prompt |
+| `tests/recordings/` | Recorded real model samples of each suggested prompt, one `<prompt id>.json` per prompt |
 | `tests/integration/helpers/` | Docker/process helpers (not collected as tests) |
 
 <!-- alphabetize-exempt: directories follow the test-tree hierarchy (parent before children) -->
@@ -21,6 +23,7 @@ Key files:
 - Docker Compose helpers: [`tests/integration/helpers/docker_helpers.py`](integration/helpers/docker_helpers.py)
 - Subprocess runner: [`tests/integration/helpers/process_helper.py`](integration/helpers/process_helper.py)
 - Sommelier (flavor profile) LLM tests: [`tests/integration/llm/test_sommelier.py`](integration/llm/test_sommelier.py)
+- Suggested prompt tests, one per prompt served by the exchange: [`tests/integration/llm/test_suggested_prompts.py`](integration/llm/test_suggested_prompts.py)
 
 ## Execution prerequisites
 
@@ -63,6 +66,20 @@ uv run pytest tests/integration/llm/test_sommelier.py::TestAuctionFlows::test_so
 ## Real-model tests and the `llm` marker
 
 Tests that need real model credentials carry the `llm` marker, and CI runs `-m "not llm"`. The pytest plugin of [`llm_testkit`](../../llm_testkit/README.md) chooses the fake or the real model once per session and prints the choice in the pytest header (`llm backend: ...`). Set `LLM_TEST_BACKEND=fake` or `LLM_TEST_BACKEND=real` to override it. See the rule [`suggested-prompt-tests`](../../../../.agents/rules/quality/suggested-prompt-tests.md).
+
+## Suggested prompt tests
+
+`test_suggested_prompts.py` reads every prompt from `exchange/suggested_prompts.json` (never a copy) and sends the ones that have a case file through the exchange supervisor and the farm, over SLIM and NATS. A case file `tests/prompt_cases/<prompt id>.json` holds only expectations: `required_terms`, `forbidden_terms`, `similarity_references` and `min_similarity`. The prompt id is printed in the test id.
+
+Record samples and check that a prompt is stable (needs the real model proxy credentials in an env file, spends real model calls):
+
+```bash
+task llm:record -- corto <prompt id> --samples 5 --env-file <env file>
+task llm:record -- corto <prompt id> --env-file <env file>
+task llm:calibrate -- corto <prompt id>
+```
+
+The recorder sends the requests through a recording proxy that asks the upstream proxy to bypass its response cache, because a caching proxy would answer every sample with the first answer. Choose `min_similarity` with a margin below the lowest similarity that `llm:calibrate` reports, so that every recorded sample passes. Details: [`llm_testkit/README.md`](../../llm_testkit/README.md).
 
 ## Version overrides
 

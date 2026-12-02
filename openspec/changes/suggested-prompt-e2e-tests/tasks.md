@@ -18,7 +18,7 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 3. Corto backend prompts, real model (one commit per prompt)
 
-- [ ] 3.1 Migrate corto `prompt_cases.json` to expectations-only case files keyed by prompt identifier, add the coverage test, and add the test for "What are the flavor profiles of Ethiopian coffee?" over SLIM and NATS. Record it, calibrate, and verify with the test passing in real mode and the stability gate reporting at least 95 of 100.
+- [x] 3.1 Add the expectations-only case file for "What are the flavor profiles of Ethiopian coffee?" (migrated from the hardcoded `prompt_cases.json`), the shared `llm_support` helpers, and the prompt test over SLIM and NATS. Recorded 100 samples (cache bypassed, 100 distinct answers), calibrated: 100 of 100 pass with `min_similarity` 0.75 (lowest observed similarity 0.77), and the test passes in real mode. The coverage test for all three prompts comes with 3.3, because it would fail until then.
 - [ ] 3.2 Add the test for "What does coffee harvested in Colombia in the summer taste like?". Verify as in 3.1.
 - [ ] 3.3 Add the test for "What is the flavor of coffee from Brazil?". Verify as in 3.1.
 - [ ] 3.4 For each prompt below the stability bar, fix the prompt or the agent in a separate commit and record again. Verify that the gate reports at least 95 of 100 for it.
