@@ -1,0 +1,19 @@
+{
+  "required_terms": [
+    "brazil",
+    "nut",
+    "acid"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ],
+  "similarity_references": [
+    "Brazilian coffee typically has nutty and chocolatey notes with a smooth body and low acidity.",
+    "Expect cocoa, caramel sweetness, and mild nuttiness in Brazilian coffee, usually with restrained acidity.",
+    "Brazilian coffee often presents a gentle profile: nuts, chocolate, subtle sweetness, and a mellow finish."
+  ],
+  "min_similarity": 0.75
+}

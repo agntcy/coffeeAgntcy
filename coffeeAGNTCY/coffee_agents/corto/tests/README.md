@@ -10,7 +10,7 @@ Tests cover Exchange ↔ Farm behavior across message transports (SLIM, NATS): u
 |-----------|---------|
 | `tests/unit/` | Mocks only |
 | `tests/integration/` | Docker-compose session; no live webserver; no LLM |
-| `tests/integration/llm/` | Docker + LLM credentials (needs `.env`) |
+| `tests/integration/llm/` | Docker + LLM credentials (needs `.env`), the suggested prompt tests |
 | `tests/prompt_cases/` | Expectations of each suggested prompt, one `<prompt id>.json` per prompt |
 | `tests/recordings/` | Recorded real model samples of each suggested prompt, one `<prompt id>.json` per prompt |
 | `tests/integration/helpers/` | Docker/process helpers (not collected as tests) |
@@ -22,7 +22,6 @@ Key files:
 - Session / infra fixtures: [`tests/integration/conftest.py`](integration/conftest.py)
 - Docker Compose helpers: [`tests/integration/helpers/docker_helpers.py`](integration/helpers/docker_helpers.py)
 - Subprocess runner: [`tests/integration/helpers/process_helper.py`](integration/helpers/process_helper.py)
-- Sommelier (flavor profile) LLM tests: [`tests/integration/llm/test_sommelier.py`](integration/llm/test_sommelier.py)
 - Suggested prompt tests, one per prompt served by the exchange: [`tests/integration/llm/test_suggested_prompts.py`](integration/llm/test_suggested_prompts.py)
 
 ## Execution prerequisites
@@ -57,10 +56,10 @@ uv run pytest tests --ignore=tests/integration/llm -q
 uv run pytest tests/integration/llm -q   # needs LLM settings in .env
 ```
 
-Single sommelier case:
+Single suggested prompt (the prompt id is in the test id, see `tests/prompt_cases/`):
 
 ```bash
-uv run pytest tests/integration/llm/test_sommelier.py::TestAuctionFlows::test_sommelier -s
+uv run pytest tests/integration/llm/test_suggested_prompts.py -k corto-exchange-0-816e7794 -s
 ```
 
 ## Real-model tests and the `llm` marker
@@ -79,7 +78,7 @@ task llm:record -- corto <prompt id> --env-file <env file>
 task llm:calibrate -- corto <prompt id>
 ```
 
-The recorder sends the requests through a recording proxy that asks the upstream proxy to bypass its response cache, because a caching proxy would answer every sample with the first answer. Choose `min_similarity` with a margin below the lowest similarity that `llm:calibrate` reports, so that every recorded sample passes. Details: [`llm_testkit/README.md`](../../llm_testkit/README.md).
+The recorder sends the requests through a recording proxy that asks the upstream proxy to bypass its response cache, because a caching proxy would answer every sample with the first answer. Set `min_similarity` to the `suggested floor` that `llm:calibrate` prints: the lowest observed similarity minus 0.05, rounded down to 0.05. Answers beyond the 100 samples exist (one scored 0.7456 against an observed minimum of 0.77), so a floor at the minimum would make the real-model test flaky. Details: [`llm_testkit/README.md`](../../llm_testkit/README.md).
 
 ## Version overrides
 
