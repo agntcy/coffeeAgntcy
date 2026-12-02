@@ -95,9 +95,10 @@ packages = ["farm", "exchange"]
 addopts = "--asyncio-mode=auto"
 filterwarnings = ["error"]
 markers = [
+    "llm: needs real model credentials (excluded from CI, which runs the prompts against the fake proxy)",
     "agents(names): marks tests that run for specific farms (e.g. @pytest.mark.farms([\"brazil\"]))",
 ]
-pythonpath = ["."]
+pythonpath = [".", "../llm_testkit/src"]
 testpaths = ["tests"]
 
 [tool.ruff]

@@ -4,11 +4,11 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 1. Shared test environment (one commit)
 
-- [ ] 1.1 Verify that the ADK callers (Vietnam farm, recruiter supervisor, `pattern_chat`) send their model calls to `LITELLM_PROXY_BASE_URL` when it is set. Verify by a unit test or a recorded request against a local stub.
-- [ ] 1.2 Create the `llm_testkit` package with its lock file, the prompt-source loader (corto file, lungo per-supervisor files and endpoints), the prompt identifier function and the coverage helper. Verify with unit tests that run `uv run pytest` in the package and that the loader returns 3 corto and 18 lungo prompts from the real files.
-- [ ] 1.3 Register the `llm` marker in corto and lungo `pyproject.toml`, add the model-choice plugin (decision 6) and the session fixtures. Verify with unit tests of the choice matrix (override, CI, credentials, none) and that strict markers accept `llm`.
-- [ ] 1.4 Add `-m "not llm"` next to the existing `--ignore` in `test.yaml` and `test-reusable.yaml`. Verify with `actionlint` and the repository workflow checks.
-- [ ] 1.5 Add the README and `AGENTS.md` entries and the `task` entries with their skills for running the real-model prompt tests. Verify with `task check:all`.
+- [x] 1.1 Verify that the ADK callers (Vietnam farm, recruiter supervisor, `pattern_chat`) send their model calls to `LITELLM_PROXY_BASE_URL` when it is set. Verify by a unit test or a recorded request against a local stub.
+- [x] 1.2 Create the `llm_testkit` package with its lock file, the prompt-source loader (corto file, lungo per-supervisor files and endpoints), the prompt identifier function and the coverage helper. Verify with unit tests that run `uv run pytest` in the package and that the loader returns 3 corto and 18 lungo prompts from the real files.
+- [x] 1.3 Register the `llm` marker in corto and lungo `pyproject.toml` and load the plugin from their `tests/conftest.py` through the pythonpath, add the model-choice plugin (decision 6) and the session fixtures. Verify with unit tests of the choice matrix (override, CI, credentials, none) and that strict markers accept `llm`.
+- [x] 1.4 Add `-m "not llm"` next to the existing `--ignore` in the corto and lungo jobs of `test.yaml` (`test-reusable.yaml` passes `test_paths` through unchanged). Verify with `actionlint` and the repository workflow checks.
+- [x] 1.5 Add the README entries (`llm_testkit`, corto and lungo test READMEs), the `AGENTS.md` index entry and the rule `suggested-prompt-tests`. The Taskfile entry and skill for running real-model prompt tests come with the first prompt test (3.1), because nothing runs them before. Verify with `task check:all`.
 
 ## 2. Recording infrastructure (one commit)
 
@@ -57,7 +57,7 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 - [ ] 8.1 Make backend tests default to the fake proxy locally and switch to the real model with credentials in `.env`, and refactor the existing LLM tests onto the shared helpers one directory per commit. Verify with the choice matrix tests and by running each existing LLM test in fake and real mode.
 - [ ] 8.2 Make the UI suite follow the same choice. Verify by running one page in both modes.
-- [ ] 8.3 Update `test.yaml`, `test-reusable.yaml` and `fe-ci.yaml`: full backend and UI suite against the fake proxy on PRs, main and tag pushes, never the `llm` tests, no model secrets. First check how tag pushes trigger today. Verify with `actionlint`, the permissions check and a CI run on the branch.
+- [ ] 8.3 Update `test.yaml`, `test-reusable.yaml` and `fe-ci.yaml`: full backend and UI suite against the fake proxy on PRs, main and tag pushes, never the `llm` tests, no model secrets. Today `test.yaml` triggers only on pushes to main and on pull requests, so tag pushes must be added to its triggers, together with the new `llm_testkit` and recordings paths, a job that runs the `llm_testkit` unit tests, and the `-m "not llm"` exclusion for the recruiter once it registers the marker (task 9.2). Verify with `actionlint`, the permissions check and a CI run on the branch.
 - [ ] 8.4 Update the test READMEs and `AGENTS.md`. Verify with `task check:all`.
 
 ## 9. Recruiter component

@@ -110,6 +110,7 @@ CI; the rest rely on being applied by judgment.
 | Markdown link integrity | [.agents/rules/quality/markdown-link-integrity.md](.agents/rules/quality/markdown-link-integrity.md) |
 | Pinned external references | [.agents/rules/quality/pinned-external-references.md](.agents/rules/quality/pinned-external-references.md) |
 | Shell script linting | [.agents/rules/quality/shell-script-linting.md](.agents/rules/quality/shell-script-linting.md) |
+| Suggested prompt tests | [.agents/rules/quality/suggested-prompt-tests.md](.agents/rules/quality/suggested-prompt-tests.md) |
 | uv lock sync | [.agents/rules/quality/uv-lock-sync.md](.agents/rules/quality/uv-lock-sync.md) |
 | Version sync | [.agents/rules/quality/version-sync.md](.agents/rules/quality/version-sync.md) |
 | Workflow file linting | [.agents/rules/quality/workflow-file-linting.md](.agents/rules/quality/workflow-file-linting.md) |

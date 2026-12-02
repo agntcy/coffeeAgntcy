@@ -135,12 +135,13 @@ filterwarnings = [
     "ignore:BaseAgentConfig is deprecated:DeprecationWarning",
 ]
 markers = [
+    "llm: needs real model credentials (excluded from CI, which runs the prompts against the fake proxy)",
     "agents(names): marks tests that run for specific farms (e.g. @pytest.mark.farms([\"brazil\"]))",
     "no_pin_auction_shared: do not keep agents.supervisors.auction.graph.shared across this test",
     "open_meteo_stub(mode): set Open-Meteo stub mode (success|error) before weather-mcp subprocess starts",
     "use_weather_fallback(value): set USE_WEATHER_FALLBACK for colombia-farm subprocess (true|false)",
 ]
-pythonpath = ["."]
+pythonpath = [".", "../llm_testkit/src"]
 testpaths = ["tests"]
 
 [tool.ruff]

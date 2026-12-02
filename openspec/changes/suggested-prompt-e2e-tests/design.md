@@ -28,9 +28,9 @@ See proposal.md for the motivation. What exists today (read from the code):
 ## Decisions
 
 ### 1. The fake proxy is an HTTP server at the existing proxy seam
-It serves `POST /v1/chat/completions` (plain and SSE) and is selected purely by `LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`, which both apps and the ADK callers already honor.
+It serves `POST /chat/completions` and `POST /v1/chat/completions` (plain and SSE) and is selected purely by `LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`, which both apps and the ADK callers already honor.
 Alternatives: patching `get_llm` in-process (misses the ADK callers and the real subprocess pipeline); litellm `mock_response` (cannot replay recorded variance); VCR-style HTTP cassettes (fits only a single process and breaks on streaming).
-The ADK callers' use of the same variables is not verified yet and is verified in the first task of the environment group.
+Verified (task 1.1, a probe against a local stub server): `ChatOpenAI` in `common/llm.py`, the ADK callers (Vietnam farm, recruiter supervisor, `pattern_chat`, via `litellm.use_litellm_proxy` and `LITELLM_PROXY_API_BASE`) and the Brazil farm (LlamaIndex `LiteLLM` with `api_base`) all POST to `<base>/chat/completions` with `Authorization: Bearer <key>` and pass the model name through unchanged (for example `azure/gpt-4o`). The base URL therefore carries no `/v1`, and the fake proxy serves `/chat/completions` and also `/v1/chat/completions`, and records the model name as sent.
 
 ### 2. Recording happens in the same proxy (record mode)
 The proxy has two modes. In record mode it forwards to the real proxy named by `RECORD_UPSTREAM_BASE_URL` and `RECORD_UPSTREAM_API_KEY` (read from `.env`), and stores each exchange. In replay mode it serves recordings. Recording through the proxy covers every model step of an agent run, including tool calls, with one mechanism.
@@ -47,7 +47,7 @@ Alternative: one file per sample (100 files per prompt) is simpler but is hard t
 Default mode returns the modal response, so repeated local and CI runs agree. `--mode sample --seed N` draws by probability to exercise variance. Both modes are tested. A request that has no recording is an error naming the nearest recorded key and the differing fields.
 
 ### 5. Where the shared code lives
-A new package `coffeeAGNTCY/coffee_agents/llm_testkit/` (own `pyproject.toml` and lock file) holds the fake and recording proxy, the normalizer, the prompt-source loader, the stability calculator and the pytest plugin. Corto and lungo take it as a dev dependency by path. One copy serves both projects and the recruiter, and it keeps test infrastructure out of the product packages.
+A new package `coffeeAGNTCY/coffee_agents/llm_testkit/` (own `pyproject.toml` and lock file) holds the fake and recording proxy, the normalizer, the prompt-source loader, the stability calculator and the pytest plugin. Corto and lungo import it through pytest's `pythonpath` (`../llm_testkit/src`) and load the plugin in `tests/conftest.py`. One copy serves both projects and the recruiter, and it keeps test infrastructure out of the product packages. It is deliberately not a path dependency in their `pyproject.toml`: the Docker images build from the project directory alone, and `uv sync --locked` fails there when the lock names `../llm_testkit` (verified with a simulated image build, task 1.3). It carries only lower bounds on `pytest` and `python-dotenv`, which both projects already pin.
 Alternative: duplicate per project (the layout of the existing tests) would drift, so it is rejected.
 
 ### 6. Model choice for a run
@@ -59,7 +59,7 @@ A pytest plugin in `llm_testkit` decides once per session:
 In fake mode the plugin starts the proxy on a free port and exports `LITELLM_PROXY_BASE_URL` and a dummy key to the process environment, which the subprocess agents inherit. In real mode it exports nothing and the proxy is never started. Provider-variable runs (no proxy) count as real.
 
 ### 7. Marker and selection
-Register `llm` in each `pyproject.toml`. Tests that need real credentials carry it. Prompt tests are written once and run in both modes. In real mode they are `llm`, and in fake mode they run in CI. Concretely the plugin adds the `llm` marker only when the run is in real mode, and CI invocations keep `--ignore=tests/integration/llm` and add `-m "not llm"` so a stray real-model test cannot reach CI. Strict markers stay on.
+Register `llm` in each `pyproject.toml` and enable the plugin in each `tests/conftest.py`. Tests that need real credentials carry it. Prompt tests are written once and run in both modes. In real mode they are `llm`, and in fake mode they run in CI. Concretely the plugin adds the `llm` marker only when the run is in real mode, and CI invocations keep `--ignore=tests/integration/llm` and add `-m "not llm"` so a stray real-model test cannot reach CI. Strict markers stay on.
 
 ### 8. Prompt cases and expectations
 Prompts are never copied. A case file keyed by prompt identifier holds only expectations: required terms, forbidden terms, similarity references and a threshold, plus for the sequences the order. The prompt identifier is a stable slug derived from the prompt's position and a hash of its text, so a changed prompt text surfaces as a missing case. A coverage test lists served prompts without a case. The existing `prompt_cases.json` of corto is migrated to this form in the first corto prompt commit.
