@@ -1,0 +1,99 @@
+# Design
+
+## Context
+
+See proposal.md for the motivation. What exists today (read from the code):
+
+- Both apps get their model through `common/llm.py::get_llm`. When `LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY` are set it returns `ChatOpenAI` pointed at that base URL. Otherwise it returns `ChatLiteLLM` using provider variables. The Vietnam farm, the recruiter supervisor and `pattern_chat` use google-adk with `litellm.use_litellm_proxy = True` instead. Supply chain agents add `extra_body={"cache": {"no-cache": true}}`.
+- Suggested prompts: corto serves `exchange/suggested_prompts.json` (3 prompts). Lungo serves one `suggested_prompts.json` per supervisor under `agents/supervisors/<x>/` (auction 5 buyer plus 2 purchaser, logistics 1, recruiter 6 with `seq:1..5` tags, supply chain 4). The frontends fetch them from `/suggested-prompts`.
+- Tests: `tests/integration/llm/` holds the LLM tests, selected by directory only. There is no `llm` marker, and `--strict-markers` is on in CI. CI runs `tests --ignore=tests/integration/llm` and passes no model secrets. Integration tests start infra with docker compose and agents as host subprocesses whose environment is the pytest process environment.
+- The corto `prompt_cases.json` repeats the 3 suggested prompts with hand-written reference answers and a fixed similarity threshold of 0.75.
+- Frontends: corto has Playwright (one spec). Lungo has vitest and jsdom only, no Playwright. `fe-ci.yaml` runs only `npm run check` for lungo, and corto's frontend has no CI job.
+- No mock model server and no recording mechanism exists. `FakeLLM` in `lungo/tests/helpers/supply_chain_fakes.py` is an in-process scripted fake used by unit tests.
+
+## Goals / Non-Goals
+
+**Goals:**
+- One reusable environment for prompt tests of both projects and both layers (backend, UI).
+- A fake model proxy that needs no application code change and replays what the real model said.
+- Prompt-by-prompt delivery with each step in its own commit.
+
+**Non-Goals:**
+- Testing model quality in general, or non-suggested prompts.
+- Changing product behavior or prompt texts, except a fix for a prompt that proves flaky or wrong.
+- Giving the recruiter component a full test tree. It only gets what the investigation finds worthwhile.
+- Replacing the existing unit tests and in-process fakes. They are only refactored onto the shared helpers where it removes duplication.
+- Recording tool or MCP traffic. Only the model is replayed. The weather API keeps its existing stub.
+
+## Decisions
+
+### 1. The fake proxy is an HTTP server at the existing proxy seam
+It serves `POST /v1/chat/completions` (plain and SSE) and is selected purely by `LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`, which both apps and the ADK callers already honor.
+Alternatives: patching `get_llm` in-process (misses the ADK callers and the real subprocess pipeline); litellm `mock_response` (cannot replay recorded variance); VCR-style HTTP cassettes (fits only a single process and breaks on streaming).
+The ADK callers' use of the same variables is not verified yet and is verified in the first task of the environment group.
+
+### 2. Recording happens in the same proxy (record mode)
+The proxy has two modes. In record mode it forwards to the real proxy named by `RECORD_UPSTREAM_BASE_URL` and `RECORD_UPSTREAM_API_KEY` (read from `.env`), and stores each exchange. In replay mode it serves recordings. Recording through the proxy covers every model step of an agent run, including tool calls, with one mechanism.
+
+### 3. Recording format: request hash to weighted responses
+A recording is a JSON file per prompt, `<project>/tests/recordings/<prompt-id>.json`:
+- a list of entries, each `{request_key, request_summary, responses: [{body, count, probability}]}`.
+- `request_key` is a SHA-256 of the normalized request: model, messages, tools and sampling parameters, with volatile parts removed (ids, timestamps, tool call ids, transport and run identifiers). The normalization is one function used by record and replay.
+- Multi-step agent runs are consistent because each step's key contains the earlier conversation, so a recorded chain is replayed as a chain.
+- Streaming responses are stored as the final message and re-chunked on replay. The chunk boundaries of the real stream are not preserved. Tests assert that a stream has several updates, not their exact split.
+Alternative: one file per sample (100 files per prompt) is simpler but is hard to review and repeats identical responses.
+
+### 4. Replay is the most probable response by default, sampling by option
+Default mode returns the modal response, so repeated local and CI runs agree. `--mode sample --seed N` draws by probability to exercise variance. Both modes are tested. A request that has no recording is an error naming the nearest recorded key and the differing fields.
+
+### 5. Where the shared code lives
+A new package `coffeeAGNTCY/coffee_agents/llm_testkit/` (own `pyproject.toml` and lock file) holds the fake and recording proxy, the normalizer, the prompt-source loader, the stability calculator and the pytest plugin. Corto and lungo take it as a dev dependency by path. One copy serves both projects and the recruiter, and it keeps test infrastructure out of the product packages.
+Alternative: duplicate per project (the layout of the existing tests) would drift, so it is rejected.
+
+### 6. Model choice for a run
+A pytest plugin in `llm_testkit` decides once per session:
+- `LLM_TEST_BACKEND=fake|real` wins when set.
+- Else CI (`CI=true`) means fake.
+- Else real when `.env` or the environment holds the proxy pair, or the provider variables the code already uses.
+- Else fake.
+In fake mode the plugin starts the proxy on a free port and exports `LITELLM_PROXY_BASE_URL` and a dummy key to the process environment, which the subprocess agents inherit. In real mode it exports nothing and the proxy is never started. Provider-variable runs (no proxy) count as real.
+
+### 7. Marker and selection
+Register `llm` in each `pyproject.toml`. Tests that need real credentials carry it. Prompt tests are written once and run in both modes. In real mode they are `llm`, and in fake mode they run in CI. Concretely the plugin adds the `llm` marker only when the run is in real mode, and CI invocations keep `--ignore=tests/integration/llm` and add `-m "not llm"` so a stray real-model test cannot reach CI. Strict markers stay on.
+
+### 8. Prompt cases and expectations
+Prompts are never copied. A case file keyed by prompt identifier holds only expectations: required terms, forbidden terms, similarity references and a threshold, plus for the sequences the order. The prompt identifier is a stable slug derived from the prompt's position and a hash of its text, so a changed prompt text surfaces as a missing case. A coverage test lists served prompts without a case. The existing `prompt_cases.json` of corto is migrated to this form in the first corto prompt commit.
+
+### 9. Calibration and stability
+The calibration tool scores each of the 100 samples against the expectations. A threshold is the lowest similarity that 95 percent of the samples reach, and a prompt is stable only when at least 95 samples pass. Prompts below the bar get a separate fix commit and a new recording.
+
+### 10. Operations follow the repository pipeline rule
+Recording, calibration, replay-server start and the suite runs are scripts wrapped by `task` entries (`llm:record`, `llm:calibrate`, `llm:proxy`, `test:backend`, `test:ui`), each with a skill, per the repo operation pipeline rule. Shell scripts get bats tests. No hook can decide them, because recording needs real credentials and costs money, so the rule's Hook line says so.
+
+### 11. UI tests
+Playwright for both frontends. Corto reuses its config. Lungo gains Playwright with a config that starts the backend processes and the Vite dev server against the fake or real model. The chat-enabled pages are the 5 workflows of `starting_workflows.json` (Publish Subscribe, Publish Subscribe Streaming, Group Messaging, A2A HTTP Recruiter, Supply Chain Commitment) plus corto's single page. Each page and each prompt is its own spec file and its own commit. Visual checks use Playwright screenshots with the model text masked, and are compared only in fake mode. The UI environment commit (config, fixtures, screenshot baselines and update task) comes before any page.
+
+### 12. CI
+`test.yaml` keeps three jobs and runs the full backend suite with the fake proxy. A UI job runs Playwright against the fake proxy. All run on PRs, pushes to main and tag pushes. This relies on the existing path filters, and the filters get the new `llm_testkit` and recordings paths and drop the exclusion of the frontends for the UI job. The current triggers are checked in the task, because tag pushes may not trigger `test.yaml` today. Real model secrets are never added to workflows.
+
+## Risks / Trade-offs
+
+- [Recordings go stale when a prompt, a system prompt or a tool schema changes] → the request hash then misses and the test fails loudly with the nearest key, and a task re-records that prompt.
+- [100 real calls per prompt cost money and time, and 18 plus 3 prompts multiply with agent steps] → record one prompt at a time, make the sample count configurable, and keep recordings of unchanged prompts.
+- [Modal replay hides variance that real users see] → sampling mode with a seed runs in a separate test, and calibration encodes the variance into thresholds.
+- [Sequence prompts (recruiter) and shared state between prompts] → case files declare the sequence and tests replay earlier steps first.
+- [Similarity checks need the sentence-transformers model, which downloads at first use and may fail offline] → keep the existing skip with a clear message in real mode, and make the fake-mode CI path use the cached model or the term checks only (decided in the corto environment commit).
+- [Recording files grow large] → dedupe identical responses with counts, and store only the final message of a stream.
+- [Pixel baselines flake across machines] → render with a pinned browser in CI, mask model text, and set a tolerance.
+- [Lungo UI needs many processes] → one Playwright global setup starts them and reuses the existing process helper.
+
+## Migration Plan
+
+Additive. The existing tests keep running until the refactor group moves them onto the shared helpers one directory at a time, each in its own commit. Rollback is reverting a commit, and nothing in the product depends on the test kit.
+
+## Open Questions
+
+None that change the specs or the tasks. Settled with the user:
+
+- Recordings live per project, under `<project>/tests/recordings/`, so each project owns its recordings. `llm_testkit` holds code only.
+- The recruiter is a component, not a full project. It is in scope only as an investigation: check whether it has prompts or LLM paths that the same quality control (marker, recorded replay through the fake proxy) can cover with little work. If nothing is worth doing, that is the result and it is recorded here. The recruiter has its own LLM configuration (`recruiter/.env.example`), which the investigation reads first.

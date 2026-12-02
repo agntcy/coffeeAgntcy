@@ -1,0 +1,71 @@
+# Tasks
+
+Each task is one commit unless it says otherwise. A prompt fix for flakiness or a bad answer is always a separate commit, followed by a new recording. Order follows the issue: the backend with the real model first, then the UI, then the fake proxy and the unification.
+
+## 1. Shared test environment (one commit)
+
+- [ ] 1.1 Verify that the ADK callers (Vietnam farm, recruiter supervisor, `pattern_chat`) send their model calls to `LITELLM_PROXY_BASE_URL` when it is set. Verify by a unit test or a recorded request against a local stub.
+- [ ] 1.2 Create the `llm_testkit` package with its lock file, the prompt-source loader (corto file, lungo per-supervisor files and endpoints), the prompt identifier function and the coverage helper. Verify with unit tests that run `uv run pytest` in the package and that the loader returns 3 corto and 18 lungo prompts from the real files.
+- [ ] 1.3 Register the `llm` marker in corto and lungo `pyproject.toml`, add the model-choice plugin (decision 6) and the session fixtures. Verify with unit tests of the choice matrix (override, CI, credentials, none) and that strict markers accept `llm`.
+- [ ] 1.4 Add `-m "not llm"` next to the existing `--ignore` in `test.yaml` and `test-reusable.yaml`. Verify with `actionlint` and the repository workflow checks.
+- [ ] 1.5 Add the README and `AGENTS.md` entries and the `task` entries with their skills for running the real-model prompt tests. Verify with `task check:all`.
+
+## 2. Recording infrastructure (one commit)
+
+- [ ] 2.1 Add the proxy record mode: forward to the upstream, normalize and key requests, store weighted responses, scrub secrets. Verify with unit tests against a stub upstream, including the sum-to-one probability and the replace-on-rerecord scenarios.
+- [ ] 2.2 Add the recorder driver that sends one prompt N times through the real pipeline (default 100) and the calibration tool (decision 9). Verify with a dry run against the stub upstream and a test of the 95 percent gate.
+- [ ] 2.3 Add the Taskfile entries `llm:record` and `llm:calibrate`, their shell wrappers with bats tests, and the skill. Verify with `task check:all`.
+
+## 3. Corto backend prompts, real model (one commit per prompt)
+
+- [ ] 3.1 Migrate corto `prompt_cases.json` to expectations-only case files keyed by prompt identifier, add the coverage test, and add the test for "What are the flavor profiles of Ethiopian coffee?" over SLIM and NATS. Record it, calibrate, and verify with the test passing in real mode and the stability gate reporting at least 95 of 100.
+- [ ] 3.2 Add the test for "What does coffee harvested in Colombia in the summer taste like?". Verify as in 3.1.
+- [ ] 3.3 Add the test for "What is the flavor of coffee from Brazil?". Verify as in 3.1.
+- [ ] 3.4 For each prompt below the stability bar, fix the prompt or the agent in a separate commit and record again. Verify that the gate reports at least 95 of 100 for it.
+
+## 4. Lungo backend prompts, real model
+
+- [ ] 4.1 Lungo environment commit: case files and fixtures for the 5 prompt groups, the sequence support for recruiter, and the coverage test over all 18 prompts. Verify that the coverage test lists exactly the prompts without a test.
+- [ ] 4.2 One commit per auction prompt (5 buyer, 2 purchaser, 7 in all): test, recording, calibration. Verify as in 3.1 for each.
+- [ ] 4.3 One commit for the logistics prompt. Verify as in 3.1.
+- [ ] 4.4 One commit per recruiter prompt (6 in all, `seq:1..5` in order and the untagged one last). Verify as in 3.1 for each.
+- [ ] 4.5 One commit per supply chain prompt (4 in all). Verify as in 3.1 for each, with structure checks and without asserting PASS.
+- [ ] 4.6 Separate fix commits for prompts below the stability bar, each followed by a new recording. Verify the gate for each.
+
+## 5. UI test environment (one commit)
+
+- [ ] 5.1 Add Playwright to lungo's frontend and a global setup that starts the backend processes and the dev server against the chosen model. Reuse corto's config for the corto page. Verify that one smoke test passes in both frontends.
+- [ ] 5.2 Add the page object and fixtures for the menu, the prompt dropdown and the chat, the screenshot baseline and update task, and the masking of model text. Verify that a baseline is created and re-compared without difference.
+- [ ] 5.3 Add the Taskfile entry `test:ui`, docs and skill. Verify with `task check:all`.
+
+## 6. UI page and prompt tests, real model (one commit per page, then one per prompt)
+
+- [ ] 6.1 Corto page tests: prompt list loads from the backend and the page shows no error. Then one commit per corto prompt (3). Verify each by running it in real mode.
+- [ ] 6.2 Lungo "Publish Subscribe" page, then one commit per prompt (7). Verify each in real mode.
+- [ ] 6.3 Lungo "Publish Subscribe Streaming" page, then one commit per prompt (7), checking that the response arrives in more than one update. Verify each in real mode.
+- [ ] 6.4 Lungo "Group Messaging" page, then its prompt (1). Verify each in real mode.
+- [ ] 6.5 Lungo "A2A HTTP (Recruiter)" page, then one commit per prompt (6). Verify each in real mode.
+- [ ] 6.6 Lungo "Supply Chain Commitment" page, then one commit per prompt (4). Verify each in real mode.
+- [ ] 6.7 A test that a documentation-only entry offers no prompts. Verify by running it.
+
+## 7. Fake proxy (one commit for the environment, then one per concern)
+
+- [ ] 7.1 Add the replay mode with streaming re-chunking, modal and sampling modes, and the unknown-request error. Verify with unit tests for each replay scenario of the proxy spec.
+- [ ] 7.2 Add the Taskfile entry `llm:proxy` and the fake-mode startup in the plugin, with the free port and environment export. Verify that a corto prompt test passes in fake mode against its recording, and fails with the nearest-key error after its recording is edited.
+
+## 8. Unify the suites
+
+- [ ] 8.1 Make backend tests default to the fake proxy locally and switch to the real model with credentials in `.env`, and refactor the existing LLM tests onto the shared helpers one directory per commit. Verify with the choice matrix tests and by running each existing LLM test in fake and real mode.
+- [ ] 8.2 Make the UI suite follow the same choice. Verify by running one page in both modes.
+- [ ] 8.3 Update `test.yaml`, `test-reusable.yaml` and `fe-ci.yaml`: full backend and UI suite against the fake proxy on PRs, main and tag pushes, never the `llm` tests, no model secrets. First check how tag pushes trigger today. Verify with `actionlint`, the permissions check and a CI run on the branch.
+- [ ] 8.4 Update the test READMEs and `AGENTS.md`. Verify with `task check:all`.
+
+## 9. Recruiter component
+
+- [ ] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
+- [ ] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
+
+## Workflow follow-up
+
+- Archive this change with `openspec archive` before the pull request, per the plan-with-openspec rule.
+- Refine the body of #892 from the final version of these tasks.
