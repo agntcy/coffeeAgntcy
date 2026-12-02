@@ -17,5 +17,6 @@ packages = ["src/llm_testkit"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers"
 filterwarnings = ["error"]

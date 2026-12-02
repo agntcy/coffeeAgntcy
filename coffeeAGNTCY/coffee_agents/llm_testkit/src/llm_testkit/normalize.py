@@ -1,0 +1,69 @@
+"""Normalization of model requests.
+
+Record and replay share this one function, so a request matches its
+recording exactly when it is the same conversation: same model, messages,
+tools and output format. Volatile parts (stream flags, user metadata, ids,
+timestamps) are removed, and tool call ids are replaced by their position.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import re
+
+_UUID = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+_TIMESTAMP = re.compile(
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"
+)
+
+# Fields that identify a request. Everything else (stream, stream_options,
+# user, metadata, sampling parameters) does not change what is asked.
+_IDENTITY_FIELDS = ("tools", "functions", "tool_choice", "response_format")
+
+
+def scrub_text(text: str) -> str:
+    return _TIMESTAMP.sub("<timestamp>", _UUID.sub("<uuid>", text))
+
+
+def _scrub(value):
+    if isinstance(value, str):
+        return scrub_text(value)
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items()}
+    return value
+
+
+def normalize_request(body: dict) -> dict:
+    ids: dict[str, str] = {}
+
+    def position(raw_id: str) -> str:
+        return ids.setdefault(raw_id, f"call_{len(ids)}")
+
+    messages = []
+    for message in body.get("messages", []):
+        message = copy.deepcopy(message)
+        for call in message.get("tool_calls") or []:
+            if call.get("id") is not None:
+                call["id"] = position(call["id"])
+        if message.get("tool_call_id") is not None:
+            message["tool_call_id"] = position(message["tool_call_id"])
+        messages.append(_scrub(message))
+
+    out: dict = {"model": body.get("model"), "messages": messages}
+    for field in _IDENTITY_FIELDS:
+        if field in body:
+            out[field] = _scrub(body[field])
+    return out
+
+
+def request_key(body: dict) -> str:
+    canonical = json.dumps(
+        normalize_request(body), sort_keys=True, separators=(",", ":")
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

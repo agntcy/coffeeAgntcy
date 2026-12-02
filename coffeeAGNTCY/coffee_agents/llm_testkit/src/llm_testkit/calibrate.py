@@ -1,0 +1,91 @@
+"""Calibration and the stability gate of a prompt.
+
+A prompt is stable only when at least ``min_pass_rate`` (95 percent) of its
+recorded samples satisfy its expectations. The similarity threshold is not
+guessed: it is the value that ``min_pass_rate`` of the samples reach.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+DEFAULT_MIN_PASS_RATE = 0.95
+
+
+@dataclass(frozen=True)
+class Expectations:
+    required_terms: list[str] = field(default_factory=list)
+    forbidden_terms: list[str] = field(default_factory=list)
+    min_similarity: float | None = None
+
+
+@dataclass(frozen=True)
+class Failure:
+    index: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class Calibration:
+    total: int
+    passed: int
+    failures: list[Failure]
+    stable: bool
+    similarity_threshold: float | None
+
+    @property
+    def pass_rate(self) -> float:
+        return self.passed / self.total
+
+
+def _check(text: str, expectations: Expectations, score: float | None) -> str | None:
+    lowered = text.lower()
+    for term in expectations.required_terms:
+        if term.lower() not in lowered:
+            return f"missing required term {term!r}"
+    for term in expectations.forbidden_terms:
+        if term.lower() in lowered:
+            return f"contains forbidden term {term!r}"
+    if (
+        expectations.min_similarity is not None
+        and score is not None
+        and score < expectations.min_similarity
+    ):
+        return f"similarity {score:.2f} below {expectations.min_similarity:.2f}"
+    return None
+
+
+def calibrate(
+    samples: list[str],
+    expectations: Expectations,
+    similarity: Callable[[str], float] | None = None,
+    min_pass_rate: float = DEFAULT_MIN_PASS_RATE,
+) -> Calibration:
+    if not samples:
+        raise ValueError("calibration needs at least one recorded sample (samples is empty)")
+
+    scores = [similarity(s) for s in samples] if similarity else [None] * len(samples)
+    failures = []
+    for index, (text, score) in enumerate(zip(samples, scores)):
+        reason = _check(text, expectations, score)
+        if reason:
+            failures.append(Failure(index, reason))
+
+    passed = len(samples) - len(failures)
+    needed = math.ceil(min_pass_rate * len(samples) - 1e-9)
+
+    threshold = None
+    if similarity:
+        ordered = sorted(scores)
+        skip = math.floor(round(len(ordered) * (1 - min_pass_rate), 9))
+        threshold = ordered[skip]
+
+    return Calibration(
+        total=len(samples),
+        passed=passed,
+        failures=failures,
+        stable=passed >= needed,
+        similarity_threshold=threshold,
+    )

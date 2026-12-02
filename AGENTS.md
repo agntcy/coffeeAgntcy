@@ -28,6 +28,7 @@ new one (see `.agents/rules/formatting/organize-large-collections.md`).
 | Add a repository operation | [.agents/skills/repo-tooling/add-repo-operation/SKILL.md](.agents/skills/repo-tooling/add-repo-operation/SKILL.md) |
 | Generate release notes | [.agents/skills/repo-tooling/generate-release-notes/SKILL.md](.agents/skills/repo-tooling/generate-release-notes/SKILL.md) |
 | Manage repo tooling | [.agents/skills/repo-tooling/manage-repo-tooling/SKILL.md](.agents/skills/repo-tooling/manage-repo-tooling/SKILL.md) |
+| Record prompt responses | [.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md](.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md) - `task llm:record`, `task llm:calibrate`; real model calls, never run in CI |
 | Set up repo tooling | [.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md](.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md) |
 | Sync Renovate | [.agents/skills/repo-tooling/sync-renovate/SKILL.md](.agents/skills/repo-tooling/sync-renovate/SKILL.md) - `task renovate:sync`; run by the Renovate workflow |
 

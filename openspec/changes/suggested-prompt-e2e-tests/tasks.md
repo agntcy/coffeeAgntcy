@@ -12,9 +12,9 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 2. Recording infrastructure (one commit)
 
-- [ ] 2.1 Add the proxy record mode: forward to the upstream, normalize and key requests, store weighted responses, scrub secrets. Verify with unit tests against a stub upstream, including the sum-to-one probability and the replace-on-rerecord scenarios.
-- [ ] 2.2 Add the recorder driver that sends one prompt N times through the real pipeline (default 100) and the calibration tool (decision 9). Verify with a dry run against the stub upstream and a test of the 95 percent gate.
-- [ ] 2.3 Add the Taskfile entries `llm:record` and `llm:calibrate`, their shell wrappers with bats tests, and the skill. Verify with `task check:all`.
+- [x] 2.1 Add the proxy record mode: forward to the upstream, normalize and key requests, store weighted responses, scrub secrets. Verify with unit tests against a stub upstream, including the sum-to-one probability and the replace-on-rerecord scenarios.
+- [x] 2.2 Add the recorder driver that sends one prompt N times through the real pipeline (default 100) and the calibration tool (decision 9). Verify with a dry run against the stub upstream and a test of the 95 percent gate.
+- [x] 2.3 Add the Taskfile entries `llm:record` and `llm:calibrate`, their shell wrappers with bats tests, and the skill `recording-prompt-responses`. Both are generative actions, so they are not part of `task check:all`. Verify with `task check:all`.
 
 ## 3. Corto backend prompts, real model (one commit per prompt)
 

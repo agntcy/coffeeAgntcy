@@ -10,7 +10,12 @@ Design: [`openspec/changes/suggested-prompt-e2e-tests/design.md`](../../../opens
 |--------|---------|
 | `llm_testkit.backend` | Chooses the fake or the real model for a test run |
 | `llm_testkit.prompts` | Reads every suggested prompt from the file that serves it, gives each a stable identifier, and lists prompts that have no case yet |
-| `llm_testkit.pytest_plugin` | Applies the choice once per session, reports it in the header and adds the `llm` marker to prompt tests in real mode |
+| `llm_testkit.pytest_plugin` | Applies the choice once per session, reports it in the header, adds the `llm` marker to prompt tests in real mode, and drives recording with `--llm-record` |
+| `llm_testkit.normalize` | Turns a model request into its identity (model, messages, tools, output format) and hashes it into the request key shared by record and replay |
+| `llm_testkit.recording` | The recording file: distinct responses per request with counts and probabilities, secret scrubbing, modal and seeded sampling |
+| `llm_testkit.proxy` | OpenAI-compatible proxy on `/chat/completions` and `/v1/chat/completions`, with a record mode that forwards to the real model |
+| `llm_testkit.recorder` | Session recorder that attributes model traffic to a prompt |
+| `llm_testkit.calibrate` and `llm_testkit.calibrate_cli` | Scores recorded samples against expectations and applies the 95 percent stability gate |
 
 <!-- alphabetize-exempt: modules follow the order a test run uses them -->
 
@@ -29,6 +34,22 @@ The pytest header names the choice and the reason, for example `llm backend: fak
 
 - `llm`: the test needs real model credentials. Each project registers it in `pyproject.toml`, and CI runs `-m "not llm"`.
 - `prompt_e2e`: a suggested prompt test that runs in both modes. In real mode the plugin adds `llm` to it.
+
+## Recording
+
+`task llm:record -- <project> <prompt id> [--samples N] [--env-file PATH]` runs the prompt test N times (default 100) through the recording proxy, which forwards to the real model named by the env file (`LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`) and writes `<project>/tests/recordings/<prompt id>.json`. `task llm:calibrate -- <project> <prompt id>` then scores the samples and says whether the prompt is stable. See the skill [recording-prompt-responses](../../../.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md).
+
+A prompt test takes part by using two fixtures:
+
+```python
+@pytest.mark.prompt_e2e
+def test_prompt(llm_recorder, llm_sample):
+    llm_recorder.begin(prompt_id)   # attribute the model traffic that follows
+    answer = run_the_pipeline(prompt)
+    llm_recorder.add_final(answer)  # the sample's final answer, scored later
+```
+
+Both are no-ops without `--llm-record`, and `llm_sample` is the sample index while recording.
 
 ## Enabling it in a project
 
