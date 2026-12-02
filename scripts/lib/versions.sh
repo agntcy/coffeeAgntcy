@@ -22,7 +22,7 @@ HELM_VERSION="v4.3.2"
 # renovate: datasource=node-version depName=node
 NODE_VERSION="26.13.1"
 # renovate: datasource=npm depName=@fission-ai/openspec
-OPENSPEC_VERSION="1.17.0"
+OPENSPEC_VERSION="2.1.0"
 # renovate: datasource=npm depName=renovate
 RENOVATE_VERSION="44.247.2"
 # renovate: datasource=github-releases depName=koalaman/shellcheck extractVersion=^v(?<version>.*)$
