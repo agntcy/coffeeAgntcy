@@ -41,28 +41,32 @@ CASES = [
     ("prompt", "transport_config"), CASES, indirect=["transport_config"]
 )
 class TestSuggestedPrompts:
+    @pytest.fixture(autouse=True)
+    def _skip_before_starting_agents(
+        self, transport_config, prompt, llm_backend, llm_recorder
+    ):
+        # Autouse fixtures are set up before agents_up, so a skipped run does
+        # not start the agents at all.
+        reason = support.skip_reason(
+            support.GROUPS[prompt.group],
+            transport_config["DEFAULT_MESSAGE_TRANSPORT"],
+            llm_recorder.active,
+            llm_backend.mode,
+        )
+        if reason:
+            pytest.skip(reason)
+
     @pytest.mark.usefixtures("agents_up")
     def test_prompt(
         self,
         request,
         transport_config,
         prompt,
-        llm_backend,
         llm_recorder,
         llm_samples,
     ):
         group = support.GROUPS[prompt.group]
         transport = transport_config["DEFAULT_MESSAGE_TRANSPORT"]
-        if llm_recorder.active and transport != group.record_transport:
-            pytest.skip(
-                f"recorded once, over {group.record_transport}: "
-                "the model requests do not depend on the transport"
-            )
-        if llm_backend.mode == "fake":
-            pytest.skip(
-                "replay through the fake proxy arrives with task 7 of the change"
-            )
-
         expectations, references = load_expectations(support.case_file(prompt))
         earlier = support.sequence_before(prompt)
         client = request.getfixturevalue(group.client_fixture)

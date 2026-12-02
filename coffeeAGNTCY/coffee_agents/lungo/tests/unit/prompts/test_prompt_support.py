@@ -177,3 +177,35 @@ def test_pending_ids_ignore_a_trailing_comment(tmp_path, monkeypatch):
     monkeypatch.setattr(support, "PENDING_FILE", pending)
 
     assert support.pending_ids() == ["lungo-a-0-11111111"]
+
+
+# -- when a run skips a prompt test: decided before any agent is started --------
+
+
+def test_nothing_is_skipped_in_a_real_run():
+    group = support.GROUPS["auction"]
+
+    assert (
+        support.skip_reason(group, "SLIM", recording=False, backend_mode="real") is None
+    )
+    assert (
+        support.skip_reason(group, "NATS", recording=False, backend_mode="real") is None
+    )
+
+
+def test_while_recording_only_the_record_transport_runs():
+    group = support.GROUPS["auction"]
+
+    assert (
+        support.skip_reason(group, "SLIM", recording=True, backend_mode="real") is None
+    )
+    reason = support.skip_reason(group, "NATS", recording=True, backend_mode="real")
+    assert "SLIM" in reason
+
+
+def test_the_fake_backend_skips_until_replay_exists():
+    reason = support.skip_reason(
+        support.GROUPS["auction"], "SLIM", recording=False, backend_mode="fake"
+    )
+
+    assert "fake proxy" in reason

@@ -69,6 +69,23 @@ GROUPS: dict[str, Group] = {
 }
 
 
+def skip_reason(
+    group: Group, transport: str, recording: bool, backend_mode: str
+) -> str | None:
+    """Why a prompt test is skipped, or None when it runs.
+
+    Decided before any agent is started, because starting them is the slow part.
+    """
+    if recording and transport != group.record_transport:
+        return (
+            f"recorded once, over {group.record_transport}: "
+            "the model requests do not depend on the transport"
+        )
+    if backend_mode == "fake" and not recording:
+        return "replay through the fake proxy arrives with task 7 of the change"
+    return None
+
+
 def case_file(prompt: SuggestedPrompt) -> Path:
     return CASE_DIR / f"{prompt.prompt_id}.json"
 
