@@ -5,7 +5,8 @@ description: >-
   script, or CI check; a schema or repo-wide convention change; anything
   spanning more than a small, self-contained diff), propose it with
   `openspec propose` and get the plan right before implementing. Archive it
-  with `openspec archive` after the PR merges. A small, self-contained
+  with `openspec archive` once it is implemented, before committing,
+  pushing or opening the PR. A small, self-contained
   change keeps the normal PR flow instead. Apply when starting work that
   doesn't fit that flow.
 ---
@@ -20,9 +21,13 @@ that spans more than a small, self-contained diff - run `openspec propose`
 and get the resulting proposal, design, spec delta, and tasks list right
 before writing any code. Implement against that plan (`openspec apply`, or
 by hand following its `tasks.md`), then run the normal `task check:all` /
-PR flow. Once the PR merges, run `openspec archive` so the change's
-rationale and final spec delta land in `openspec/specs/` as the durable
-record, instead of being buried in a merged PR's diff.
+PR flow. Once the change is implemented and its tasks are verified, run
+`openspec archive` before committing, pushing or opening the PR, so the
+archive move and the final spec delta in `openspec/specs/` ship in the
+same PR as the code, instead of being buried in a merged PR's diff or
+forgotten after the merge. If a task is deferred, note it in `tasks.md`
+and still archive, keeping the synced spec limited to what is
+implemented.
 
 A routine, self-contained change (a bug fix, a small doc update, a single
 new script that doesn't ripple elsewhere) keeps the normal PR flow -
