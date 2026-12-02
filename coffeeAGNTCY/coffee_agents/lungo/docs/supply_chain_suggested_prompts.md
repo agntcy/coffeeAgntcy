@@ -44,7 +44,7 @@ prevents that failure is the real test, and "it does not" is a valid finding.
 ## 2. The goals and their prompts
 
 The goals are the four cognitive failures the use case assumes (see the
-[proposal](../../../../openspec/changes/add-supply-chain-commitment-use-case/proposal.md)).
+[proposal](../../../../openspec/changes/archive/2026-12-02-add-supply-chain-commitment-use-case/proposal.md)).
 They are only assumptions until a run shows them, so each case is first
 tried on `baseline`. Where the agents handle a case correctly, the case is
 refined (more realistic or more demanding, one change at a time, logged)

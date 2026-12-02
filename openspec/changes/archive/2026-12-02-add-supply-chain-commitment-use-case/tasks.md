@@ -1,3 +1,7 @@
+> Archived with tasks 1.2, 1.3, 4.4, 4.5, 4.6, 4.8, 9.1 and 9.2 not done:
+> the L9 work (vendoring, bridge, `l9_hybrid`, disruption resume, `l9_full`
+> stub docs) and the wrap-up were deferred. Only the baseline shipped.
+
 # Tasks
 
 Paths are relative to `coffeeAGNTCY/coffee_agents/lungo/` unless they start
