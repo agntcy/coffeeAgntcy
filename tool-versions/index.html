@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Tool versions - CoffeeAgntcy Documentation</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/fontawesome.min.css" rel="stylesheet">
+        <link href="../css/brands.min.css" rel="stylesheet">
+        <link href="../css/solid.min.css" rel="stylesheet">
+        <link href="../css/v4-font-face.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" >
+        <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css" disabled>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">CoffeeAgntcy Documentation</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="nav-item">
+                                <a href=".." class="nav-link">Home</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="../CONTRIBUTING/" class="nav-link">Contributing</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="../CHANGELOG/" class="nav-link">Changelog</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="../CODE_OF_CONDUCT/" class="nav-link">Code of Conduct</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="../SECURITY/" class="nav-link">Security</a>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ms-md-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-bs-toggle="collapse" data-bs-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-body-tertiary">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-bs-level="1"><a href="#tool-versions" class="nav-link">Tool versions</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-bs-level="2"><a href="#download" class="nav-link">Download</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#node-image" class="nav-link">Node image</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#uv-image" class="nav-link">uv image</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#helm-ci" class="nav-link">Helm CI</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#npm-pins" class="nav-link">npm pins</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#not-covered" class="nav-link">Not covered</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-bs-level="2"><a href="#check" class="nav-link">Check</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="tool-versions">Tool versions</h1>
+<p><code>scripts/lib/versions.sh</code> is the only pin for every tool below. This map is where each pin goes. The numbered Node procedure, including every engine file and README sentence, is <a href="../node-version/">node-version.md</a>.</p>
+<pre><code class="language-mermaid">flowchart TD
+    pin[&quot;scripts/lib/versions.sh&quot;]
+
+    pin --&gt; setup[&quot;scripts/setup.sh&quot;]
+    setup --&gt; assets[&quot;scripts/lib/assets.sh&quot;]
+    assets --&gt; sums[&quot;scripts/lib/checksums.txt&quot;]
+    sums --&gt; bin[&quot;.tools/bin&quot;]
+    sums --&gt; nodebin[&quot;.tools/node&quot;]
+
+    pin --&gt; feci[&quot;.github/workflows/fe-ci.yaml&quot;]
+    feci --&gt; setupnode[&quot;actions/setup-node&quot;]
+    pin --&gt; pytest[&quot;.github/workflows/test-reusable.yaml&quot;]
+    pytest --&gt; setupuv[&quot;astral-sh/setup-uv&quot;]
+
+    pin --&gt; sync[&quot;task versions:sync&quot;]
+    sync --&gt; nodedetail[&quot;node-image.txt, engines, Node sentences&quot;]
+    sync --&gt; uvimg[&quot;scripts/lib/uv-image.txt&quot;]
+    sync --&gt; dui[&quot;docker/Dockerfile.ui: ARG default and digest&quot;]
+    sync --&gt; dpy[&quot;docker/Dockerfile.python-agent: ARG defaults and digests&quot;]
+    sync --&gt; dmimg[&quot;scripts/lib/dir-mcp-image.txt&quot;]
+    sync --&gt; dmcompose[&quot;lungo and recruiter compose: dir-mcp image line&quot;]
+    nodedetail --&gt; dui
+    uvimg --&gt; dpy
+    dmimg --&gt; dpy
+    dmimg --&gt; dmcompose
+    compose[&quot;corto, lungo, and recruiter compose&quot;] --&gt; dui
+    compose --&gt; dpy
+    reusable[&quot;.github/workflows/docker-build-reusable.yaml&quot;] --&gt; dui
+    reusable --&gt; dpy
+
+    pin --&gt; helmci[&quot;.github/workflows/helm-package-reusable.yaml&quot;]
+    helmci --&gt; setuphelm[&quot;azure/setup-helm&quot;]
+
+    pin --&gt; npm[&quot;scripts/lib/npm_tools.sh&quot;]
+    npm --&gt; lock[&quot;scripts/lib/npm-tools/package-lock.json&quot;]
+    npm --&gt; stamps[&quot;OpenSpec skill generatedBy&quot;]
+
+    pin --&gt; check[&quot;scripts/checks/check_versions.bash&quot;]
+    sync --&gt;|&quot;--check, offline&quot;| check
+    check --&gt; allchecks[&quot;scripts/checks/check_all.bash&quot;]
+    allchecks --&gt; checksci[&quot;.github/workflows/checks.yaml&quot;]
+</code></pre>
+<h2 id="download">Download</h2>
+<p><code>scripts/setup.sh</code> sources <code>scripts/lib/versions.sh</code>. <code>scripts/lib/assets.sh</code> turns the pin into a download URL. <code>scripts/lib/checksums.txt</code> must already hold that URL's SHA-256, or <code>setup.sh</code> refuses the download.</p>
+<p>These pins stop at <code>.tools/bin</code>: actionlint, bats, shellcheck, shfmt, and task. Helm, the uv CLI, and the Node tarball use the same download. Helm's CI reader and the uv image are below. The Node tarball unpacks into <code>.tools/node</code>, and its image path is <a href="../node-version/">node-version.md</a>.</p>
+<p><code>task tools:checksums</code> rewrites <code>scripts/lib/checksums.txt</code> after a pin bump. Renovate runs that script from the toolchain <code>postUpgradeTasks</code> in <code>renovate.json</code>. <code>.github/workflows/renovate.yaml</code> allowlists the command.</p>
+<h2 id="node-image">Node image</h2>
+<p><code>docker/Dockerfile.ui</code> declares <code>ARG NODE_VERSION=&lt;pin&gt;</code> before its <code>FROM</code>, with <code># managed by task versions:sync</code> on the line above. That default is a derived copy, written by <code>task versions:sync</code> like the digest, so a plain <code>docker compose build</code> or <code>docker build</code> works with nothing sourced and <code>scripts/env.sh</code> is needed only for <code>PATH</code>. No compose file and no workflow passes <code>NODE_VERSION</code> as a build arg. <code>.github/workflows/fe-ci.yaml</code> passes the pin to <code>actions/setup-node</code>. <code>task versions:sync</code> also writes <code>scripts/lib/node-image.txt</code>, the image digest, the <code>engines.node</code> floors, and the Node sentences. The file list is <a href="../node-version/">node-version.md</a>.</p>
+<h2 id="uv-image">uv image</h2>
+<p><code>docker/Dockerfile.python-agent</code> declares <code>ARG UV_VERSION=&lt;pin&gt;</code> before the first <code>FROM</code>, with the same marker line above it, and builds <code>FROM astral/uv:${UV_VERSION}-python3.13-trixie-slim@&lt;digest&gt;</code>. These compose files build it with no version build arg:</p>
+<ul>
+<li><code>coffeeAGNTCY/coffee_agents/corto/docker-compose.yaml</code></li>
+<li><code>coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml</code></li>
+<li><code>coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml</code></li>
+</ul>
+<p><code>.github/workflows/docker-build-reusable.yaml</code> passes none either. <code>python3.13-trixie-slim</code> stays a literal.</p>
+<p>The uv CLI that CI itself runs comes from <code>astral-sh/setup-uv</code> in <code>.github/workflows/test-reusable.yaml</code>, <code>.github/workflows/python-lint.yaml</code>, and <code>.github/workflows/renovate.yaml</code>. Each workflow reads <code>UV_VERSION</code> from <code>scripts/lib/versions.sh</code> in an earlier step, writes it to a step output, and passes <code>version: ${{ steps.&lt;id&gt;.outputs.UV_VERSION }}</code>, because editors cannot see a variable set through <code>GITHUB_ENV</code>. The check also accepts <code>version: ${{ env.UV_VERSION }}</code>. <code>task versions:check</code> fails a <code>setup-uv</code> step with no version or a literal one.</p>
+<p>Python agent images used uv 0.11.16 before this pin took over the <code>FROM</code> line. They now build on <code>UV_VERSION</code>, so the uv that runs <code>uv sync --locked</code> is a newer 0.x minor. Mention it in the release notes migration block.</p>
+<p><code>task versions:sync</code> (<code>scripts/tools/sync_versions.bash</code>) writes the <code>ARG UV_VERSION</code> default, <code>scripts/lib/uv-image.txt</code>, and the <code>@sha256:</code> on that <code>FROM</code> line. The last two are the manifest-list digest of <code>astral/uv:&lt;UV_VERSION&gt;-python3.13-trixie-slim</code>. Renovate runs that script on a <code>versions.sh</code> bump and leaves the dir-ctl <code>FROM</code> line in the same Dockerfile managed.</p>
+<p>The dir-mcp image works the same way for <code>DIR_MCP_VERSION</code>. The same sync writes the <code>ARG DIR_MCP_VERSION</code> default and the <code>@sha256:</code> on the dir-mcp <code>FROM</code> line in <code>docker/Dockerfile.python-agent</code>, <code>scripts/lib/dir-mcp-image.txt</code>, and the <code>image:</code> line of the <code>dir-mcp-server</code> service in the lungo and recruiter compose files, which cannot read an <code>ARG</code>. The record holds the manifest-list digest of <code>ghcr.io/agntcy/dir-mcp:&lt;DIR_MCP_VERSION&gt;</code>, read from ghcr.io only when the record is for another version. Each default and each compose line has a <code># managed by task versions:sync</code> comment above it. Renovate's dockerfile and docker-compose managers are disabled for the dir-mcp image, so a <code>DIR_MCP_VERSION</code> bump is the only way its pins change. The docs name the image without a tag. <code>DIR_MCP_VERSION</code> is a plain <code>&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;</code> version: the sync refuses a build suffix such as <code>-mcp.1</code> before it writes any file, and Renovate proposes plain releases only.</p>
+<h2 id="helm-ci">Helm CI</h2>
+<p>The Helm binary installed above is <code>HELM_VERSION</code>, including its leading <code>v</code>, because the get.helm.sh archive name contains it. <code>.github/workflows/helm-package-reusable.yaml</code> sources the same pin and passes <code>${HELM_VERSION#v}</code> to <code>azure/setup-helm</code>. The action prefixes <code>v</code> again before it downloads <code>helm-v&lt;version&gt;-...</code>.</p>
+<h2 id="npm-pins">npm pins</h2>
+<p><code>OPENSPEC_VERSION</code> and <code>RENOVATE_VERSION</code> do not go through <code>scripts/lib/assets.sh</code>. <code>scripts/lib/npm_tools.sh</code> writes their <code>package.json</code> from the pins. <code>task tools:npm-lock</code> rewrites <code>scripts/lib/npm-tools/package-lock.json</code>. <code>scripts/setup.sh</code> runs <code>npm ci</code> from that lockfile.</p>
+<p>Each OpenSpec skill <code>generatedBy</code> stamp equals <code>OPENSPEC_VERSION</code>. Those files are <code>.agents/skills/openspec-*/SKILL.md</code>. <code>task tools:sync-openspec</code> (<code>scripts/tools/update_openspec_skills.bash</code>) regenerates them: it installs the pinned openspec from the committed lockfile into a temp dir (<code>npm ci --ignore-scripts</code>) and runs <code>openspec update</code>. It does nothing when every stamp already matches. Renovate runs it after <code>update_npm_lock.bash</code>, and <code>.github/workflows/renovate.yaml</code> allowlists the command.</p>
+<h2 id="not-covered">Not covered</h2>
+<p>A tag that moves under the same version number is not caught. A digest in <code>scripts/lib/node-image.txt</code> or <code>scripts/lib/uv-image.txt</code> stays as written until the version changes, because the check compares versions, not what the registry serves today. A new <code>NODE_VERSION</code> or <code>UV_VERSION</code> changes the tag, and <code>task versions:sync</code> then fetches the digest again. Re-fetching a digest for an unchanged tag is out of scope.</p>
+<h2 id="check">Check</h2>
+<p><code>docker/Dockerfile.ui</code> is the only Node image that must carry the digest in <code>scripts/lib/node-image.txt</code>. <code>scripts/tools/sync_versions.bash</code> records a digest only when the registry answers with a manifest list or an OCI index. <code>.github/workflows/helm-push.yaml</code> and <code>.github/workflows/docker-build-push.yaml</code> list <code>scripts/lib/versions.sh</code> in their pull request path filters, so a pin bump runs them. The rule in <a href="../.agents/rules/quality/version-sync.md">.agents/rules/quality/version-sync.md</a> lists how the check reads each file.</p>
+<p><code>scripts/checks/check_versions.bash</code> (<code>task versions:check</code>) reads <code>scripts/lib/versions.sh</code> and fails when any pin above has a second copy: a literal install, a compose or workflow build that passes <code>NODE_VERSION</code>, <code>UV_VERSION</code> or <code>DIR_MCP_VERSION</code> as a build arg, a lockfile version, a <code>generatedBy</code> stamp, a doc that names a versioned dir-mcp image tag, or a derived copy of the Node, uv or dir-mcp pin that disagrees. It checks the derived copies (the <code>ARG</code> defaults and marker lines, the digests and their records, the compose image lines, the <code>engines.node</code> floors, and the Node sentences) by running <code>scripts/tools/sync_versions.bash --check</code>. That mode compares against what a sync would write, names each file that differs, and needs no network. <code>scripts/checks/check_all.bash</code> runs it. <code>.github/workflows/checks.yaml</code> runs <code>task check:all</code>.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/bootstrap.bundle.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>
