@@ -10,6 +10,7 @@ load '../../lib/testing.sh'
 FIXTURE_REPO="$BATS_TEST_TMPDIR/repo"
 
 setup() {
+    unset HELM_CACHE_HOME HELM_CONFIG_HOME HELM_DATA_HOME
     mkdir -p "$FIXTURE_REPO/scripts/helm" "$FIXTURE_REPO/.tools/bin"
     cp "$BATS_TEST_DIRNAME/../update_chart_locks.bash" "$FIXTURE_REPO/scripts/helm/update_chart_locks.bash"
     chmod +x "$FIXTURE_REPO/scripts/helm/update_chart_locks.bash"
