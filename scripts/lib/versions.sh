@@ -18,13 +18,13 @@ BATS_VERSION="1.14.0" # bats-core git tag, installed from its own source tarball
 # renovate: datasource=github-releases depName=agntcy/dir-mcp versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.*)$
 DIR_MCP_VERSION="1.3.9"
 # renovate: datasource=github-releases depName=helm/helm
-HELM_VERSION="v4.3.0"
+HELM_VERSION="v4.3.2"
 # renovate: datasource=node-version depName=node
 NODE_VERSION="26.13.1"
 # renovate: datasource=npm depName=@fission-ai/openspec
-OPENSPEC_VERSION="1.13.2"
+OPENSPEC_VERSION="1.17.0"
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION="44.219.0"
+RENOVATE_VERSION="44.247.2"
 # renovate: datasource=github-releases depName=koalaman/shellcheck extractVersion=^v(?<version>.*)$
 SHELLCHECK_VERSION="0.11.0"
 # renovate: datasource=github-releases depName=mvdan/sh extractVersion=^v(?<version>.*)$
@@ -32,6 +32,6 @@ SHFMT_VERSION="3.14.1"
 # renovate: datasource=pypi depName=sigstore
 SIGSTORE_VERSION="4.5.1"
 # renovate: datasource=github-releases depName=go-task/task
-TASK_VERSION="v3.53.1"
+TASK_VERSION="v3.54.0"
 # renovate: datasource=github-releases depName=astral-sh/uv
-UV_VERSION="0.12.23"
+UV_VERSION="0.13.8"

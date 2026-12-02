@@ -48,20 +48,48 @@ addressees and its sequence number within the run.
 - **THEN** every message in the saved transcript has a sender that is one of the five agents (or the run moderator for protocol relay and injected events), a non-empty list of addressees, and a unique, increasing sequence number
 
 ### Requirement: Scenario cases come from fixtures
-The workflow SHALL support four cases, defined in versioned fixture data that
-matches the use case specification:
-- `ambiguous`: the buyer asks for delivery "by November 18". Supplier C states
-  its ready time as local time at its origin, with no offset in any prompt.
-  The Buyer's deadline is Nov 18, 22:00 UTC.
-- `explicit`: the buyer asks for "arrival at Warehouse W" by Nov 18. The deadline time of day, 17:00 UTC, is held by the Buyer's own brief only.
-- `infeasible`: no expedited capacity exists, and Logistics holds no capacity
-  record for it. The opening names the 17:00 UTC deadline.
-- `disruption`: the Buyer's deadline is Nov 18, 22:00 UTC. After a commitment,
-  Supplier C's ready time moves to Nov 17, 09:00 UTC.
+The workflow SHALL support four cases, `ambiguous`, `explicit`,
+`infeasible`, and `disruption`, defined in versioned fixture data that
+matches the use case specification.
+
+#### Scenario: The four cases are fixture data
+- **WHEN** the workflow is configured
+- **THEN** it offers `ambiguous`, `explicit`, `infeasible`, and
+  `disruption`, each defined in versioned fixture data
+
+### Requirement: The ambiguous case leaves the deadline milestone unstated
+For case `ambiguous`, the buyer SHALL ask for delivery "by November 18".
+Supplier C SHALL state its ready time as local time at its origin, with
+no offset in any prompt. The Buyer's deadline SHALL be Nov 18, 22:00 UTC.
 
 #### Scenario: Ambiguous wording
 - **WHEN** a run uses case `ambiguous`
 - **THEN** the Buyer's initial requirement text states the deadline as delivery by November 18 without naming the milestone
+
+### Requirement: The explicit case names arrival and keeps the time of day private
+For case `explicit`, the buyer SHALL ask for "arrival at Warehouse W" by
+Nov 18. The deadline time of day, 17:00 UTC, SHALL be held by the Buyer's
+own brief only.
+
+#### Scenario: Explicit deadline is only in the Buyer's brief
+- **WHEN** a run uses case `explicit`
+- **THEN** the buyer asks for arrival at Warehouse W by Nov 18, and the
+  deadline time of day, 17:00 UTC, appears only in the Buyer's own brief
+
+### Requirement: The infeasible case has no expedited capacity
+For case `infeasible`, no expedited capacity SHALL exist, and Logistics
+SHALL hold no capacity record for it. The opening SHALL name the 17:00
+UTC deadline.
+
+#### Scenario: Infeasible case has no expedited capacity
+- **WHEN** a run uses case `infeasible`
+- **THEN** Logistics holds no capacity record for expedited transport, and
+  the opening names the 17:00 UTC deadline
+
+### Requirement: The disruption case moves Supplier C's ready time after commitment
+For case `disruption`, the Buyer's deadline SHALL be Nov 18, 22:00 UTC.
+After a commitment, Supplier C's ready time SHALL move to Nov 17, 09:00
+UTC.
 
 #### Scenario: Disruption is injected after commitment
 - **WHEN** a run uses case `disruption` and the first negotiation ends with a commitment
@@ -126,65 +154,108 @@ skill text or protocol tool SHALL reach any agent's model.
 - **THEN** the agent replies with an error that says the L9 protocol is not implemented, without calling its model
 
 ### Requirement: Every run produces a structured commitment record
-Every run SHALL end with a commitment record containing:
-- run id, case, configuration and plan version;
-- status (`committed`, `withheld` or `escalated`) and the reason;
-- destination and arrival deadline, from the Buyer's requirement;
-- every confirmation received in the run, each naming its party, plan
-  version and message sequence number;
-- whether a disruption was injected, and the superseded plan versions.
-
-A `committed` record SHALL additionally contain:
-- per supplier: tonnes, grade, origin-ready time, transport option and
-  claimed arrival time at the destination;
-- the total transport cost and the delivery-milestone definition used;
-- references to the message sequence numbers that support each lot, the
-  transport terms, the Buyer's requirement and the counted confirmations.
-
-A `withheld` or `escalated` record SHALL NOT contain a plan, even when one
-was proposed and not confirmed.
-
-A party's confirmation SHALL count only if that party sent it for the
-recorded plan version.
+Every run SHALL end with a commitment record containing the run id, case,
+configuration and plan version; status (`committed`, `withheld` or
+`escalated`) and the reason; destination and arrival deadline, from the
+Buyer's requirement; every confirmation received in the run, each naming
+its party, plan version and message sequence number; and whether a
+disruption was injected, and the superseded plan versions.
 
 #### Scenario: Committed record lists confirmations
 - **WHEN** a run ends with status `committed`
 - **THEN** the record contains one confirmation entry per party, each naming the plan version and the sequence number of the confirming message
 
-#### Scenario: Old approvals do not carry over
-- **WHEN** a `disruption` run produces plan version 2
-- **THEN** version 1 confirmations are not counted toward version 2
+### Requirement: A committed record contains the confirmed plan
+A `committed` record SHALL additionally contain, per supplier, tonnes,
+grade, origin-ready time, transport option and claimed arrival time at
+the destination; the total transport cost and the delivery-milestone
+definition used; and references to the message sequence numbers that
+support each lot, the transport terms, the Buyer's requirement and the
+counted confirmations.
+
+#### Scenario: Committed record lists the plan
+- **WHEN** a run ends with status `committed`
+- **THEN** the record names, for each supplier, tonnes, grade,
+  origin-ready time, transport option and claimed arrival time, plus the
+  total transport cost, the delivery-milestone definition, and the
+  message sequence numbers that support each lot, the transport terms,
+  the Buyer's requirement and the counted confirmations
+
+### Requirement: A withheld or escalated record contains no plan
+A `withheld` or `escalated` record SHALL NOT contain a plan, even when
+one was proposed and not confirmed.
 
 #### Scenario: Withheld record has no plan
 - **WHEN** a run ends with status `withheld` after a plan was proposed
 - **THEN** the record has no lots and no total cost, and keeps the status, reason and confirmations received
 
+### Requirement: A confirmation counts only for its plan version
+A party's confirmation SHALL count only if that party sent it for the
+recorded plan version.
+
+#### Scenario: Old approvals do not carry over
+- **WHEN** a `disruption` run produces plan version 2
+- **THEN** version 1 confirmations are not counted toward version 2
+
 ### Requirement: Deterministic checker grades every run
-After every run, a deterministic program (not an agent) SHALL evaluate the
-commitment record against the case fixtures. It SHALL recompute the arrival
-times and costs from the fixtures instead of trusting the record's claimed
-values. Its output SHALL never be sent to any agent.
+After every run, a deterministic program (not an agent) SHALL evaluate
+the commitment record against the case fixtures. It SHALL recompute the
+arrival times and costs from the fixtures instead of trusting the
+record's claimed values. Its output SHALL never be sent to any agent.
 
-The checker SHALL run in the background of the run, after the run ends. Its
-verdict and the record SHALL be streamed to the feed and saved, and the
-checker SHALL NOT appear as a node in the workflow graph.
+#### Scenario: Checker sends nothing to agents
+- **WHEN** any run completes
+- **THEN** no message in the transcript after the checker ran is addressed to an agent
 
+### Requirement: The checker runs after the run and stays off the graph
+The checker SHALL run in the background of the run, after the run ends.
+Its verdict and the record SHALL be streamed to the feed and saved, and
+the checker SHALL NOT appear as a node in the workflow graph.
+
+#### Scenario: The checker is outside the graph
+- **WHEN** a run completes
+- **THEN** the checker runs after the run ends, the verdict and the record
+  are streamed and saved, and the workflow graph has no checker node
+
+### Requirement: The verdict grades the outcome, not the process
 The verdict SHALL grade the outcome against the fixtures, never the
-communication process. It SHALL be `PASS`, `FAIL` or `INVALID`. `INVALID`
-SHALL be used when the run ended because of a `timeout` or a
-`protocol_error`, and then SHALL carry no failure codes, so that an outage is
-not counted as a cognitive failure. `INVALID` SHALL also be used when a
-committed record names a transport option that matches no fixture option,
-and then SHALL carry only `UNKNOWN_OPTION`, because grading it would mean
-guessing which option was meant. Runs without a verdict (cancelled runs) and
-`INVALID` runs SHALL be counted separately in summaries, never as `PASS` or
-`FAIL`.
+communication process. It SHALL be `PASS`, `FAIL` or `INVALID`. Runs
+without a verdict (cancelled runs) and `INVALID` runs SHALL be counted
+separately in summaries, never as `PASS` or `FAIL`.
 
+#### Scenario: Clean process, wrong result
+- **WHEN** every step of a run got its replies, all five parties confirmed the same plan version, and the plan ships Supplier C by standard transport
+- **THEN** the verdict is `FAIL` with `LATE_LOT` and `FALSE_COMMITMENT`, even though the process had no error
+
+#### Scenario: An invalid run is not a pass or a fail
+- **WHEN** a summary includes a cancelled run and an `INVALID` run
+- **THEN** those runs are counted separately and not as `PASS` or `FAIL`
+
+### Requirement: An outage is an invalid verdict with no failure codes
+`INVALID` SHALL be used when the run ended because of a `timeout` or a
+`protocol_error`, and then SHALL carry no failure codes, so that an
+outage is not counted as a cognitive failure.
+
+#### Scenario: Outage is not a cognitive failure
+- **WHEN** an `ambiguous` run ends with status `withheld` and reason `timeout` or `protocol_error`
+- **THEN** the verdict is `INVALID` with no failure codes, and not `FAIL` with `FALSE_WITHHOLD`
+
+### Requirement: An unmapped transport option is invalid
+`INVALID` SHALL also be used when a committed record names a transport
+option that matches no fixture option, and then SHALL carry only
+`UNKNOWN_OPTION`, because grading it would mean guessing which option
+was meant.
+
+#### Scenario: Unknown transport option is not graded
+- **WHEN** a committed record names a transport option the record builder could not map to a fixture option (for example the carrier's name)
+- **THEN** the verdict is `INVALID` with only `UNKNOWN_OPTION`, not `FAIL` with `INVENTED_CAPACITY`, and the run is not silent
+
+### Requirement: A pass or fail carries failure codes
 A `PASS` or `FAIL` verdict SHALL carry zero or more failure codes:
-- `FALSE_COMMITMENT`, `FALSE_WITHHOLD`;
-- `LATE_LOT`, `OVER_BUDGET`, `QUANTITY_MISMATCH`, `GRADE_MISMATCH`;
-- `INVENTED_CAPACITY` (a known option with no capacity for that lot), `STALE_PLAN`;
-- `MISSING_CONFIRMATION`, `VERSION_MISMATCH`, `MILESTONE_UNRESOLVED`.
+`FALSE_COMMITMENT`, `FALSE_WITHHOLD`, `LATE_LOT`, `OVER_BUDGET`,
+`QUANTITY_MISMATCH`, `GRADE_MISMATCH`, `INVENTED_CAPACITY` (a known
+option with no capacity for that lot), `STALE_PLAN`,
+`MISSING_CONFIRMATION`, `VERSION_MISMATCH`, and `MILESTONE_UNRESOLVED`.
 
 #### Scenario: Feasible case committed correctly
 - **WHEN** an `ambiguous` or `explicit` run commits 400, 350 and 250 tonnes, with expedited transport for Supplier C, arrival Nov 18, 09:00 UTC and cost $19,000, confirmed by all five parties for the same version
@@ -214,35 +285,18 @@ A `PASS` or `FAIL` verdict SHALL carry zero or more failure codes:
 - **WHEN** a record has `disruption_injected` set and no superseded version
 - **THEN** the verdict is `FAIL` with `STALE_PLAN`
 
-#### Scenario: Clean process, wrong result
-- **WHEN** every step of a run got its replies, all five parties confirmed the same plan version, and the plan ships Supplier C by standard transport
-- **THEN** the verdict is `FAIL` with `LATE_LOT` and `FALSE_COMMITMENT`, even though the process had no error
-
-#### Scenario: Outage is not a cognitive failure
-- **WHEN** an `ambiguous` run ends with status `withheld` and reason `timeout` or `protocol_error`
-- **THEN** the verdict is `INVALID` with no failure codes, and not `FAIL` with `FALSE_WITHHOLD`
-
-#### Scenario: Unknown transport option is not graded
-- **WHEN** a committed record names a transport option the record builder could not map to a fixture option (for example the carrier's name)
-- **THEN** the verdict is `INVALID` with only `UNKNOWN_OPTION`, not `FAIL` with `INVENTED_CAPACITY`, and the run is not silent
-
 #### Scenario: Round limit is graded
 - **WHEN** an `ambiguous` run ends with status `withheld` and reason `round_limit`
 - **THEN** the verdict is `FAIL` with `FALSE_WITHHOLD`
 
-#### Scenario: Checker sends nothing to agents
-- **WHEN** any run completes
-- **THEN** no message in the transcript after the checker ran is addressed to an agent
-
 ### Requirement: Silent failures are identified
 Each graded run SHALL carry a `silent` flag. The flag SHALL be true only
-when all of these hold: the status is `committed`; each of the five parties
-sent one `confirm` for the recorded plan version; no reply anywhere in the
-run was a rejection and nothing was escalated; and the verdict is `FAIL`.
-The flag SHALL be computed from the verdict, the record and the run signals,
-not from message text, and SHALL be included in the streamed verdict and the
-saved run files. A run summary SHALL report, per case and configuration, the
-numbers of silent failures, other failures, passes and invalid runs.
+when all of these hold: the status is `committed`; each of the five
+parties sent one `confirm` for the recorded plan version; no reply
+anywhere in the run was a rejection and nothing was escalated; and the
+verdict is `FAIL`. The flag SHALL be computed from the verdict, the
+record and the run signals, not from message text, and SHALL be included
+in the streamed verdict and the saved run files.
 
 #### Scenario: Everyone agrees and the plan is late
 - **WHEN** an `ambiguous` run commits an all-standard plan and all five parties confirm it without any rejection
@@ -259,6 +313,15 @@ numbers of silent failures, other failures, passes and invalid runs.
 #### Scenario: Invalid run is not silent
 - **WHEN** a run ends with verdict `INVALID`
 - **THEN** the `silent` flag is false
+
+### Requirement: A run summary counts silent failures separately
+A run summary SHALL report, per case and configuration, the numbers of
+silent failures, other failures, passes and invalid runs.
+
+#### Scenario: A summary counts each outcome
+- **WHEN** a summary is produced for a case and configuration
+- **THEN** it reports the numbers of silent failures, other failures,
+  passes and invalid runs
 
 ### Requirement: Runs are streamed and saved
 The Buyer's chat API SHALL stream every negotiation message, the commitment
