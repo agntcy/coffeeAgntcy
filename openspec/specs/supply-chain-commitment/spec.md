@@ -4,12 +4,12 @@
 
 Defines the Lungo Supply Chain Commitment workflow. Five LLM agents from
 separate organizations negotiate a coffee shipment commitment in one SLIM
-group, under a plain or an L9-structured configuration. A deterministic
-checker grades the resulting commitment record, so we can observe whether
-the predicted cognitive failures occur. The first scenario runs without
-ACCORD and CONCORD to show a silent failure, in which the agents agree and
-nothing looks wrong to them while the commitment is wrong. The same
-scenario then runs with them to see whether they prevent it.
+group. A deterministic checker grades the resulting commitment record, so
+we can observe whether the predicted cognitive failures occur. The
+baseline runs without ACCORD and CONCORD to show a silent failure, in
+which the agents agree and nothing looks wrong to them while the
+commitment is wrong. The L9-structured configurations (`l9_hybrid`,
+`l9_full`) are recognized but not implemented yet.
 
 ## Requirements
 
@@ -73,9 +73,9 @@ matches the use case specification:
 
 ### Requirement: Negotiation configuration is selectable per run
 Each run SHALL use exactly one configuration: `baseline`, `l9_hybrid` or
-`l9_full`. The same role instructions, fixtures and model SHALL be used in
-every configuration. `l9_full` SHALL be rejected with a clear "not
-implemented" message until it is implemented.
+`l9_full`. Only `baseline` is implemented. `l9_hybrid` and `l9_full` SHALL
+be rejected with a clear "not implemented" message until they are
+implemented.
 
 #### Scenario: Selecting a configuration through the API
 - **WHEN** a client starts a run with configuration `baseline` and case `explicit`
@@ -94,8 +94,8 @@ implemented" message until it is implemented.
 - **THEN** the run uses `baseline`
 
 #### Scenario: Unimplemented configuration
-- **WHEN** a client starts a run with configuration `l9_full`
-- **THEN** no agent is contacted and the response states that `l9_full` is not implemented yet
+- **WHEN** a client starts a run with configuration `l9_hybrid` or `l9_full`
+- **THEN** no agent is contacted and the response states that the configuration is not implemented yet
 
 ### Requirement: Suggested prompts name the goal and the run type
 The chat SHALL offer suggested prompts written as requests a person would
@@ -124,36 +124,6 @@ skill text or protocol tool SHALL reach any agent's model.
 #### Scenario: L9 messages reach an agent
 - **WHEN** an agent receives an `accord_request` or `concord_request`
 - **THEN** the agent replies with an error that says the L9 protocol is not implemented, without calling its model
-
-### Requirement: L9 hybrid runs ACCORD before CONCORD with the vendored scripts
-In `l9_hybrid`, the run SHALL complete ACCORD (convene, two frame rounds,
-ground, clarify when the script requests it, verify and execution) before
-CONCORD starts.
-
-Every merge and every decision SHALL be computed by the vendored initiator
-scripts. Every protocol message an initiator script prints SHALL be
-delivered to its addressees unchanged.
-
-The protocol content SHALL come from the agents' LLMs. This covers atoms,
-term definitions, checks, anchors, candidates, scores and repairs, and the
-initiator choices of key terms, required knowledge, objective clauses,
-candidate schema and anchors. The run's code SHALL NOT supply any of it.
-
-#### Scenario: Protocol order
-- **WHEN** an `l9_hybrid` run completes
-- **THEN** its transcript shows the ACCORD phases in order, a locked intent contract with status `COMPLETE` or `FLAGGED`, then the CONCORD anchor, seed, score and any repair rounds, and finally a commit with outcome `SUCCESS` or `BEST_EFFORT`
-
-#### Scenario: Key terms are not handed to the agents
-- **WHEN** an `l9_hybrid` run initializes ACCORD
-- **THEN** the key terms passed to the initiator script are the ones the Buyer's LLM chose, and the run records whether "delivery" (or a synonym) was among them
-
-#### Scenario: ACCORD replies are independent
-- **WHEN** an agent answers an ACCORD convene, frame, ground, clarify or verify request
-- **THEN** its prompt contains no other agent's reply to the same phase
-
-#### Scenario: Script error stops the run
-- **WHEN** an initiator script exits with an error or returns `ok: false`
-- **THEN** the run stops, streams the script error, records the outcome as `protocol_error`, and does not produce a committed record
 
 ### Requirement: Every run produces a structured commitment record
 Every run SHALL end with a commitment record containing:
@@ -293,7 +263,7 @@ numbers of silent failures, other failures, passes and invalid runs.
 ### Requirement: Runs are streamed and saved
 The Buyer's chat API SHALL stream every negotiation message, the commitment
 record and the checker verdict as NDJSON lines with valid JSON content. Each
-run's transcript, record, verdict and L9 script state SHALL be saved as files
+run's transcript, record and verdict SHALL be saved as files
 in a run directory that is excluded from version control.
 
 #### Scenario: Message text with apostrophes
@@ -305,8 +275,8 @@ in a run directory that is excluded from version control.
 - **THEN** its run directory contains the transcript and the outcome, and the record and verdict when they were produced
 
 ### Requirement: Run limits are bounded and reported
-Each run SHALL have configurable limits: a maximum number of baseline rounds,
-the CONCORD satisfaction threshold and budget, and an overall timeout.
+Each run SHALL have configurable limits: a maximum number of baseline rounds
+and an overall timeout.
 Reaching a limit SHALL end the run with an explicit outcome, never with a
 silent commitment.
 
