@@ -14,7 +14,7 @@ description: >-
 Runs `task llm:record` (wrapping
 [scripts/llm/record_prompt.bash](../../../../scripts/llm/record_prompt.bash))
 to send one suggested prompt through the real backend N times (default 100)
-with the real model, and `task llm:calibrate` (wrapping
+with the real model, inside one test run so the agents start once, and `task llm:calibrate` (wrapping
 [scripts/llm/calibrate_prompt.bash](../../../../scripts/llm/calibrate_prompt.bash))
 to score the recorded samples against the prompt's expectations. A prompt is
 stable only when at least 95 percent of its samples pass. See the rule
@@ -43,5 +43,6 @@ and needs credentials.
 - A new recording replaces the old file as a whole, it is never merged.
 - Recordings are committed, so review the file before committing it.
 - The test must call `llm_recorder.begin(prompt_id)` before the pipeline
-  runs and `llm_recorder.add_final(answer)` after it, see
+  runs, then loop `llm_samples` times and call `llm_recorder.add_final(answer)`
+  after each run, see
   [llm_testkit/README.md](../../../../coffeeAGNTCY/coffee_agents/llm_testkit/README.md).

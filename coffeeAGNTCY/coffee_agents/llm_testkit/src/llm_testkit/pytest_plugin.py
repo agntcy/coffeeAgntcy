@@ -7,15 +7,17 @@ in the top conftest. The project registers the ``llm`` marker itself in
 - ``prompt_e2e`` marks a prompt test that runs in both modes. In real mode
   the plugin adds ``llm`` to it, so it falls under the CI exclusion.
 - ``llm_backend`` is the session fixture with the chosen mode.
-- ``--llm-record N`` runs each prompt test N times through a recording proxy
+- ``--llm-record N`` has each prompt test send its prompt N times through a recording proxy
   that forwards to the real model named by ``LLM_RECORD_ENV_FILE`` (default:
   the project's ``.env``), and saves one recording per prompt to
   ``--llm-recordings-dir`` (default: ``tests/recordings``). The applications
   are pointed at the proxy through ``LITELLM_PROXY_BASE_URL`` and
   ``LITELLM_PROXY_API_KEY``, which is set before any test module is imported.
-- ``llm_recorder`` and ``llm_sample`` are the fixtures a prompt test uses
-  while recording: ``llm_recorder.begin(prompt_id)``, then
-  ``llm_recorder.add_final(answer)``. Both are no-ops without ``--llm-record``.
+- ``llm_recorder`` and ``llm_samples`` are the fixtures a prompt test uses
+  while recording: ``llm_recorder.begin(prompt_id)``, then a loop of
+  ``llm_samples`` runs of the pipeline, each followed by
+  ``llm_recorder.add_final(answer)``. Without ``--llm-record`` the recorder
+  does nothing and ``llm_samples`` is 1.
 """
 
 from __future__ import annotations
@@ -36,6 +38,10 @@ _PROXY_KEY = pytest.StashKey[ModelProxy]()
 _SAVED_ENV_KEY = pytest.StashKey[dict]()
 
 RECORD_ENV_FILE_VARIABLE = "LLM_RECORD_ENV_FILE"
+
+# Taken from the env file when the environment does not set them, because the
+# model name is part of every request and the clone may have no .env of its own.
+MODEL_SETTINGS = ("LLM_MODEL", "OPENAI_TEMPERATURE")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -75,12 +81,13 @@ def _start_recording(config: pytest.Config) -> None:
     proxy.__enter__()
     # Applications read these when they build their model, so they must name
     # the recorder before the first test module is imported.
-    config.stash[_SAVED_ENV_KEY] = {
-        name: os.environ.get(name)
-        for name in ("LITELLM_PROXY_BASE_URL", "LITELLM_PROXY_API_KEY")
-    }
+    names = ("LITELLM_PROXY_BASE_URL", "LITELLM_PROXY_API_KEY", *MODEL_SETTINGS)
+    config.stash[_SAVED_ENV_KEY] = {name: os.environ.get(name) for name in names}
     os.environ["LITELLM_PROXY_BASE_URL"] = proxy.url
     os.environ["LITELLM_PROXY_API_KEY"] = "recording"
+    for name in MODEL_SETTINGS:
+        if name not in os.environ and values.get(name):
+            os.environ[name] = values[name]
     config.stash[_PROXY_KEY] = proxy
     config.stash[_RECORDER_KEY] = recorder
     config.stash[_CHOICE_KEY] = BackendChoice("real", f"--llm-record={samples}")
@@ -135,18 +142,14 @@ def pytest_collection_modifyitems(
             item.add_marker(pytest.mark.llm)
 
 
-def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
-    samples = metafunc.config.getoption("--llm-record")
-    if samples > 0 and "llm_sample" in metafunc.fixturenames:
-        metafunc.parametrize(
-            "llm_sample", range(samples), ids=[f"sample{i}" for i in range(samples)]
-        )
-
-
 @pytest.fixture
-def llm_sample() -> int:
-    """Index of the sample while recording, 0 otherwise."""
-    return 0
+def llm_samples(pytestconfig: pytest.Config) -> int:
+    """How many times the test sends its prompt: N while recording, else 1.
+
+    The test loops over it inside one run, so the agents start once, not once
+    per sample.
+    """
+    return max(pytestconfig.getoption("--llm-record"), 1)
 
 
 @pytest.fixture(scope="session")

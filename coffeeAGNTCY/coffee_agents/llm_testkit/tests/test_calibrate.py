@@ -77,3 +77,69 @@ def test_samples_below_the_similarity_floor_fail():
 
 def test_similarity_is_not_computed_without_a_scorer():
     assert calibrate(["a"], Expectations()).similarity_threshold is None
+
+
+# -- expectation files and the per-answer check, shared with the prompt tests --
+
+import json  # noqa: E402
+
+from llm_testkit.calibrate import check_answer, load_expectations  # noqa: E402
+
+
+def test_load_expectations_reads_terms_similarity_and_references(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({
+        "required_terms": ["a"], "forbidden_terms": ["b"],
+        "min_similarity": 0.7, "similarity_references": ["r1", "r2"],
+    }))
+
+    expectations, references = load_expectations(path)
+
+    assert expectations == Expectations(["a"], ["b"], 0.7)
+    assert references == ["r1", "r2"]
+
+
+def test_load_expectations_defaults_to_nothing_required(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text("{}")
+
+    expectations, references = load_expectations(path)
+
+    assert expectations == Expectations()
+    assert references == []
+
+
+def test_load_expectations_rejects_unknown_keys(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"required_term": ["typo"]}))
+
+    with pytest.raises(ValueError, match="required_term"):
+        load_expectations(path)
+
+
+def test_check_answer_returns_none_when_satisfied():
+    assert check_answer("chocolate", EXPECT) is None
+
+
+def test_check_answer_names_the_first_problem():
+    assert "chocolate" in check_answer("nothing", EXPECT)
+    assert "error" in check_answer("chocolate error", EXPECT)
+
+
+def test_check_answer_applies_the_similarity_floor():
+    low = check_answer("x", Expectations(min_similarity=0.5), score=0.2)
+
+    assert "similarity" in low
+    assert check_answer("x", Expectations(min_similarity=0.5), score=0.8) is None
+
+
+def test_the_lowest_observed_similarity_is_reported():
+    scores = {"a": 0.9, "b": 0.77, "c": 0.8}
+
+    result = calibrate(list(scores), Expectations(), similarity=lambda t: scores[t])
+
+    assert result.similarity_min == 0.77
+
+
+def test_no_lowest_similarity_without_a_scorer():
+    assert calibrate(["a"], Expectations()).similarity_min is None

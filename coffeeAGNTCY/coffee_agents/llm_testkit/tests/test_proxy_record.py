@@ -131,3 +131,36 @@ def test_short_content_still_streams_in_more_than_one_update():
     chunks = [e for e in sse_events(body) if e != "[DONE]"]
 
     assert len(chunks) >= 3  # role, content, finish
+
+
+def test_upstream_is_asked_to_bypass_its_response_cache(proxy):
+    # A caching proxy would answer every sample with the first answer, and the
+    # recording would show no variance at all.
+    post(proxy.url, "/chat/completions", REQ)
+
+    _, _, sent = proxy.upstream.seen[-1]
+    assert sent["cache"] == {"no-cache": True}
+
+
+def test_the_cache_control_is_not_part_of_the_recorded_request(proxy, recorded):
+    post(proxy.url, "/chat/completions", REQ)
+
+    ((request, _),) = recorded
+    assert "cache" not in request
+
+
+def test_no_cache_is_also_sent_as_a_header():
+    seen_headers = []
+
+    with Upstream() as up:
+        original = up.server.RequestHandlerClass.do_POST
+
+        def spy(handler):
+            seen_headers.append(handler.headers.get("cache-control"))
+            return original(handler)
+
+        up.server.RequestHandlerClass.do_POST = spy
+        with ModelProxy(up.url, "k", sink=lambda *a: None) as p:
+            post(p.url, "/chat/completions", REQ)
+
+    assert seen_headers == ["no-cache"]

@@ -37,19 +37,22 @@ The pytest header names the choice and the reason, for example `llm backend: fak
 
 ## Recording
 
-`task llm:record -- <project> <prompt id> [--samples N] [--env-file PATH]` runs the prompt test N times (default 100) through the recording proxy, which forwards to the real model named by the env file (`LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`) and writes `<project>/tests/recordings/<prompt id>.json`. `task llm:calibrate -- <project> <prompt id>` then scores the samples and says whether the prompt is stable. See the skill [recording-prompt-responses](../../../.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md).
+`task llm:record -- <project> <prompt id> [--samples N] [--env-file PATH]` runs the prompt test once, and the test sends its prompt N times (default 100) through the recording proxy, which forwards to the real model named by the env file (`LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`) and writes `<project>/tests/recordings/<prompt id>.json`. `task llm:calibrate -- <project> <prompt id>` then scores the samples and says whether the prompt is stable. See the skill [recording-prompt-responses](../../../.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md).
+
+The proxy asks the upstream to bypass its response cache (`cache: {"no-cache": true}` and `Cache-Control: no-cache`), so it assumes the upstream is a LiteLLM proxy. Without that, a caching proxy answers every sample with the first answer. The model settings `LLM_MODEL` and `OPENAI_TEMPERATURE` are taken from the env file when the environment does not set them.
 
 A prompt test takes part by using two fixtures:
 
 ```python
 @pytest.mark.prompt_e2e
-def test_prompt(llm_recorder, llm_sample):
+def test_prompt(llm_recorder, llm_samples):
     llm_recorder.begin(prompt_id)   # attribute the model traffic that follows
-    answer = run_the_pipeline(prompt)
-    llm_recorder.add_final(answer)  # the sample's final answer, scored later
+    for _ in range(llm_samples):    # N while recording, 1 otherwise
+        answer = run_the_pipeline(prompt)
+        llm_recorder.add_final(answer)  # the sample's final answer, scored later
 ```
 
-Both are no-ops without `--llm-record`, and `llm_sample` is the sample index while recording.
+The loop is inside one test run so the agents start once, not once per sample. Without `--llm-record` the recorder does nothing and `llm_samples` is 1.
 
 ## Enabling it in a project
 

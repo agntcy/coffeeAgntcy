@@ -14,12 +14,11 @@ environments, not in the testkit's own).
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from llm_testkit.calibrate import DEFAULT_MIN_PASS_RATE, Expectations, calibrate
+from llm_testkit.calibrate import DEFAULT_MIN_PASS_RATE, calibrate, load_expectations
 from llm_testkit.recording import Recording
 
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
@@ -31,7 +30,15 @@ def _embedding_scorer(references: list[str]) -> Callable[[str], float] | None:
         from sentence_transformers import SentenceTransformer, util
     except ImportError:
         return None
-    model = SentenceTransformer(EMBEDDING_MODEL)
+    # The local cache first: it needs no network, so a certificate problem
+    # (macOS behind a proxy) does not matter once the model was downloaded.
+    try:
+        model = SentenceTransformer(EMBEDDING_MODEL, local_files_only=True)
+    except Exception:
+        try:
+            model = SentenceTransformer(EMBEDDING_MODEL)
+        except Exception:
+            return None
     reference_vectors = model.encode(references, convert_to_tensor=True)
 
     def score(text: str) -> float:
@@ -52,13 +59,11 @@ def main(
     args = parser.parse_args(argv)
 
     recording = Recording.load(args.recording)
-    raw = json.loads(args.expectations.read_text(encoding="utf-8"))
-    expectations = Expectations(
-        required_terms=raw.get("required_terms", []),
-        forbidden_terms=raw.get("forbidden_terms", []),
-        min_similarity=raw.get("min_similarity"),
-    )
-    references = raw.get("similarity_references") or []
+    try:
+        expectations, references = load_expectations(args.expectations)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     scorer = similarity_factory(references) if references else None
 
     try:
@@ -81,6 +86,7 @@ def main(
         print("similarity not computed: the embedding model is not available here")
     elif result.similarity_threshold is not None:
         print(f"similarity threshold: {result.similarity_threshold:.2f}")
+        print(f"lowest similarity: {result.similarity_min:.2f}")
     return 0 if result.stable else 1
 
 

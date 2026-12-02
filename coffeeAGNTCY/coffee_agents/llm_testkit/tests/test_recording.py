@@ -174,3 +174,38 @@ def test_save_scrubs_bearer_tokens_and_key_shapes(tmp_path):
     text = path.read_text()
     assert "abc.def-123" not in text
     assert "sk-AAAAAAAAAAAAAAAAAAAA" not in text
+
+
+def test_identical_final_answers_are_stored_once_with_a_count(tmp_path):
+    rec = Recording("p")
+    for text in ["same"] * 98 + ["other"] * 2:
+        rec.add_final(text)
+    path = tmp_path / "p.json"
+
+    rec.save(path)
+
+    data = json.loads(path.read_text())
+    assert data["samples"] == 100
+    assert data["finals"] == [{"text": "same", "count": 98}, {"text": "other", "count": 2}]
+    assert Recording.load(path).finals.count("same") == 98
+    assert len(Recording.load(path).finals) == 100
+
+
+EM = chr(0x2014)  # built from code points: the repository forbids literal dashes in files
+EN = chr(0x2013)
+
+
+def test_dashes_in_answers_are_escaped_in_the_file_and_round_trip(tmp_path):
+    # Models write em and en dashes, and the repository forbids them in files.
+    rec = Recording("p")
+    rec.add(REQ, completion(f"light {EM} floral {EN} bright"))
+    rec.add_final(f"light {EM} floral")
+    path = tmp_path / "p.json"
+
+    rec.save(path)
+
+    text = path.read_text(encoding="utf-8")
+    assert EM not in text and EN not in text
+    loaded = Recording.load(path)
+    assert loaded.modal(REQ)["choices"][0]["message"]["content"] == f"light {EM} floral {EN} bright"
+    assert loaded.finals == [f"light {EM} floral"]

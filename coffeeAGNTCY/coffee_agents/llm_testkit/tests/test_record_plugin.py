@@ -23,8 +23,13 @@ import json, os, urllib.request
 import pytest
 
 @pytest.mark.prompt_e2e
-def test_prompt(llm_recorder, llm_sample):
+def test_prompt(llm_recorder, llm_samples):
     llm_recorder.begin("corto-exchange-0-abc12345")
+    for _ in range(llm_samples):
+        call_model(llm_recorder)
+
+
+def call_model(llm_recorder):
     request = urllib.request.Request(
         os.environ["LITELLM_PROXY_BASE_URL"] + "/chat/completions",
         data=json.dumps({"model": "m", "messages": [{"role": "user", "content": "hi"}]}).encode(),
@@ -64,16 +69,16 @@ def saved(pytester):
     return json.loads((pytester.path / "tests/recordings/corto-exchange-0-abc12345.json").read_text())
 
 
-def test_n_samples_run_the_test_n_times_and_save_one_recording(pytester, monkeypatch, env_file):
+def test_the_test_gets_n_samples_to_loop_over_and_one_recording_is_saved(pytester, monkeypatch, env_file):
     with Upstream() as up:
         project(pytester, monkeypatch, env_file(up.url))
 
         result = pytester.runpytest("--llm-record=5", "-p", "no:cacheprovider")
 
-        result.assert_outcomes(passed=5)
+        result.assert_outcomes(passed=1)
     data = saved(pytester)
     assert data["samples"] == 5
-    assert len(data["finals"]) == 5
+    assert sum(f["count"] for f in data["finals"]) == 5
     (entry,) = data["entries"]
     assert entry["responses"][0]["count"] == 5
     assert entry["responses"][0]["probability"] == 1.0
@@ -132,11 +137,11 @@ def test_without_the_option_the_recorder_does_nothing(pytester, monkeypatch):
 import pytest
 
 @pytest.mark.prompt_e2e
-def test_prompt(llm_recorder, llm_sample):
+def test_prompt(llm_recorder, llm_samples):
     assert not llm_recorder.active
     llm_recorder.begin("x")
     llm_recorder.add_final("y")
-    assert llm_sample == 0
+    assert llm_samples == 1
 """)
 
     result = pytester.runpytest("-p", "no:cacheprovider")
@@ -152,3 +157,57 @@ def test_the_recordings_directory_is_configurable(pytester, monkeypatch, env_fil
         pytester.runpytest("--llm-record=1", "--llm-recordings-dir=out", "-p", "no:cacheprovider")
 
     assert (pytester.path / "out/corto-exchange-0-abc12345.json").exists()
+
+
+def test_model_settings_of_the_env_file_reach_the_applications(pytester, monkeypatch, env_file):
+    with Upstream() as up:
+        path = env_file(up.url)
+        path.write_text(path.read_text() + "LLM_MODEL=azure/gpt-4o\nOPENAI_TEMPERATURE=0.2\n")
+        project(pytester, monkeypatch, path)
+        monkeypatch.delenv("LLM_MODEL", raising=False)
+        pytester.makepyfile(test_sample="""
+import os
+import pytest
+
+@pytest.mark.prompt_e2e
+def test_prompt(llm_recorder, llm_samples):
+    assert os.environ["LLM_MODEL"] == "azure/gpt-4o"
+    assert os.environ["OPENAI_TEMPERATURE"] == "0.2"
+""")
+
+        result = pytester.runpytest("--llm-record=1", "-p", "no:cacheprovider")
+
+        result.assert_outcomes(passed=1)
+
+
+def test_the_environment_wins_over_the_env_file_for_the_model(pytester, monkeypatch, env_file):
+    with Upstream() as up:
+        path = env_file(up.url)
+        path.write_text(path.read_text() + "LLM_MODEL=from-file\n")
+        project(pytester, monkeypatch, path)
+        monkeypatch.setenv("LLM_MODEL", "from-env")
+        pytester.makepyfile(test_sample="""
+import os
+import pytest
+
+@pytest.mark.prompt_e2e
+def test_prompt(llm_recorder, llm_samples):
+    assert os.environ["LLM_MODEL"] == "from-env"
+""")
+
+        result = pytester.runpytest("--llm-record=1", "-p", "no:cacheprovider")
+
+        result.assert_outcomes(passed=1)
+
+
+def test_model_settings_are_restored_after_the_run(pytester, monkeypatch, env_file):
+    import os
+    with Upstream() as up:
+        path = env_file(up.url)
+        path.write_text(path.read_text() + "LLM_MODEL=azure/gpt-4o\n")
+        project(pytester, monkeypatch, path)
+        monkeypatch.delenv("LLM_MODEL", raising=False)
+
+        pytester.runpytest_inprocess("--llm-record=1", "-p", "no:cacheprovider")
+
+    assert "LLM_MODEL" not in os.environ

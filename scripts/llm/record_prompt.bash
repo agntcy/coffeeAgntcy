@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Records samples of one suggested prompt through the real model: runs the
-# project's prompt test N times (default 100) with `--llm-record`, which
-# starts the recording proxy and saves one recording per prompt under
+# project's prompt test with `--llm-record N` (default 100), which starts the
+# recording proxy, has the test send its prompt N times and saves one recording per prompt under
 # <project>/tests/recordings/. The real model proxy comes from an env file
 # (LITELLM_PROXY_BASE_URL and LITELLM_PROXY_API_KEY); its contents are never
 # printed. Costs real model calls, so it is a deliberate manual action and

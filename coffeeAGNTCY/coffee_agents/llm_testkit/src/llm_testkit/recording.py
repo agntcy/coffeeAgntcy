@@ -158,16 +158,19 @@ class Recording:
                     ],
                 }
             )
+        counted: dict[str, int] = {}
+        for text in self.finals:
+            counted[text] = counted.get(text, 0) + 1
         return {
             "prompt_id": self.prompt_id,
             "samples": len(self.finals),
-            "finals": self.finals,
+            "finals": [{"text": t, "count": c} for t, c in counted.items()],
             "entries": entries,
         }
 
     def save(self, path: Path) -> None:
         data = scrub_secrets(self.to_dict(), self.secrets)
-        text = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        text = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(text, encoding="utf-8")
 
@@ -175,7 +178,8 @@ class Recording:
     def load(cls, path: Path) -> "Recording":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         rec = cls(data["prompt_id"])
-        rec.finals = list(data.get("finals", []))
+        for final in data.get("finals", []):
+            rec.finals += [final["text"]] * final["count"]
         for entry in data["entries"]:
             loaded = _Entry(entry["request_summary"])
             for response in entry["responses"]:

@@ -35,6 +35,8 @@ Verified (task 1.1, a probe against a local stub server): `ChatOpenAI` in `commo
 ### 2. Recording happens in the same proxy (record mode)
 The proxy has two modes. In record mode it forwards to the real proxy named by `RECORD_UPSTREAM_BASE_URL` and `RECORD_UPSTREAM_API_KEY` (read from `.env`), and stores each exchange. In replay mode it serves recordings. Recording through the proxy covers every model step of an agent run, including tool calls, with one mechanism.
 
+The upstream is asked to bypass its response cache (`cache: {"no-cache": true}` in the body and `Cache-Control: no-cache`), as the lungo supply chain agents already do. Found in the first real recording (task 3.1): without it, the LiteLLM proxy answered 100 samples at temperature 0.7 with the same text, so the recording showed no variance. This assumes the upstream is a LiteLLM proxy, which is what `LITELLM_PROXY_BASE_URL` names.
+
 ### 3. Recording format: request hash to weighted responses
 A recording is a JSON file per prompt, `<project>/tests/recordings/<prompt-id>.json`:
 - a list of entries, each `{request_key, request_summary, responses: [{body, count, probability}]}`.
@@ -42,6 +44,8 @@ A recording is a JSON file per prompt, `<project>/tests/recordings/<prompt-id>.j
 - Multi-step agent runs are consistent because each step's key contains the earlier conversation, so a recorded chain is replayed as a chain.
 - Streaming responses are stored as the final message and re-chunked on replay. The chunk boundaries of the real stream are not preserved. Tests assert that a stream has several updates, not their exact split.
 Alternative: one file per sample (100 files per prompt) is simpler but is hard to review and repeats identical responses.
+
+A sample is one send of the prompt, and the prompt test loops over `llm_samples` inside one run, so the agents start once and not once per sample (the first trial took 248s for 5 samples with one run per sample, and 75s with the loop). Final answers are stored as distinct texts with counts.
 
 ### 4. Replay is the most probable response by default, sampling by option
 Default mode returns the modal response, so repeated local and CI runs agree. `--mode sample --seed N` draws by probability to exercise variance. Both modes are tested. A request that has no recording is an error naming the nearest recorded key and the differing fields.
@@ -65,7 +69,7 @@ Register `llm` in each `pyproject.toml` and enable the plugin in each `tests/con
 Prompts are never copied. A case file keyed by prompt identifier holds only expectations: required terms, forbidden terms, similarity references and a threshold, plus for the sequences the order. The prompt identifier is a stable slug derived from the prompt's position and a hash of its text, so a changed prompt text surfaces as a missing case. A coverage test lists served prompts without a case. The existing `prompt_cases.json` of corto is migrated to this form in the first corto prompt commit.
 
 ### 9. Calibration and stability
-The calibration tool scores each of the 100 samples against the expectations. A threshold is the lowest similarity that 95 percent of the samples reach, and a prompt is stable only when at least 95 samples pass. Prompts below the bar get a separate fix commit and a new recording.
+The calibration tool scores each of the 100 samples against the expectations and reports the similarity that 95 percent of the samples reach, and the lowest one. A prompt is stable only when at least 95 samples pass, but a floor placed exactly at the 95 percent value would make the real-model test fail about one run in twenty. So the floor in the case file is chosen with a margin below the lowest observed similarity, rounded down to 0.05, so that every recorded sample passes. Prompts below the bar get a separate fix commit and a new recording.
 
 ### 10. Operations follow the repository pipeline rule
 Recording, calibration, replay-server start and the suite runs are scripts wrapped by `task` entries (`llm:record`, `llm:calibrate`, `llm:proxy`, `test:backend`, `test:ui`), each with a skill, per the repo operation pipeline rule. Shell scripts get bats tests. No hook can decide them, because recording needs real credentials and costs money, so the rule's Hook line says so.

@@ -7,9 +7,11 @@ guessed: it is the value that ``min_pass_rate`` of the samples reach.
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 DEFAULT_MIN_PASS_RATE = 0.95
 
@@ -34,13 +36,42 @@ class Calibration:
     failures: list[Failure]
     stable: bool
     similarity_threshold: float | None
+    similarity_min: float | None
 
     @property
     def pass_rate(self) -> float:
         return self.passed / self.total
 
 
-def _check(text: str, expectations: Expectations, score: float | None) -> str | None:
+_EXPECTATION_KEYS = {
+    "required_terms",
+    "forbidden_terms",
+    "min_similarity",
+    "similarity_references",
+}
+
+
+def load_expectations(path: Path) -> tuple[Expectations, list[str]]:
+    """Read a case file: the expectations and the similarity references."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    unknown = sorted(set(raw) - _EXPECTATION_KEYS)
+    if unknown:
+        raise ValueError(
+            f"{path}: unknown key(s) {', '.join(unknown)}; "
+            f"expected only {', '.join(sorted(_EXPECTATION_KEYS))}"
+        )
+    expectations = Expectations(
+        required_terms=raw.get("required_terms", []),
+        forbidden_terms=raw.get("forbidden_terms", []),
+        min_similarity=raw.get("min_similarity"),
+    )
+    return expectations, raw.get("similarity_references", [])
+
+
+def check_answer(
+    text: str, expectations: Expectations, score: float | None = None
+) -> str | None:
+    """Why an answer fails its expectations, or None when it satisfies them."""
     lowered = text.lower()
     for term in expectations.required_terms:
         if term.lower() not in lowered:
@@ -69,7 +100,7 @@ def calibrate(
     scores = [similarity(s) for s in samples] if similarity else [None] * len(samples)
     failures = []
     for index, (text, score) in enumerate(zip(samples, scores)):
-        reason = _check(text, expectations, score)
+        reason = check_answer(text, expectations, score)
         if reason:
             failures.append(Failure(index, reason))
 
@@ -88,4 +119,5 @@ def calibrate(
         failures=failures,
         stable=passed >= needed,
         similarity_threshold=threshold,
+        similarity_min=min(scores) if similarity else None,
     )

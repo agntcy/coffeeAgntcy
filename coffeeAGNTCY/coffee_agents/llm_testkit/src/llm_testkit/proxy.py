@@ -6,7 +6,7 @@ Brazil farm) posts to ``<base>/chat/completions`` with a bearer key. Pointing
 
 Record mode forwards each request to the real model proxy, hands the request
 and the final response to a sink, and answers the client. The upstream is
-always asked without streaming. A streaming client gets the final message
+always asked without streaming and without its response cache. A streaming client gets the final message
 re-chunked, so the real chunk boundaries are not preserved (design decision 3).
 """
 
@@ -131,15 +131,20 @@ class ModelProxy:
             self._reply(handler, 200, payload)
 
     def _forward(self, request: dict) -> tuple[int, dict]:
+        # Ask the upstream to bypass its response cache, in the body and as a
+        # header: a caching proxy would answer every sample with the first
+        # answer, and the recording would show no variance at all.
         upstream_request = {
             k: v for k, v in request.items() if k not in ("stream", "stream_options")
         }
+        upstream_request["cache"] = {"no-cache": True}
         http_request = urllib.request.Request(
             f"{self._upstream}/chat/completions",
             data=json.dumps(upstream_request).encode(),
             headers={
                 "content-type": "application/json",
                 "authorization": f"Bearer {self._key}",
+                "cache-control": "no-cache",
             },
         )
         try:
