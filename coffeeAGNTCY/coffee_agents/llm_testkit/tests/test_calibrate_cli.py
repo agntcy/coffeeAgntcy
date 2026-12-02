@@ -145,3 +145,11 @@ def test_the_lowest_similarity_is_printed_to_help_choose_a_floor(tmp_path, capsy
     main(args, similarity_factory=lambda refs: (lambda text: 0.8 if text == "a" else 0.9))
 
     assert "lowest similarity: 0.80" in capsys.readouterr().out
+
+
+def test_the_suggested_floor_is_printed(tmp_path, capsys):
+    args = write(tmp_path, ["a", "b"] * 50, {"similarity_references": ["ref"]})
+
+    main(args, similarity_factory=lambda refs: (lambda text: 0.77 if text == "a" else 0.9))
+
+    assert "suggested floor: 0.70" in capsys.readouterr().out

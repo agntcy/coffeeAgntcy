@@ -143,3 +143,18 @@ def test_the_lowest_observed_similarity_is_reported():
 
 def test_no_lowest_similarity_without_a_scorer():
     assert calibrate(["a"], Expectations()).similarity_min is None
+
+
+@pytest.mark.parametrize(
+    "lowest, floor",
+    [(0.77, 0.70), (0.81, 0.75), (0.80, 0.75), (0.76, 0.70), (0.91, 0.85), (0.55, 0.50)],
+)
+def test_the_suggested_floor_leaves_a_margin_below_the_lowest_similarity(lowest, floor):
+    # lowest minus 0.05, rounded down to the nearest 0.05: tails beyond 100 samples exist.
+    result = calibrate(["a"], Expectations(), similarity=lambda t: lowest)
+
+    assert result.suggested_floor == pytest.approx(floor)
+
+
+def test_no_suggested_floor_without_a_scorer():
+    assert calibrate(["a"], Expectations()).suggested_floor is None

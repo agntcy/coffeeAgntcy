@@ -87,6 +87,7 @@ def main(
     elif result.similarity_threshold is not None:
         print(f"similarity threshold: {result.similarity_threshold:.2f}")
         print(f"lowest similarity: {result.similarity_min:.2f}")
+        print(f"suggested floor: {result.suggested_floor:.2f}")
     return 0 if result.stable else 1
 
 

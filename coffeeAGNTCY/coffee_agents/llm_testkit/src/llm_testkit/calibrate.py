@@ -42,6 +42,18 @@ class Calibration:
     def pass_rate(self) -> float:
         return self.passed / self.total
 
+    @property
+    def suggested_floor(self) -> float | None:
+        """A similarity floor with margin: the lowest observed minus 0.05, rounded
+        down to the nearest 0.05. Answers beyond the recorded samples exist (a
+        run once scored 0.75 against an observed minimum of 0.77), so a floor
+        right at the minimum would make the real model test flaky.
+        """
+        if self.similarity_min is None:
+            return None
+        steps = math.floor(round((self.similarity_min - 0.05) / 0.05, 9))
+        return round(steps * 0.05, 2)
+
 
 _EXPECTATION_KEYS = {
     "required_terms",
