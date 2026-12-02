@@ -22,7 +22,7 @@ This starts:
 
 - `postgres`: PostgreSQL backing store for the directory API server
 - `dir-api-server`: Directory API (`ghcr.io/agntcy/dir-apiserver:v1.8.0`)
-- `dir-mcp-server`: MCP bridge (`ghcr.io/agntcy/dir-mcp:1.3.8-mcp.1`, with open stdin)
+- `dir-mcp-server`: MCP bridge (`ghcr.io/agntcy/dir-mcp`, pinned in the compose file, with open stdin)
 - `zot`: OCI-compliant registry (`ghcr.io/project-zot/zot:v2.1.15`) for agent artifacts
 
 To stop, use the same service list for `down`, e.g. `docker compose --profile recruiter down` or `docker compose --profile '*' down`.

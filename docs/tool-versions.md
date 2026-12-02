@@ -21,9 +21,13 @@ flowchart TD
     sync --> nodedetail["node-image.txt, engines, Node sentences"]
     sync --> uvimg["scripts/lib/uv-image.txt"]
     sync --> dui["docker/Dockerfile.ui: ARG default and digest"]
-    sync --> dpy["docker/Dockerfile.python-agent: ARG default and digest"]
+    sync --> dpy["docker/Dockerfile.python-agent: ARG defaults and digests"]
+    sync --> dmimg["scripts/lib/dir-mcp-image.txt"]
+    sync --> dmcompose["lungo and recruiter compose: dir-mcp image line"]
     nodedetail --> dui
     uvimg --> dpy
+    dmimg --> dpy
+    dmimg --> dmcompose
     compose["corto, lungo, and recruiter compose"] --> dui
     compose --> dpy
     reusable[".github/workflows/docker-build-reusable.yaml"] --> dui
@@ -68,7 +72,9 @@ The uv CLI that CI itself runs comes from `astral-sh/setup-uv` in `.github/workf
 
 Python agent images used uv 0.11.16 before this pin took over the `FROM` line. They now build on `UV_VERSION`, so the uv that runs `uv sync --locked` is a newer 0.x minor. Mention it in the release notes migration block.
 
-`task versions:sync` (`scripts/tools/sync_versions.bash`) writes the `ARG UV_VERSION` default, `scripts/lib/uv-image.txt`, and the `@sha256:` on that `FROM` line. The last two are the manifest-list digest of `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. Renovate runs that script on a `versions.sh` bump and leaves the dir-ctl and dir-mcp `FROM` lines in the same Dockerfile managed.
+`task versions:sync` (`scripts/tools/sync_versions.bash`) writes the `ARG UV_VERSION` default, `scripts/lib/uv-image.txt`, and the `@sha256:` on that `FROM` line. The last two are the manifest-list digest of `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. Renovate runs that script on a `versions.sh` bump and leaves the dir-ctl `FROM` line in the same Dockerfile managed.
+
+The dir-mcp image works the same way for `DIR_MCP_VERSION`. The same sync writes the `ARG DIR_MCP_VERSION` default and the `@sha256:` on the dir-mcp `FROM` line in `docker/Dockerfile.python-agent`, `scripts/lib/dir-mcp-image.txt`, and the `image:` line of the `dir-mcp-server` service in the lungo and recruiter compose files, which cannot read an `ARG`. The record holds the manifest-list digest of `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>`, read from ghcr.io only when the record is for another version. Each default and each compose line has a `# managed by task versions:sync` comment above it. Renovate's dockerfile and docker-compose managers are disabled for the dir-mcp image, so a `DIR_MCP_VERSION` bump is the only way its pins change. The docs name the image without a tag. `DIR_MCP_VERSION` is a plain `<major>.<minor>.<patch>` version: the sync refuses a build suffix such as `-mcp.1` before it writes any file, and Renovate proposes plain releases only.
 
 ## Helm CI
 
@@ -88,4 +94,4 @@ A tag that moves under the same version number is not caught. A digest in `scrip
 
 `docker/Dockerfile.ui` is the only Node image that must carry the digest in `scripts/lib/node-image.txt`. `scripts/tools/sync_versions.bash` records a digest only when the registry answers with a manifest list or an OCI index. `.github/workflows/helm-push.yaml` and `.github/workflows/docker-build-push.yaml` list `scripts/lib/versions.sh` in their pull request path filters, so a pin bump runs them. The rule in [.agents/rules/quality/version-sync.md](../.agents/rules/quality/version-sync.md) lists how the check reads each file.
 
-`scripts/checks/check_versions.bash` (`task versions:check`) reads `scripts/lib/versions.sh` and fails when any pin above has a second copy: a literal install, a compose or workflow build that passes `NODE_VERSION` or `UV_VERSION` as a build arg, a lockfile version, a `generatedBy` stamp, or a derived copy of the Node or uv pin that disagrees. It checks the derived copies (the `ARG` defaults and marker lines, the digests and their records, the `engines.node` floors, and the Node sentences) by running `scripts/tools/sync_versions.bash --check`. That mode compares against what a sync would write, names each file that differs, and needs no network. `scripts/checks/check_all.bash` runs it. `.github/workflows/checks.yaml` runs `task check:all`.
+`scripts/checks/check_versions.bash` (`task versions:check`) reads `scripts/lib/versions.sh` and fails when any pin above has a second copy: a literal install, a compose or workflow build that passes `NODE_VERSION`, `UV_VERSION` or `DIR_MCP_VERSION` as a build arg, a lockfile version, a `generatedBy` stamp, a doc that names a versioned dir-mcp image tag, or a derived copy of the Node, uv or dir-mcp pin that disagrees. It checks the derived copies (the `ARG` defaults and marker lines, the digests and their records, the compose image lines, the `engines.node` floors, and the Node sentences) by running `scripts/tools/sync_versions.bash --check`. That mode compares against what a sync would write, names each file that differs, and needs no network. `scripts/checks/check_all.bash` runs it. `.github/workflows/checks.yaml` runs `task check:all`.

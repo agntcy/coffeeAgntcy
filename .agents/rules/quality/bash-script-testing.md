@@ -78,12 +78,25 @@ script first.
   header comment for the exact usage shape, and
   [`scripts/ci-gate/tests/wait-for-sibling-runs.bats`](../../../scripts/ci-gate/tests/wait-for-sibling-runs.bats)
   for a worked example mocking a real external command (`gh`).
+- A test that creates or commits in a throwaway git repository calls
+  `isolate_git_env` (also in `scripts/lib/testing.sh`) from `setup()`, so
+  the developer's global git hooks, signing and templates cannot change the
+  result.
 - To run the whole suite: `task tests:bash` (wraps
   [scripts/checks/check_bash_tests.bash](../../../scripts/checks/check_bash_tests.bash),
   see [Taskfile.yaml](../../../Taskfile.yaml)). To audit that every
   script has one: `task tests:coverage` (wraps
   [scripts/checks/check_bash_test_coverage.bash](../../../scripts/checks/check_bash_test_coverage.bash)).
   Both run as part of `task check:all` and the `Checks` workflow.
+- `task tests:bash` runs the `.bats` files concurrently (one bats process
+  per file, `BATS_JOBS` at once, default the CPU count capped at 8), so a
+  test never relies on state outside `BATS_TEST_TMPDIR`/`BATS_FILE_TMPDIR`
+  and never on the order of files. A test that fetches many real-looking
+  URLs through a mocked `curl` should limit the work to the tool it is
+  about (see `CHECKSUM_TOOLS` in
+  [scripts/tools/update_checksums.bash](../../../scripts/tools/update_checksums.bash)),
+  because a mocked `curl` call with a real-host URL can cost over a second
+  on a machine with endpoint security.
 - This rule doesn't require "thorough" by automation - a test file
   existing is checkable, whether it actually exercises every meaningful
   branch isn't. Judge that the same way any other review judgment call

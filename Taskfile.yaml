@@ -195,17 +195,19 @@ tasks:
   setup:
     desc: >-
       Install/update the repo-local toolchain (task, actionlint,
-      shellcheck, shfmt, bats, uv, helm, node, openspec, renovate) to the pinned
-      versions in scripts/lib/versions.sh.
+      shellcheck, shfmt, bats, uv, helm, node, openspec, renovate, dir-mcp) to the
+      pinned versions in scripts/lib/versions.sh.
     summary: |
       Usage:   task setup
       Example: task setup && source scripts/env.sh
       Installs into .tools/bin/, .tools/bats/, .tools/node/ and .tools/npm/ (gitignored), never
       touching the global PATH, shell profile, or home directory. CI uses
       './scripts/setup.sh --lint-only' instead, which skips
-      node/openspec/renovate (bats, uv and helm are still installed). Every
-      downloaded archive is verified against the SHA-256 pinned in
-      scripts/lib/checksums.txt. See scripts/setup.sh.
+      node/openspec/renovate/dir-mcp (bats, uv and helm are still installed).
+      Every downloaded archive or binary is verified against the SHA-256
+      pinned in scripts/lib/checksums.txt. dir-mcp has no --version, so its
+      installed version is recorded in .tools/stamps/dir-mcp and compared
+      with the pin. See scripts/setup.sh.
     cmds:
       - ./scripts/setup.sh
 
@@ -241,7 +243,9 @@ tasks:
     summary: |
       Usage:   task tests:bash
       Example: task tests:bash
-      Wraps `bats --recursive scripts/`. See
+      Runs every .bats file in every tests/ directory, one bats process
+      per file, up to BATS_JOBS at once (default: the CPU count, at most
+      8; BATS_JOBS=1 runs them one after another). See
       scripts/checks/check_bash_tests.bash.
     cmds:
       - scripts/checks/check_bash_tests.bash
@@ -268,6 +272,7 @@ tasks:
       Example: task tools:checksums
       Run after bumping or adding a pin in scripts/lib/versions.sh;
       setup.sh refuses any archive whose URL has no matching line.
+      dir-mcp's sigstore bundles are verified before its hashes are recorded.
       Downloads every archive (a few hundred MB), so it takes a while.
       Review the diff against upstream's published checksums. See
       scripts/tools/update_checksums.bash.
@@ -303,6 +308,23 @@ tasks:
     cmds:
       - scripts/tools/update_openspec_skills.bash
 
+  tools:sigstore-lock:
+    desc: >-
+      Regenerate scripts/lib/sigstore/requirements.txt (the hash-pinned
+      sigstore verifier) for the sigstore version pinned in
+      scripts/lib/versions.sh.
+    summary: |
+      Usage:   task tools:sigstore-lock
+      Example: task tools:sigstore-lock
+      Run after bumping SIGSTORE_VERSION, before task tools:checksums, which
+      refuses to run while the file's sigstore pin differs from the pin in
+      versions.sh. Needs network access. Every package, transitive ones
+      included, is held to a release at least 14 days old (uv --exclude-newer)
+      and uv config files are ignored. Review the requirements diff. See
+      scripts/tools/update_sigstore_lock.bash.
+    cmds:
+      - scripts/tools/update_sigstore_lock.bash
+
   tools:versions:
     desc: >-
       Print the version and pinned hash of every tool this repo pins (the
@@ -326,25 +348,28 @@ tasks:
       Usage:   task versions:check
       Example: task versions:check
       Fails when a Node, uv, or Helm install hardcodes a version, or
-      when a Dockerfile ARG default, image digest, engines.node floor,
-      npm tool pin, OpenSpec skill stamp, or Node install sentence
-      disagrees with versions.sh. See scripts/checks/check_versions.bash.
+      when a Dockerfile ARG default, image digest, compose dir-mcp image
+      line, engines.node floor, npm tool pin, OpenSpec skill stamp, or
+      Node install sentence disagrees with versions.sh, or a doc names a
+      versioned dir-mcp image tag. See scripts/checks/check_versions.bash.
     cmds:
       - scripts/checks/check_versions.bash
 
   versions:sync:
     desc: >-
-      Rewrite every copy of the Node and uv pins that cannot read
-      scripts/lib/versions.sh (Dockerfile ARG defaults, image digests,
-      frontend engines.node floors, and the docs that state the Node
-      version) so they match it.
+      Rewrite every copy of the Node, uv and dir-mcp pins that cannot
+      read scripts/lib/versions.sh (Dockerfile ARG defaults, image
+      digests, the dir-mcp image lines of the lungo and recruiter compose
+      files, frontend engines.node floors, and the docs that state the
+      Node version) so they match it.
     summary: |
       Usage:   task versions:sync
       Example: task versions:sync
-      Run after bumping NODE_VERSION or UV_VERSION. Fetches an image
-      manifest-list digest only when its record (scripts/lib/node-image.txt
-      or scripts/lib/uv-image.txt) is for a different version; otherwise
-      no network. Pass --check (task versions:sync -- --check) to compare
+      Run after bumping NODE_VERSION, UV_VERSION or DIR_MCP_VERSION.
+      Fetches an image manifest-list digest only when its record
+      (scripts/lib/node-image.txt, scripts/lib/uv-image.txt or
+      scripts/lib/dir-mcp-image.txt) is for a different version;
+      otherwise no network. Pass --check (task versions:sync -- --check) to compare
       without writing anything. See scripts/tools/sync_versions.bash.
     cmds:
       - scripts/tools/sync_versions.bash {{.CLI_ARGS}}

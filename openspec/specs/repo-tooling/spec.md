@@ -11,16 +11,23 @@ and the CI workflow that runs them all together.
 ### Requirement: A repo-local toolchain installs without touching the global system
 `task setup` (equivalently `./scripts/setup.sh`) SHALL install `task`,
 `actionlint`, `shellcheck`, `shfmt`, `bats`, `uv`, `helm`, `node`,
-`openspec`, and `renovate` into this repo's own `.tools/` directory, and
-SHALL NOT modify the invoking user's global `PATH`, shell profile, or home
-directory. `source scripts/env.sh` SHALL put `.tools/bin`,
+`openspec`, `renovate`, and `dir-mcp` into this repo's own `.tools/`
+directory, and SHALL NOT modify the invoking user's global `PATH`, shell
+profile, or home directory. `source scripts/env.sh` SHALL put `.tools/bin`,
 `.tools/node/bin`, and `.tools/bats/bin` on `PATH` for the invoking shell
-session only.
+session only, so that `dir-mcp` is found by `shutil.which("dir-mcp")` and by
+the shell afterwards.
 
 #### Scenario: Fresh clone with no toolchain installed
 - **WHEN** `task setup` is run in a clone with no `.tools/` directory
 - **THEN** every tool listed above is installed under `.tools/`, and no
   file outside this repo's working tree is modified
+
+#### Scenario: dir-mcp is available after setup
+- **WHEN** `task setup` has run and `source scripts/env.sh` was sourced
+- **THEN** `command -v dir-mcp` prints `.tools/bin/dir-mcp` and that file is
+  the release asset for the running OS and architecture, whose SHA-256 matches
+  the pin in `scripts/lib/checksums.txt`
 
 ### Requirement: Every pinned tool's version is checked for drift, not just presence
 `scripts/lib/versions.sh` SHALL be the single place any tool's version is
@@ -29,13 +36,26 @@ install them SHALL be generated from those pins, never separately
 committed. `task setup` SHALL compare each tool's *installed* version against its pin and
 reinstall on any mismatch - a tool already present at the wrong version
 SHALL NOT be treated as satisfying the pin merely because a binary exists
-at its expected path.
+at its expected path. For a tool whose binary cannot report its own version
+(`dir-mcp`), `task setup` SHALL compare the version recorded when it was
+installed, and SHALL reinstall it when that record is missing or differs from
+the pin.
 
 #### Scenario: A pin is bumped after the tool is already installed
 - **WHEN** a tool's pinned version in `scripts/lib/versions.sh` is
   changed and `task setup` is run again
 - **THEN** that tool is reinstalled at the newly pinned version, even
   though a binary from the old version was already present
+
+#### Scenario: dir-mcp is already installed at the pinned version
+- **WHEN** `task setup` is run again and `.tools/bin/dir-mcp` was installed at
+  the version now pinned
+- **THEN** `dir-mcp` is reported as already installed and nothing is fetched
+
+#### Scenario: dir-mcp has no install record
+- **WHEN** `.tools/bin/dir-mcp` exists but its install record is missing or
+  names another version
+- **THEN** `task setup` reinstalls `dir-mcp` at the pinned version
 
 ### Requirement: Every repo operation follows the same five-layer pattern
 An operation added to this repo (a check, a validation, a piece of
@@ -196,18 +216,24 @@ a tool's own version differs.
 
 ### Requirement: Renovate refreshes content pins with version bumps
 When Renovate bumps a pinned version, the same pull request SHALL also
-carry the refreshed content pin: `scripts/lib/checksums.txt` regenerated
-for a `scripts/lib/versions.sh` bump, `package-lock.json` regenerated
-for an openspec or renovate bump, the OpenSpec skill `generatedBy`
-stamps regenerated for an openspec bump, and every derived copy of the
-Node and uv pins (the Dockerfile `ARG` defaults, the image digests, the
-`engines.node` floors, and the docs) when `NODE_VERSION` or `UV_VERSION`
-changes. Those refreshes SHALL run via post-upgrade tasks limited to the
-checksum generator, the npm lockfile generator, the OpenSpec skill
-generator, and the `versions:sync` generator. Renovate's dockerfile
-manager SHALL stay disabled for the Node and uv `FROM` lines in the two
-Dockerfiles, so it does not open its own version bump from the `ARG`
-default.
+carry the refreshed content pin: `scripts/lib/sigstore/requirements.txt`
+regenerated for a `SIGSTORE_VERSION` bump, `scripts/lib/checksums.txt`
+regenerated for a `scripts/lib/versions.sh` bump, `package-lock.json`
+regenerated for an openspec or renovate bump, the OpenSpec skill
+`generatedBy` stamps regenerated for an openspec bump, and every derived
+copy of the Node and uv pins (the Dockerfile `ARG` defaults, the image
+digests, the `engines.node` floors, and the docs) when `NODE_VERSION` or
+`UV_VERSION` changes. Those refreshes SHALL run via post-upgrade tasks
+limited to the sigstore lock generator, the checksum generator, the npm
+lockfile generator, the OpenSpec skill generator, and the `versions:sync`
+generator, with the sigstore lock first because the checksum generator
+installs the verifier from it. Renovate's dockerfile manager SHALL stay
+disabled for the Node and uv `FROM` lines in the two Dockerfiles, so it
+does not open its own version bump from the `ARG` default.
+A Renovate bump of `DIR_MCP_VERSION` SHALL propose only plain
+`<major>.<minor>.<patch>` releases and SHALL NOT propose a release with a
+`-mcp.<build>` suffix, because the generated digest record and the image
+copies read only a plain version.
 
 #### Scenario: Renovate bumps shellcheck
 - **WHEN** Renovate opens a pull request changing `SHELLCHECK_VERSION`
@@ -238,6 +264,24 @@ default.
   of `docker/Dockerfile.python-agent`
 - **THEN** it opens no pull request for the Node or uv version, because
   the dockerfile manager is disabled for those lines
+
+#### Scenario: Renovate bumps SIGSTORE_VERSION
+- **WHEN** Renovate opens a pull request changing `SIGSTORE_VERSION`
+- **THEN** that pull request also changes `scripts/lib/sigstore/requirements.txt`,
+  and `task tools:checksums` succeeds on its branch
+
+#### Scenario: A newer plain release of dir-mcp is published
+- **WHEN** `agntcy/dir-mcp` publishes `v1.4.0` while `DIR_MCP_VERSION` is
+  `1.3.9`
+- **THEN** Renovate proposes `1.4.0` for `DIR_MCP_VERSION`
+
+#### Scenario: A release with a build suffix is published
+- **WHEN** `agntcy/dir-mcp` publishes `v1.4.0-mcp.1`
+- **THEN** Renovate does not propose it for `DIR_MCP_VERSION`
+
+#### Scenario: The older plain release of the pinned version exists
+- **WHEN** `DIR_MCP_VERSION` is `1.3.9` and `v1.3.8` exists
+- **THEN** Renovate does not propose `1.3.8`
 
 ### Requirement: Dockerfile version defaults are generated from versions.sh
 `docker/Dockerfile.ui` SHALL declare `ARG NODE_VERSION=<NODE_VERSION>` and
@@ -503,3 +547,190 @@ the Node pin requirements. It SHALL run as part of `task check:all`.
   every derived copy matches that pin, and the generator's check mode
   finds no difference
 - **THEN** the command exits zero
+
+### Requirement: Checksum pins for dir-mcp come only from signature-verified assets
+`task tools:checksums` SHALL verify each `dir-mcp` release asset against its
+published sigstore bundle before recording the asset's SHA-256 in
+`scripts/lib/checksums.txt`. The expected signer SHALL be the `dir-mcp`
+repository's release workflow at the tag matching the pinned version, issued by
+GitHub Actions. If verification fails for any platform, the task SHALL exit
+non-zero and SHALL NOT write any checksum line for `dir-mcp`. `task setup`
+SHALL keep verifying only the pinned SHA-256 and SHALL NOT need network access
+beyond the download itself.
+
+The verifier itself SHALL be installed only from a committed requirements file
+that pins `sigstore` and every transitive package by SHA-256, with hash
+checking enforced, and `task tools:checksums` SHALL refuse to run when that
+file's `sigstore` version differs from the pin in `scripts/lib/versions.sh`.
+
+#### Scenario: Genuine release asset
+- **WHEN** `task tools:checksums` runs and every `dir-mcp` asset matches its
+  bundle and expected signer
+- **THEN** the four `dir-mcp` checksum lines are written
+
+#### Scenario: Asset altered after signing
+- **WHEN** an asset's bytes do not match its bundle's digest
+- **THEN** the task fails naming the asset and writes no `dir-mcp` line
+
+#### Scenario: Bundle signed by another identity
+- **WHEN** a bundle verifies but its signer is not the expected release
+  workflow at the pinned tag
+- **THEN** the task fails and writes no `dir-mcp` line
+
+#### Scenario: A verifier package does not match its pinned hash
+- **WHEN** any package in the verifier's requirements file does not match its
+  pinned SHA-256 at install time
+- **THEN** the task fails before verifying anything and writes no `dir-mcp`
+  line
+
+#### Scenario: The verifier pin and its requirements file disagree
+- **WHEN** `SIGSTORE_VERSION` is bumped without regenerating the requirements
+  file
+- **THEN** `task tools:checksums` fails naming `task tools:sigstore-lock`
+
+### Requirement: The dir-mcp image copies are generated from versions.sh
+Every copy of the dir-mcp image tag SHALL be derived from `DIR_MCP_VERSION`
+in `scripts/lib/versions.sh`, which a human edits. The copies are the
+`ARG DIR_MCP_VERSION` default and the dir-mcp `FROM` line in
+`docker/Dockerfile.python-agent`, and the `dir-mcp-server` `image:` line in
+the lungo and recruiter compose files. Each carries a
+`# managed by task versions:sync` comment on the line above it.
+
+#### Scenario: The Dockerfile reads the default
+- **WHEN** `docker/Dockerfile.python-agent` is read
+- **THEN** `ARG DIR_MCP_VERSION` is declared before the first `FROM`, and the
+  dir-mcp `FROM` uses `${DIR_MCP_VERSION}` as its tag
+
+#### Scenario: A compose file pins the image
+- **WHEN** a compose file is read
+- **THEN** the `dir-mcp-server` `image:` line is the literal
+  `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>@sha256:<digest>`, and no compose
+  file or workflow passes a `DIR_MCP_VERSION` build arg
+
+#### Scenario: The pin is bumped
+- **WHEN** `DIR_MCP_VERSION` changes and `task versions:sync` runs
+- **THEN** the Dockerfile `ARG` default and both compose `image:` lines name
+  the new version
+
+#### Scenario: A compose service is started without setup
+- **WHEN** a developer who has not sourced `scripts/env.sh` runs
+  `docker compose up` for a service that uses the dir-mcp image
+- **THEN** the image is the pinned tag and digest from the compose file, and
+  the run does not fail for a missing variable
+
+#### Scenario: A copy disagrees with the pin
+- **WHEN** a Dockerfile default or a compose `image:` line is not the value
+  derived from the pin
+- **THEN** `task versions:check` fails and names the file
+
+### Requirement: The dir-mcp image digest is recorded for the pinned version
+The digest in the Dockerfile `FROM` line and in each compose `image:` line
+SHALL be the index digest of `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>`, and
+`scripts/lib/dir-mcp-image.txt` SHALL record that version and digest.
+
+#### Scenario: The digest record is for a different version
+- **WHEN** `DIR_MCP_VERSION` changes and the committed record still names the
+  previous version
+- **THEN** the standing version check fails, and the stale digest is not
+  treated as satisfying the new pin
+
+### Requirement: The docs do not state the dir-mcp image tag
+No Markdown document SHALL name `ghcr.io/agntcy/dir-mcp:` followed by a
+version, so that a doc is never a second copy of the pin. `CHANGELOG.md`,
+which records released tags, and the OpenSpec documents are exempt.
+
+#### Scenario: A doc states the image tag
+- **WHEN** a doc other than the exempt ones names `ghcr.io/agntcy/dir-mcp:`
+  followed by a version
+- **THEN** `task versions:check` fails and names the doc
+
+#### Scenario: The changelog records a released tag
+- **WHEN** `CHANGELOG.md` names a released dir-mcp image tag
+- **THEN** `task versions:check` does not fail for it
+
+### Requirement: One generator syncs the dir-mcp image pins with the Node and uv pins
+`task versions:sync` SHALL rewrite the dir-mcp image pins named in the
+previous requirement in the same run as the Node and uv copies. It SHALL
+change nothing and exit zero when every copy already matches. Its check mode
+SHALL report every dir-mcp copy that differs from the pin and exit non-zero,
+without writing a file and without network access, and SHALL treat a digest
+record for a different version than the pin as a difference.
+
+#### Scenario: Sync runs with nothing to change
+- **WHEN** every dir-mcp copy already matches the pin and the sync runs
+- **THEN** no file changes and no network request is made
+
+#### Scenario: Check mode finds a stale compose file
+- **WHEN** `DIR_MCP_VERSION` is bumped and the sync is not run, and check
+  mode runs
+- **THEN** it exits non-zero, names each stale file, tells the reader to run
+  `task versions:sync`, and no file changed
+
+### Requirement: The dir-mcp digest comes from ghcr.io only when needed
+`scripts/tools/sync_versions.bash` SHALL look up the dir-mcp index digest on
+ghcr.io only when `scripts/lib/dir-mcp-image.txt` is missing or names another
+version than the pin, and SHALL record it only from a manifest-list or OCI
+index response.
+
+#### Scenario: Sync runs after a bump
+- **WHEN** `DIR_MCP_VERSION` changes and `task versions:sync` runs with
+  network access
+- **THEN** it fetches the index digest from ghcr.io once, writes the record,
+  and rewrites the Dockerfile and both compose files
+
+#### Scenario: ghcr.io returns a single-platform manifest
+- **WHEN** the manifest response for the dir-mcp tag has a single-platform
+  content type
+- **THEN** the generator exits non-zero and leaves the record, the Dockerfile
+  and the compose files unchanged
+
+### Requirement: Renovate leaves the dir-mcp image pins to the generator
+When Renovate bumps `DIR_MCP_VERSION`, the same pull request SHALL carry the
+refreshed dir-mcp image pins, produced by the `versions:sync` post-upgrade
+task, whose file filters SHALL include `scripts/lib/dir-mcp-image.txt` and
+both compose files. Renovate's dockerfile and docker-compose managers SHALL
+stay disabled for the dir-mcp image, so that they never open a bump for a
+generated copy.
+
+#### Scenario: Renovate bumps dir-mcp
+- **WHEN** Renovate opens a pull request changing `DIR_MCP_VERSION`
+- **THEN** that pull request also updates the dir-mcp checksums, the
+  Dockerfile `ARG` default and digest, both compose `image:` lines and the
+  digest record, and `task versions:check` passes on its branch
+
+#### Scenario: Renovate sees a generated dir-mcp copy
+- **WHEN** Renovate scans the Dockerfile `FROM` line or a compose `image:`
+  line for dir-mcp
+- **THEN** it opens no pull request for the dir-mcp image, because the
+  dockerfile and docker-compose managers are disabled for it
+
+### Requirement: The generator refuses a dir-mcp pin it cannot read back
+`task versions:sync`, in write and check mode, SHALL fail before it writes
+any file when `DIR_MCP_VERSION` is not a plain
+`<major>.<minor>.<patch>` version, and the error SHALL name the pin and say
+that a `-mcp.<build>` suffix is not supported.
+
+#### Scenario: The pin carries a build suffix
+- **WHEN** `DIR_MCP_VERSION` is `1.4.0-mcp.1` and `task versions:sync` runs
+- **THEN** it exits non-zero, names `DIR_MCP_VERSION`, and no file changes,
+  including the Node and uv copies
+
+#### Scenario: Check mode sees the same pin
+- **WHEN** `DIR_MCP_VERSION` is `1.4.0-mcp.1` and check mode runs
+- **THEN** it exits non-zero with the same error and no file changes
+
+### Requirement: A literal dir-mcp pin outside versions.sh fails the check
+`task versions:check` SHALL fail when a Dockerfile, workflow or script other
+than `scripts/lib/versions.sh` assigns `DIR_MCP_VERSION` a literal version,
+except the generated `ARG DIR_MCP_VERSION=<pin>` default that has the
+`# managed by task versions:sync` comment directly above it.
+
+#### Scenario: Another Dockerfile assigns the pin
+- **WHEN** a Dockerfile other than `docker/Dockerfile.python-agent` contains
+  `ARG DIR_MCP_VERSION=1.3.9`
+- **THEN** `task versions:check` fails and names that file
+
+#### Scenario: The generated default is present
+- **WHEN** `docker/Dockerfile.python-agent` has the generated default under
+  its marker comment
+- **THEN** `task versions:check` does not fail for it

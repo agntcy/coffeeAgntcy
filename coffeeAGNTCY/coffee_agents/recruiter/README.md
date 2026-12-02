@@ -88,12 +88,23 @@ DIRECTORY_CLIENT_TLS_SKIP_VERIFY="true"
 
 **Or run locally via Docker Compose:**
 
-Directory stack uses **AGNTCY Directory v1.8.0** (`ghcr.io/agntcy/dir-apiserver:v1.8.0`), **PostgreSQL** (`postgres:16.6-bookworm`), **Zot** `v2.1.15`, and optional **`dir-mcp-server`** (`ghcr.io/agntcy/dir-mcp:1.3.8-mcp.1`) for `MCP_CONNECTION_MODE=docker`.
+Directory stack uses **AGNTCY Directory v1.8.0** (`ghcr.io/agntcy/dir-apiserver:v1.8.0`), **PostgreSQL** (`postgres:16.6-bookworm`), **Zot** `v2.1.15`, and optional **`dir-mcp-server`** (`ghcr.io/agntcy/dir-mcp`, pinned in the compose file) for `MCP_CONNECTION_MODE=docker`.
 
 ```bash
 # Minimal: Postgres + Zot + API (and optionally MCP for docker-mode MCP)
 docker compose -f docker/docker-compose.yaml up -d postgres zot dir-api-server dir-mcp-server
 ```
+
+**Running the recruiter outside Docker (local `dir-mcp` binary):**
+
+The recruiter looks up the `dir-mcp` binary with `shutil.which("dir-mcp")`, so it must be on `PATH`. From the repository root, `task setup` installs the pinned, checksum-verified binary into `.tools/bin/dir-mcp`, and `source scripts/env.sh` puts it on `PATH` for the current shell:
+
+```bash
+task setup
+source scripts/env.sh
+```
+
+As a fallback, download the asset `mcp-server-<os>-<arch>` from <https://github.com/agntcy/dir-mcp/releases>, save it as `dir-mcp`, make it executable and put it on `PATH`.
 
 #### Tests
 
@@ -194,7 +205,7 @@ This starts:
 
 - **postgres**: PostgreSQL for directory metadata (`directory` database)
 - **dir-api-server**: Agent Directory Service API (`ghcr.io/agntcy/dir-apiserver:v1.8.0`)
-- **dir-mcp-server**: MCP bridge for Docker-mode MCP (`ghcr.io/agntcy/dir-mcp:1.3.8-mcp.1`)
+- **dir-mcp-server**: MCP bridge for Docker-mode MCP (`ghcr.io/agntcy/dir-mcp`, pinned in the compose file)
 - **zot**: OCI artifact registry for agent storage (`ghcr.io/project-zot/zot:v2.1.15`)
 - **recruiter-agent**: The recruiter agent A2A server
 
@@ -217,6 +228,8 @@ To manually start the required Directory services:
 # Start directory services (Postgres + Zot + API; include dir-mcp-server if using MCP docker mode)
 docker compose -f docker/docker-compose.yaml up -d postgres zot dir-api-server dir-mcp-server
 ```
+
+Tests that run the MCP toolset from a local binary (not Docker) need `dir-mcp` on `PATH`: run `task setup` and `source scripts/env.sh` from the repository root (see [Agent Directory Service](#agent-directory-service) above), or use the manual download described there.
 
 ### Test directories
 

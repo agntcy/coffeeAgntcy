@@ -139,7 +139,7 @@
     {
       "description": [
         "Group updates to the pinned tool versions in scripts/lib/versions.sh in a single PR.",
-        "Regenerate the pinned archive checksums (scripts/lib/checksums.txt), the npm tools' lockfile (scripts/lib/npm-tools/package-lock.json), the OpenSpec skill stamps, and, through scripts/tools/sync_versions.bash (task versions:sync), every derived copy of NODE_VERSION and UV_VERSION: the Dockerfile ARG defaults, the image digests, the engines.node floors and the docs, once per branch. Each command must also be allowed by the host's RENOVATE_ALLOWED_COMMANDS (see .github/workflows/renovate.yaml)."
+        "Regenerate the hash-pinned sigstore verifier lock (scripts/lib/sigstore/requirements.txt) first, since update_checksums.bash refuses to run against a stale one, then the pinned archive checksums (scripts/lib/checksums.txt), the npm tools' lockfile (scripts/lib/npm-tools/package-lock.json), the OpenSpec skill stamps, and, through scripts/tools/sync_versions.bash (task versions:sync), every derived copy of NODE_VERSION, UV_VERSION and DIR_MCP_VERSION: the Dockerfile ARG defaults, the image digests, the compose image lines, the engines.node floors and the docs, once per branch. Each command must also be allowed by the host's RENOVATE_ALLOWED_COMMANDS (see .github/workflows/renovate.yaml)."
       ],
       "groupName": "Toolchain",
       "groupSlug": "toolchain",
@@ -148,6 +148,7 @@
       ],
       "postUpgradeTasks": {
         "commands": [
+          "scripts/tools/update_sigstore_lock.bash",
           "scripts/tools/update_checksums.bash",
           "scripts/tools/update_npm_lock.bash",
           "scripts/tools/update_openspec_skills.bash",
@@ -157,6 +158,7 @@
         "fileFilters": [
           "scripts/lib/checksums.txt",
           "scripts/lib/npm-tools/package-lock.json",
+          "scripts/lib/sigstore/requirements.txt",
           ".agents/skills/openspec-*/SKILL.md",
           "scripts/lib/node-image.txt",
           "docker/Dockerfile.ui",
@@ -170,7 +172,10 @@
           "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/README.md",
           "coffeeAGNTCY/coffee_agents/lungo/frontend/README.md",
           "scripts/lib/uv-image.txt",
-          "docker/Dockerfile.python-agent"
+          "docker/Dockerfile.python-agent",
+          "scripts/lib/dir-mcp-image.txt",
+          "coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml",
+          "coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml"
         ]
       }
     },
@@ -207,7 +212,7 @@
     },
     {
       "description": [
-        "docker/Dockerfile.python-agent takes its uv tag from ARG UV_VERSION, whose default is generated from scripts/lib/versions.sh by scripts/tools/sync_versions.bash. The dockerfile manager resolves that default into the FROM line and would open its own uv bump, or rewrite that line into a numeric tag. The default and the digest are refreshed by sync_versions.bash when UV_VERSION changes. This rule matches the astral/uv package only, so the dir-ctl and dir-mcp FROM lines in the same file stay managed. This rule is last so a vulnerability alert does not re-enable that rewrite."
+        "docker/Dockerfile.python-agent takes its uv tag from ARG UV_VERSION, whose default is generated from scripts/lib/versions.sh by scripts/tools/sync_versions.bash. The dockerfile manager resolves that default into the FROM line and would open its own uv bump, or rewrite that line into a numeric tag. The default and the digest are refreshed by sync_versions.bash when UV_VERSION changes. This rule matches the astral/uv package only, so the dir-ctl FROM line in the same file stays managed. The dir-mcp FROM line has its own rule below. This rule is last so a vulnerability alert does not re-enable that rewrite."
       ],
       "enabled": false,
       "matchFileNames": [
@@ -218,6 +223,37 @@
       ],
       "matchManagers": [
         "dockerfile"
+      ]
+    },
+    {
+      "description": [
+        "docker/Dockerfile.python-agent takes its dir-mcp tag from ARG DIR_MCP_VERSION, whose default is generated from scripts/lib/versions.sh by scripts/tools/sync_versions.bash. The dockerfile manager resolves that default into the FROM line and would open its own dir-mcp bump, or rewrite that line into a numeric tag. The default and the digest are refreshed by sync_versions.bash when DIR_MCP_VERSION changes. This rule matches the ghcr.io/agntcy/dir-mcp package only, so the dir-ctl FROM line in the same file stays managed. This rule is last so a vulnerability alert does not re-enable that rewrite."
+      ],
+      "enabled": false,
+      "matchFileNames": [
+        "docker/Dockerfile.python-agent"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/agntcy/dir-mcp"
+      ],
+      "matchManagers": [
+        "dockerfile"
+      ]
+    },
+    {
+      "description": [
+        "The dir-mcp-server image: lines of the lungo and recruiter compose files are literal copies of DIR_MCP_VERSION from scripts/lib/versions.sh, generated by scripts/tools/sync_versions.bash. The docker-compose manager would open its own dir-mcp bump on them. The tag and digest are refreshed by sync_versions.bash when DIR_MCP_VERSION changes. This rule matches the ghcr.io/agntcy/dir-mcp package only, so every other compose image stays managed. This rule is last so a vulnerability alert does not re-enable that bump."
+      ],
+      "enabled": false,
+      "matchFileNames": [
+        "coffeeAGNTCY/coffee_agents/lungo/docker-compose.yaml",
+        "coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/agntcy/dir-mcp"
+      ],
+      "matchManagers": [
+        "docker-compose"
       ]
     }
   ],
