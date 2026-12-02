@@ -1,0 +1,19 @@
+{
+  "required_terms": [
+    "colombia",
+    "summer",
+    "acid"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ],
+  "similarity_references": [
+    "Summer Colombian coffee shows bright acidity, medium body, caramel sweetness, and notes of citrus or berries.",
+    "Expect balanced cup: lively acidity, gentle nutty undertones, chocolate hints, and honey-like sweetness.",
+    "Colombian summer harvest often combines mild fruit (citrus, red berry), smooth chocolate, and a clean sweet finish."
+  ],
+  "min_similarity": 0.75
+}

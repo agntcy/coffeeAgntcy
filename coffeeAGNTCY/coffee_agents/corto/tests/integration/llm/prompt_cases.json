@@ -9,16 +9,6 @@
         "Brazilian coffee often presents a gentle profile: nuts, chocolate, subtle sweetness, and a mellow finish."
       ],
       "expected_min_similarity": 0.75
-    },
-    {
-      "id": "colombia_summer",
-      "prompt": "What does coffee harvested in Colombia in the summer taste like?",
-      "reference_responses": [
-        "Summer Colombian coffee shows bright acidity, medium body, caramel sweetness, and notes of citrus or berries.",
-        "Expect balanced cup: lively acidity, gentle nutty undertones, chocolate hints, and honey-like sweetness.",
-        "Colombian summer harvest often combines mild fruit (citrus, red berry), smooth chocolate, and a clean sweet finish."
-      ],
-      "expected_min_similarity": 0.75
     }
   ]
 }
