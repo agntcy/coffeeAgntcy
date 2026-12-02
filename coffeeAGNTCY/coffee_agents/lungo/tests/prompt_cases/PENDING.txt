@@ -4,7 +4,6 @@
 
 lungo-auction-buyer-0-c371d360  # auction: What yield do the farms have?
 lungo-auction-buyer-1-937fee2d  # auction: I'd like to buy 200 lbs quantity of coffee and who
-lungo-auction-buyer-2-335fc667  # auction: What is the current inventory for Brazil farm?
 lungo-auction-buyer-3-e9d41021  # auction: What is the current inventory for Colombia farm?
 lungo-auction-buyer-4-eba1c221  # auction: What is the current inventory for Vietnam farm?
 lungo-auction-purchaser-0-b066d0db  # auction: I'd like to buy 200 lbs quantity of coffee at USD 
