@@ -4,13 +4,15 @@
   ],
   "required_terms": [
     "brazil",
-    "inventory",
-    "pounds"
+    "inventory"
   ],
   "forbidden_terms": [
     "error",
     "sorry",
     "unable",
     "cannot"
+  ],
+  "required_patterns": [
+    "\\b[\\d,]+(?:\\.\\d+)?\\s*(pounds|lbs\\.?|kg|kilograms?|kilos?)\\b"
   ]
 }
