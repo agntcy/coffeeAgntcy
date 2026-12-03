@@ -16,7 +16,7 @@ dependencies = [
     "langchain-anthropic==1.7.1",
     "langchain-google-genai==4.4.0",
     "langchain-openai==1.2.2",
-    "google-adk==2.8.0",
+    "google-adk==2.14.1",
     "rogue-ai-sdk==0.6.4",
     "pydantic-yaml==1.6.0",
 ]
@@ -58,7 +58,7 @@ filterwarnings = [
     "ignore:deprecated:DeprecationWarning:google.adk.runners",
     # google-adk mcp_toolset.py:181 still uses MCPTool (deprecated); should use McpTool. Remove when ADK is updated.
     "ignore:MCPTool class is deprecated:DeprecationWarning:google.adk.tools.mcp_tool.mcp_tool",
-    # google-adk 2.8.0's own llm_agent_config.py still subclasses the deprecated BaseAgentConfig
+    # google-adk's own llm_agent_config.py still subclasses the deprecated BaseAgentConfig
     # internally (config is now loaded via reflection instead). Triggered merely by importing
     # google.adk.agents.Agent; warning is attributed to frozen abc internals, not a real module,
     # so no module filter is specified here. Remove when ADK stops subclassing it.
