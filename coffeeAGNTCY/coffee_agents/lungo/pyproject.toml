@@ -31,7 +31,7 @@ dependencies = [
     "llama-index-core==0.14.9",
     "griffe==1.15.0",  # banks/llama-index import griffe 1.x API; 2.x is a meta-package without it
     "litellm==1.100.4",
-    "google-adk==2.13.0",
+    "google-adk==2.14.1",
     "slima2a==0.9.3",
     "slim-bindings==3.3.9",
     "agntcy-app-sdk==0.7.0",
@@ -106,7 +106,9 @@ ioa-observe-sdk = "2026-10-23T00:00:00Z"
 grpcio = "2026-10-31T00:00:00Z"
 grpcio-tools = "2026-10-31T00:00:00Z"
 google-genai = "2026-10-23T00:00:00Z"
-google-adk = "2026-10-26T00:00:00Z"
+# google-adk 2.14.1 (2026-11-12) is the first ADK that allows
+# opentelemetry-api 1.45.2 (GHSA-xcq7-p3pf-p88h, GHSA-mf5v-w3w3-f6cg).
+google-adk = "2026-11-13T00:00:00Z"
 authlib = "2026-10-23T00:00:00Z"
 a2a-sdk = "2026-10-23T00:00:00Z"
 agntcy-dir = "2026-10-23T00:00:00Z"
@@ -124,7 +126,7 @@ packages = ["farm", "exchange", "schema", "api"]
 addopts = "--asyncio-mode=auto"
 filterwarnings = [
     "error",
-    # google-adk 2.8.0's own llm_agent_config.py still subclasses the deprecated BaseAgentConfig
+    # google-adk's own llm_agent_config.py still subclasses the deprecated BaseAgentConfig
     # internally (config is now loaded via reflection instead). Triggered merely by importing
     # google.adk.agents.Agent. The warning is emitted by a warnings.deprecated()-decorated
     # __init_subclass__ hook, whose reported source is the frozen `abc` module rather than
