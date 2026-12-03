@@ -90,12 +90,29 @@ cp "'"$MOCK_BIN_DIR"'/openspec" node_modules/.bin/openspec
     [[ "$output" == *"openspec is 1.0.0, OPENSPEC_VERSION is 9.9.9"* ]]
 }
 
-@test "fails when openspec update leaves a skill without the pinned stamp" {
+@test "fails when openspec update leaves a skill with no frontmatter to stamp" {
     mock_command openspec 'if [ "$1" = "--version" ]; then echo 9.9.9; exit 0; fi; exit 0'
+    printf 'no frontmatter\n' >"$FIXTURE/.agents/skills/openspec-explore/SKILL.md"
     export OPENSPEC_BIN="$MOCK_BIN_DIR/openspec"
     run "$SCRIPT"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"left these skills without a 9.9.9 stamp"* ]]
+    [[ "$output" == *"openspec-explore/SKILL.md"* ]]
+}
+
+@test "stamps a skill openspec 2 left unstamped and keeps spaces around a dash" {
+    mock_command openspec '
+if [ "$1" = "--version" ]; then echo 9.9.9; exit 0; fi
+em=$(printf "\342\200\224")
+for f in "$PWD"/.agents/skills/openspec-*/SKILL.md; do
+    printf -- "---\nmetadata:\n  version: \"1.0\"\n---\nscope%sthats and a %s b\n" "$em" "$em" >"$f"
+done
+'
+    export OPENSPEC_BIN="$MOCK_BIN_DIR/openspec"
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    body="$(cat "$FIXTURE/.agents/skills/openspec-propose/SKILL.md")"
+    [[ "$body" == *'generatedBy: "9.9.9"'* ]]
+    [[ "$body" == *"scope - thats and a - b"* ]]
 }
 
 @test "fails when the lockfile is missing and no openspec binary is given" {

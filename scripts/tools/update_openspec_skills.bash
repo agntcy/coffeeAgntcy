@@ -40,6 +40,46 @@ die() {
     exit 1
 }
 
+# openspec 2.x does not write generatedBy, and its templates contain em
+# dashes. After `openspec update`, put the stamp back and turn those
+# dashes into ASCII hyphens. A file with no frontmatter is left alone so
+# stale_skills still fails it. An unspaced dash becomes " - ".
+normalize_and_stamp_skill() {
+    local file="$1" tmp
+    [[ "$(head -n 1 "$file")" == "---" ]] || return 0
+    tmp="$(mktemp)"
+    awk -v ver="$OPENSPEC_VERSION" '
+        NR == 1 && $0 == "---" { in_fm = 1; print; next }
+        in_fm && $0 == "---" {
+            if (!stamped) {
+                if (!in_meta) print "metadata:"
+                print "  generatedBy: \"" ver "\""
+                stamped = 1
+            }
+            in_fm = 0
+            in_meta = 0
+            print
+            next
+        }
+        in_fm && /^metadata:[[:space:]]*$/ { in_meta = 1; print; next }
+        in_fm && in_meta && /^[[:space:]]+generatedBy:/ {
+            print "  generatedBy: \"" ver "\""
+            stamped = 1
+            next
+        }
+        in_fm && in_meta && /^[^[:space:]]/ {
+            if (!stamped) {
+                print "  generatedBy: \"" ver "\""
+                stamped = 1
+            }
+            in_meta = 0
+        }
+        { print }
+    ' "$file" >"$tmp"
+    perl -CSD -pe 's/(?<=\S)[\x{2013}\x{2014}](?=\S)/ - /g; s/[\x{2013}\x{2014}]/-/g' "$tmp" >"$file"
+    rm -f "$tmp"
+}
+
 # Prints each skill file whose generatedBy stamp is missing or not the pin.
 stale_skills() {
     local file line stamp
@@ -96,6 +136,11 @@ installed="$("$OPENSPEC_BIN" --version)"
     die "openspec is $installed, OPENSPEC_VERSION is $OPENSPEC_VERSION. Refresh the lockfile with task tools:npm-lock."
 
 (cd "$REPO_ROOT" && "$OPENSPEC_BIN" update) >&2
+
+while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
+    normalize_and_stamp_skill "$file"
+done < <(find "$SKILLS_DIR" -type f -path '*/openspec-*/SKILL.md' | sort)
 
 remaining="$(stale_skills)"
 if [[ -n "$remaining" ]]; then
