@@ -1,68 +1,9 @@
 {
   "entries": [
     {
-      "request_key": "482a5684580bc93da026f3e516acf8ec0f89724bb9a9d77a659eb19f24a44eac",
+      "request_key": "6cb5483eacd48f2945d127d88cabfd927e1cd5a23f1335d54cdc977dabcda943",
       "request_summary": "1 messages, last user: You are a global coffee exchange agent connecting users to coffee farms: Brazil, Colombia, Vietnam.\n            Based on",
       "responses": [
-        {
-          "body": {
-            "choices": [
-              {
-                "finish_reason": "stop",
-                "index": 0,
-                "logprobs": null,
-                "message": {
-                  "annotations": [],
-                  "content": "orders",
-                  "refusal": null,
-                  "role": "assistant"
-                },
-                "provider_specific_fields": {
-                  "content_filter_results": {}
-                }
-              }
-            ],
-            "model": "azure/gpt-4o",
-            "object": "chat.completion",
-            "prompt_filter_results": [
-              {
-                "content_filter_results": {},
-                "prompt_index": 0
-              }
-            ],
-            "routing": {
-              "serving_pipereplica": "d20261105103735-079795ff-default-r0-dp0-default"
-            },
-            "service_tier": "default",
-            "usage": {
-              "completion_tokens": 1,
-              "completion_tokens_details": {
-                "accepted_prediction_tokens": 0,
-                "audio_tokens": 0,
-                "reasoning_tokens": 0,
-                "rejected_prediction_tokens": 0
-              },
-              "latency_checkpoint": {
-                "engine_tbt_ms": 4,
-                "engine_ttft_ms": 31,
-                "engine_ttlt_ms": 40,
-                "pre_inference_ms": 111,
-                "service_tbt_ms": 10,
-                "service_ttft_ms": 558,
-                "service_ttlt_ms": 568,
-                "user_visible_ttft_ms": 447
-              },
-              "prompt_tokens": 245,
-              "prompt_tokens_details": {
-                "audio_tokens": 0,
-                "cached_tokens": 0
-              },
-              "total_tokens": 246
-            }
-          },
-          "count": 98,
-          "probability": 0.98
-        },
         {
           "body": {
             "choices": [
@@ -90,7 +31,7 @@
               }
             ],
             "routing": {
-              "serving_pipereplica": "d20261109131933-f7eb0ad9-default-r2-dp0-default"
+              "serving_pipereplica": "d20261108150307-cfe38e87-default-r0-dp0-default"
             },
             "service_tier": "default",
             "usage": {
@@ -102,25 +43,143 @@
                 "rejected_prediction_tokens": 0
               },
               "latency_checkpoint": {
-                "engine_tbt_ms": 4,
-                "engine_ttft_ms": 38,
-                "engine_ttlt_ms": 54,
-                "pre_inference_ms": 87,
+                "engine_tbt_ms": 6,
+                "engine_ttft_ms": 27,
+                "engine_ttlt_ms": 49,
+                "pre_inference_ms": 132,
                 "service_tbt_ms": 6,
-                "service_ttft_ms": 612,
-                "service_ttlt_ms": 629,
-                "user_visible_ttft_ms": 526
+                "service_ttft_ms": 641,
+                "service_ttlt_ms": 661,
+                "user_visible_ttft_ms": 510
               },
-              "prompt_tokens": 247,
+              "prompt_tokens": 314,
               "prompt_tokens_details": {
                 "audio_tokens": 0,
                 "cached_tokens": 0
               },
-              "total_tokens": 250
+              "total_tokens": 317
             }
           },
-          "count": 2,
-          "probability": 0.02
+          "count": 96,
+          "probability": 0.96
+        },
+        {
+          "body": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "annotations": [],
+                  "content": "orders",
+                  "refusal": null,
+                  "role": "assistant"
+                },
+                "provider_specific_fields": {
+                  "content_filter_results": {}
+                }
+              }
+            ],
+            "model": "azure/gpt-4o",
+            "object": "chat.completion",
+            "prompt_filter_results": [
+              {
+                "content_filter_results": {},
+                "prompt_index": 0
+              }
+            ],
+            "routing": {
+              "serving_pipereplica": "d20261108150307-cfe38e87-default-r1-dp0-default"
+            },
+            "service_tier": "default",
+            "usage": {
+              "completion_tokens": 1,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": 0,
+                "audio_tokens": 0,
+                "reasoning_tokens": 0,
+                "rejected_prediction_tokens": 0
+              },
+              "latency_checkpoint": {
+                "engine_tbt_ms": 4,
+                "engine_ttft_ms": 35,
+                "engine_ttlt_ms": 44,
+                "pre_inference_ms": 221,
+                "service_tbt_ms": 4,
+                "service_ttft_ms": 833,
+                "service_ttlt_ms": 837,
+                "user_visible_ttft_ms": 612
+              },
+              "prompt_tokens": 319,
+              "prompt_tokens_details": {
+                "audio_tokens": 0,
+                "cached_tokens": 0
+              },
+              "total_tokens": 320
+            }
+          },
+          "count": 3,
+          "probability": 0.03
+        },
+        {
+          "body": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "annotations": [],
+                  "content": "'action: orders'",
+                  "refusal": null,
+                  "role": "assistant"
+                },
+                "provider_specific_fields": {
+                  "content_filter_results": {}
+                }
+              }
+            ],
+            "model": "azure/gpt-4o",
+            "object": "chat.completion",
+            "prompt_filter_results": [
+              {
+                "content_filter_results": {},
+                "prompt_index": 0
+              }
+            ],
+            "routing": {
+              "serving_pipereplica": "d20261108150307-cfe38e87-default-r1-dp0-default"
+            },
+            "service_tier": "default",
+            "usage": {
+              "completion_tokens": 4,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": 0,
+                "audio_tokens": 0,
+                "reasoning_tokens": 0,
+                "rejected_prediction_tokens": 0
+              },
+              "latency_checkpoint": {
+                "engine_tbt_ms": 6,
+                "engine_ttft_ms": 31,
+                "engine_ttlt_ms": 63,
+                "pre_inference_ms": 107,
+                "service_tbt_ms": 7,
+                "service_ttft_ms": 629,
+                "service_ttlt_ms": 657,
+                "user_visible_ttft_ms": 523
+              },
+              "prompt_tokens": 316,
+              "prompt_tokens_details": {
+                "audio_tokens": 0,
+                "cached_tokens": 0
+              },
+              "total_tokens": 320
+            }
+          },
+          "count": 1,
+          "probability": 0.01
         }
       ]
     },
@@ -146,7 +205,7 @@
                         "arguments": "{\"farm\":\"brazil\",\"quantity\":100,\"price\":250}",
                         "name": "create_order"
                       },
-                      "id": "call_zXLspdwlG07MlekhBph4bJWp",
+                      "id": "call_yMx4VF6bCxSRHwBXuagye8sL",
                       "type": "function"
                     }
                   ]
@@ -165,7 +224,7 @@
               }
             ],
             "routing": {
-              "serving_pipereplica": "d20261108150309-0b04fe81-default-r0-dp0-default"
+              "serving_pipereplica": "d20261108150309-0b04fe81-default-r2-dp0-default"
             },
             "service_tier": "default",
             "usage": {
@@ -177,14 +236,14 @@
                 "rejected_prediction_tokens": 0
               },
               "latency_checkpoint": {
-                "engine_tbt_ms": 4,
-                "engine_ttft_ms": 45,
-                "engine_ttlt_ms": 132,
-                "pre_inference_ms": 99,
-                "service_tbt_ms": 9,
-                "service_ttft_ms": 658,
-                "service_ttlt_ms": 860,
-                "user_visible_ttft_ms": 560
+                "engine_tbt_ms": 3,
+                "engine_ttft_ms": 46,
+                "engine_ttlt_ms": 129,
+                "pre_inference_ms": 90,
+                "service_tbt_ms": 8,
+                "service_ttft_ms": 768,
+                "service_ttlt_ms": 955,
+                "user_visible_ttft_ms": 677
               },
               "prompt_tokens": 796,
               "prompt_tokens_details": {
