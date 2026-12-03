@@ -243,7 +243,8 @@ class ExchangeGraph:
         prompt = PromptTemplate(
             template=f"""You are a global coffee exchange agent connecting users to coffee farms: {farm_list}.
             Based on the user's message, determine the appropriate action:
-            - Respond with 'orders' if the message includes:
+            - Check this first: if the user asks WHICH farms (or who) can fulfill, supply or have enough stock for a quantity, and names no specific farm and gives no price, it is an inventory question across all farms, even when it mentions a quantity or says they want to buy. Respond with 'inventory_all_farms'.
+            - Otherwise respond with 'orders' if the message includes:
                 * Quantity specifications (e.g., "50 lb", "100 kg")
                 * Price or cost information (e.g., "for $X", "at Y cents per lb")
                 * Purchase intent keywords (e.g., "need", "want", "buy", "order", "purchase")
