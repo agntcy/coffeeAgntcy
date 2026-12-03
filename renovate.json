@@ -15,8 +15,10 @@
       ]
     }
   ],
-  "dependencyDashboardHeader": "",
-  "dependencyDashboardOSVVulnerabilitySummary": "all",
+  "dependencyDashboard": {
+    "header": "",
+    "osvVulnerabilitySummary": "all"
+  },
   "draftPR": true,
   "enabled": true,
   "enabledManagers": [
