@@ -1,0 +1,22 @@
+{
+  "agents": [
+    "weather-mcp",
+    "brazil-farm",
+    "colombia-farm",
+    "vietnam-farm"
+  ],
+  "required_terms": [
+    "brazil",
+    "colombia",
+    "vietnam"
+  ],
+  "required_patterns": [
+    "\\b[\\d,]+(?:\\.\\d+)?\\s*(pounds|lbs\\.?|kg|kilograms?|kilos?)\\b"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ]
+}

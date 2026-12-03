@@ -2,7 +2,6 @@
 # One id per line. The commit that adds a prompt's case removes its id from here;
 # tests/unit/prompts/test_suggested_prompt_coverage.py keeps this list exact.
 
-lungo-auction-buyer-1-937fee2d  # auction: I'd like to buy 200 lbs quantity of coffee and who
 lungo-logistics-logistics_prompts-0-3f16acfc  # logistics: I want to order coffee $3.50 per pound for 500 lbs
 lungo-recruiter-recruiter_prompts-0-f9a10c44  # recruiter: Can you find an agent named 'Brazil Coffee Farm' i
 lungo-recruiter-recruiter_prompts-1-0af9f514  # recruiter: Can I talk to Brazil
