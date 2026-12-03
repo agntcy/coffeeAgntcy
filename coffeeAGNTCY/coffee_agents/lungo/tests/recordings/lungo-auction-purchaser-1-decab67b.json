@@ -1,0 +1,211 @@
+{
+  "entries": [
+    {
+      "request_key": "482a5684580bc93da026f3e516acf8ec0f89724bb9a9d77a659eb19f24a44eac",
+      "request_summary": "1 messages, last user: You are a global coffee exchange agent connecting users to coffee farms: Brazil, Colombia, Vietnam.\n            Based on",
+      "responses": [
+        {
+          "body": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "annotations": [],
+                  "content": "orders",
+                  "refusal": null,
+                  "role": "assistant"
+                },
+                "provider_specific_fields": {
+                  "content_filter_results": {}
+                }
+              }
+            ],
+            "model": "azure/gpt-4o",
+            "object": "chat.completion",
+            "prompt_filter_results": [
+              {
+                "content_filter_results": {},
+                "prompt_index": 0
+              }
+            ],
+            "routing": {
+              "serving_pipereplica": "d20261105103735-079795ff-default-r0-dp0-default"
+            },
+            "service_tier": "default",
+            "usage": {
+              "completion_tokens": 1,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": 0,
+                "audio_tokens": 0,
+                "reasoning_tokens": 0,
+                "rejected_prediction_tokens": 0
+              },
+              "latency_checkpoint": {
+                "engine_tbt_ms": 4,
+                "engine_ttft_ms": 31,
+                "engine_ttlt_ms": 40,
+                "pre_inference_ms": 111,
+                "service_tbt_ms": 10,
+                "service_ttft_ms": 558,
+                "service_ttlt_ms": 568,
+                "user_visible_ttft_ms": 447
+              },
+              "prompt_tokens": 245,
+              "prompt_tokens_details": {
+                "audio_tokens": 0,
+                "cached_tokens": 0
+              },
+              "total_tokens": 246
+            }
+          },
+          "count": 98,
+          "probability": 0.98
+        },
+        {
+          "body": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "annotations": [],
+                  "content": "'orders'",
+                  "refusal": null,
+                  "role": "assistant"
+                },
+                "provider_specific_fields": {
+                  "content_filter_results": {}
+                }
+              }
+            ],
+            "model": "azure/gpt-4o",
+            "object": "chat.completion",
+            "prompt_filter_results": [
+              {
+                "content_filter_results": {},
+                "prompt_index": 0
+              }
+            ],
+            "routing": {
+              "serving_pipereplica": "d20261109131933-f7eb0ad9-default-r2-dp0-default"
+            },
+            "service_tier": "default",
+            "usage": {
+              "completion_tokens": 3,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": 0,
+                "audio_tokens": 0,
+                "reasoning_tokens": 0,
+                "rejected_prediction_tokens": 0
+              },
+              "latency_checkpoint": {
+                "engine_tbt_ms": 4,
+                "engine_ttft_ms": 38,
+                "engine_ttlt_ms": 54,
+                "pre_inference_ms": 87,
+                "service_tbt_ms": 6,
+                "service_ttft_ms": 612,
+                "service_ttlt_ms": 629,
+                "user_visible_ttft_ms": 526
+              },
+              "prompt_tokens": 247,
+              "prompt_tokens_details": {
+                "audio_tokens": 0,
+                "cached_tokens": 0
+              },
+              "total_tokens": 250
+            }
+          },
+          "count": 2,
+          "probability": 0.02
+        }
+      ]
+    },
+    {
+      "request_key": "af3259a03c1f8d41837d5106a1b5656a6ab55048c0b14d931858f978f8898f3a",
+      "request_summary": "1 messages, last user: You are an orders broker for a global coffee exchange company.\n            Your task is to handle user requests related ",
+      "responses": [
+        {
+          "body": {
+            "choices": [
+              {
+                "finish_reason": "tool_calls",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "annotations": [],
+                  "content": null,
+                  "refusal": null,
+                  "role": "assistant",
+                  "tool_calls": [
+                    {
+                      "function": {
+                        "arguments": "{\"farm\":\"brazil\",\"quantity\":100,\"price\":250}",
+                        "name": "create_order"
+                      },
+                      "id": "call_zXLspdwlG07MlekhBph4bJWp",
+                      "type": "function"
+                    }
+                  ]
+                },
+                "provider_specific_fields": {
+                  "content_filter_results": {}
+                }
+              }
+            ],
+            "model": "azure/gpt-4o",
+            "object": "chat.completion",
+            "prompt_filter_results": [
+              {
+                "content_filter_results": {},
+                "prompt_index": 0
+              }
+            ],
+            "routing": {
+              "serving_pipereplica": "d20261108150309-0b04fe81-default-r0-dp0-default"
+            },
+            "service_tier": "default",
+            "usage": {
+              "completion_tokens": 23,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": 0,
+                "audio_tokens": 0,
+                "reasoning_tokens": 0,
+                "rejected_prediction_tokens": 0
+              },
+              "latency_checkpoint": {
+                "engine_tbt_ms": 4,
+                "engine_ttft_ms": 45,
+                "engine_ttlt_ms": 132,
+                "pre_inference_ms": 99,
+                "service_tbt_ms": 9,
+                "service_ttft_ms": 658,
+                "service_ttlt_ms": 860,
+                "user_visible_ttft_ms": 560
+              },
+              "prompt_tokens": 796,
+              "prompt_tokens_details": {
+                "audio_tokens": 0,
+                "cached_tokens": 0
+              },
+              "total_tokens": 819
+            }
+          },
+          "count": 100,
+          "probability": 1.0
+        }
+      ]
+    }
+  ],
+  "finals": [
+    {
+      "count": 100,
+      "text": "Operation failed: Identity verification failed for farm 'brazil'. Details: No matching identity app service found, this farm does not have identity service enabled."
+    }
+  ],
+  "prompt_id": "lungo-auction-purchaser-1-decab67b",
+  "samples": 100
+}

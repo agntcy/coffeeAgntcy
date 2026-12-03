@@ -4,7 +4,6 @@
 
 lungo-auction-buyer-0-c371d360  # auction: What yield do the farms have?
 lungo-auction-buyer-1-937fee2d  # auction: I'd like to buy 200 lbs quantity of coffee and who
-lungo-auction-purchaser-1-decab67b  # auction: I'd like to buy 100 lbs of coffee at USD 250 price
 lungo-logistics-logistics_prompts-0-3f16acfc  # logistics: I want to order coffee $3.50 per pound for 500 lbs
 lungo-recruiter-recruiter_prompts-0-f9a10c44  # recruiter: Can you find an agent named 'Brazil Coffee Farm' i
 lungo-recruiter-recruiter_prompts-1-0af9f514  # recruiter: Can I talk to Brazil
