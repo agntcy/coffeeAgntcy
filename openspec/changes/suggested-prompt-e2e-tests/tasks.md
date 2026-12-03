@@ -67,6 +67,19 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 - [ ] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
 - [ ] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
 
+## 10. Explicit expected outcomes on selectable prompts (last task)
+
+Raised while recording the auction prompts: the Brazil order prompt, "I'd like to buy 100 lbs of coffee at USD 250 price from Brazil", reads like a regular order but its designed outcome is a refusal (the Brazil farm has no identity service). A user who selects it cannot tell that from the prompt text. The expected outcome should be explicit on the prompt the user selects, without being sent to the agent as part of the input prompt.
+
+What exists today, found by reading the code:
+
+- A served prompt entry is `{prompt, description}` (`PromptTypes.ts`). The dropdown shows both, and selecting one puts `prompt` into the input, which is then sent as typed. So `description` is the only place an explanation can live today, and it is shown only in the dropdown.
+- The supply chain prompts do two things. Their `description` states the expected behavior ("Different meanings of delivery...", "Invented capacity: ... no plan meets the deadline"). The case is also encoded as a closing tag of the prompt text, `(ambiguous/baseline)`, which is sent to the agent and read by a fixed rule in `agents/supervisors/supply_chain/selection.py` (precedence: explicit request fields, then the tag, then an LLM reading the prompt, then the defaults). So that tag is expected-outcome information inside the input, which is what this task wants to avoid.
+- No prompt carries a separate field for its expected outcome, and nothing strips such information before sending.
+
+- [ ] 10.1 Investigate how to show the expected outcome of a selected prompt without sending it. Cover at least: a new optional field of a served entry (for example `expected_outcome`) shown as a label or chip next to the selected prompt and left out of the sent text; moving the supply chain case tag out of the prompt text into such a field (the request already accepts explicit `case` and `configuration` fields, which outrank the tag); and what the UI tests of group 6 need to assert for it. List which served prompts have a non-obvious outcome (the Brazil order, and the four supply chain prompts at least). Verify by writing the findings, the options with their trade-offs and a recommendation into `design.md`, and bring the decision to the user before any change.
+- [ ] 10.2 Implement the decided option in its own commits: the served prompt files, the supervisors' `/suggested-prompts` responses, the frontend display, the OpenAPI schema if it describes the entry, and the prompt tests and UI tests that check it. Verify with the frontend checks (`npm run check`), the backend unit tests and the UI tests of group 6.
+
 ## Workflow follow-up
 
 - Archive this change with `openspec archive` before the pull request, per the plan-with-openspec rule.
