@@ -1,0 +1,15 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "after": [],
+  "required_terms": [
+    "brazil coffee farm"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ]
+}
