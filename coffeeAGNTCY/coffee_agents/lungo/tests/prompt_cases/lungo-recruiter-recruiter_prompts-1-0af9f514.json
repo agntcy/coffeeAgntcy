@@ -1,0 +1,14 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "after": [
+    "lungo-recruiter-recruiter_prompts-0-f9a10c44"
+  ],
+  "required_terms": [
+    "brazil coffee farm"
+  ],
+  "required_patterns": [
+    "connected|selected|\\*\\*Brazil Coffee Farm\\*\\*:"
+  ]
+}
