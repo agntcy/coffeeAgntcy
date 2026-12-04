@@ -51,7 +51,9 @@ def test_a_covered_prompt_has_a_valid_case(prompt):
     expectations, _ = load_expectations(path)
     meta = load_case_meta(path)
 
-    assert expectations.required_terms, "a case needs at least one required term"
+    assert expectations.required_terms or expectations.required_patterns, (
+        "a case needs at least one required term or pattern"
+    )
     assert meta.agents, "a case lists the agents it needs"
     assert prompt.group in support.GROUPS, (
         f"the harness has no runner for the {prompt.group} group yet"
