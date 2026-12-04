@@ -1,0 +1,18 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "after": [
+    "lungo-recruiter-recruiter_prompts-0-f9a10c44",
+    "lungo-recruiter-recruiter_prompts-1-0af9f514",
+    "lungo-recruiter-recruiter_prompts-2-f40a6aff",
+    "lungo-recruiter-recruiter_prompts-3-ec38a9a1"
+  ],
+  "required_terms": [
+    "brazil coffee farm",
+    "evaluat"
+  ],
+  "required_patterns": [
+    "scenario|passed|result"
+  ]
+}
