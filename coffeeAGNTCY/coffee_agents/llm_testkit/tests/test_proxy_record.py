@@ -164,3 +164,63 @@ def test_no_cache_is_also_sent_as_a_header():
             post(p.url, "/chat/completions", REQ)
 
     assert seen_headers == ["no-cache"]
+
+
+# -- exposure to containers: a bind address and a required bearer token ---------------
+
+
+def test_without_a_token_any_client_key_is_accepted(proxy):
+    status, _ = post(proxy.url, "/chat/completions", REQ, key="anything")
+
+    assert status == 200
+
+
+def test_with_a_token_the_wrong_key_is_rejected_and_nothing_is_forwarded():
+    with Upstream() as up:
+        with ModelProxy(up.url, "real-key", sink=lambda *a: None, token="s3cret") as p:
+            with pytest.raises(urllib.error.HTTPError) as error:
+                post(p.url, "/chat/completions", REQ, key="wrong")
+
+    assert error.value.code == 401
+    error.value.close()
+    assert up.seen == []
+
+
+def test_with_a_token_a_request_without_authorization_is_rejected():
+    with Upstream() as up:
+        with ModelProxy(up.url, "real-key", sink=lambda *a: None, token="s3cret") as p:
+            request = urllib.request.Request(
+                p.url + "/chat/completions",
+                data=json.dumps(REQ).encode(),
+                headers={"content-type": "application/json"},
+            )
+            with pytest.raises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(request)
+
+    assert error.value.code == 401
+    error.value.close()
+
+
+def test_with_a_token_the_right_key_is_forwarded_with_the_upstream_key():
+    with Upstream() as up:
+        with ModelProxy(up.url, "real-key", sink=lambda *a: None, token="s3cret") as p:
+            status, _ = post(p.url, "/chat/completions", REQ, key="s3cret")
+
+    assert status == 200
+    assert up.seen[-1][1] == "Bearer real-key"
+
+
+def test_the_proxy_can_bind_to_all_interfaces_and_reports_a_loopback_url():
+    with Upstream() as up:
+        with ModelProxy(up.url, "k", sink=lambda *a: None, host="0.0.0.0") as p:
+            assert p.url.startswith("http://127.0.0.1:")
+            assert p.bound_host == "0.0.0.0"
+            status, _ = post(p.url, "/chat/completions", REQ)
+
+    assert status == 200
+
+
+def test_the_default_bind_is_loopback_only():
+    with Upstream() as up:
+        with ModelProxy(up.url, "k", sink=lambda *a: None) as p:
+            assert p.bound_host == "127.0.0.1"

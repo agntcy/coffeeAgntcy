@@ -211,3 +211,83 @@ def test_model_settings_are_restored_after_the_run(pytester, monkeypatch, env_fi
         pytester.runpytest_inprocess("--llm-record=1", "-p", "no:cacheprovider")
 
     assert "LLM_MODEL" not in os.environ
+
+
+# -- exposure to containers ----------------------------------------------------------
+
+
+def test_the_session_key_is_random_and_the_proxy_rejects_other_keys(pytester, monkeypatch, env_file):
+    with Upstream() as up:
+        project(pytester, monkeypatch, env_file(up.url))
+        pytester.makepyfile(test_sample="""
+import json, os, urllib.error, urllib.request
+import pytest
+
+@pytest.mark.prompt_e2e
+def test_prompt(llm_recorder, llm_samples):
+    key = os.environ["LITELLM_PROXY_API_KEY"]
+    assert key != "recording" and len(key) >= 16
+    request = urllib.request.Request(
+        os.environ["LITELLM_PROXY_BASE_URL"] + "/chat/completions",
+        data=json.dumps({"model": "m", "messages": []}).encode(),
+        headers={"content-type": "application/json", "authorization": "Bearer guess"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request)
+    assert error.value.code == 401
+    error.value.close()
+""")
+
+        result = pytester.runpytest("--llm-record=1", "-p", "no:cacheprovider")
+
+        result.assert_outcomes(passed=1)
+        assert up.seen == []  # the stranger was never forwarded
+
+
+def test_a_bind_host_exposes_the_proxy_and_names_its_container_url(pytester, monkeypatch, env_file):
+    with Upstream() as up:
+        project(pytester, monkeypatch, env_file(up.url))
+        monkeypatch.setenv("LLM_PROXY_BIND_HOST", "0.0.0.0")
+        pytester.makepyfile(test_sample="""
+import os
+import pytest
+
+@pytest.mark.prompt_e2e
+def test_prompt(llm_recorder, llm_samples):
+    port = os.environ["LITELLM_PROXY_BASE_URL"].rsplit(":", 1)[1]
+    assert os.environ["LLM_PROXY_CONTAINER_URL"] == f"http://host.docker.internal:{port}"
+""")
+
+        result = pytester.runpytest("--llm-record=1", "-p", "no:cacheprovider")
+
+        result.assert_outcomes(passed=1)
+
+
+def test_by_default_the_proxy_is_loopback_only_and_has_no_container_url(pytester, monkeypatch, env_file):
+    with Upstream() as up:
+        project(pytester, monkeypatch, env_file(up.url))
+        monkeypatch.delenv("LLM_PROXY_BIND_HOST", raising=False)
+        pytester.makepyfile(test_sample="""
+import os
+import pytest
+
+@pytest.mark.prompt_e2e
+def test_prompt(llm_recorder, llm_samples):
+    assert "LLM_PROXY_CONTAINER_URL" not in os.environ
+""")
+
+        result = pytester.runpytest("--llm-record=1", "-p", "no:cacheprovider")
+
+        result.assert_outcomes(passed=1)
+
+
+def test_the_container_url_is_removed_after_the_run(pytester, monkeypatch, env_file):
+    import os
+    with Upstream() as up:
+        project(pytester, monkeypatch, env_file(up.url))
+        monkeypatch.setenv("LLM_PROXY_BIND_HOST", "0.0.0.0")
+        monkeypatch.delenv("LLM_PROXY_CONTAINER_URL", raising=False)
+
+        pytester.runpytest_inprocess("--llm-record=1", "-p", "no:cacheprovider")
+
+    assert "LLM_PROXY_CONTAINER_URL" not in os.environ

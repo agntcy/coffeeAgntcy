@@ -23,6 +23,7 @@ in the top conftest. The project registers the ``llm`` marker itself in
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,13 @@ RECORD_ENV_FILE_VARIABLE = "LLM_RECORD_ENV_FILE"
 # Taken from the env file when the environment does not set them, because the
 # model name is part of every request and the clone may have no .env of its own.
 MODEL_SETTINGS = ("LLM_MODEL", "OPENAI_TEMPERATURE")
+
+# Where the recording proxy binds. Set it to 0.0.0.0 when a container has to
+# reach the proxy (the recruiter service runs in Docker); the plugin then also
+# exports LLM_PROXY_CONTAINER_URL, the address a container uses for the host.
+BIND_HOST_VARIABLE = "LLM_PROXY_BIND_HOST"
+CONTAINER_URL_VARIABLE = "LLM_PROXY_CONTAINER_URL"
+CONTAINER_HOST = "host.docker.internal"
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -77,14 +85,26 @@ def _start_recording(config: pytest.Config) -> None:
         config.getoption("--llm-recordings-dir") or config.rootpath / "tests/recordings"
     )
     recorder = Recorder(directory, secrets=[key, base])
-    proxy = ModelProxy(base, key, recorder.sink)
+    bind_host = os.environ.get(BIND_HOST_VARIABLE) or "127.0.0.1"
+    # A random key per session: the proxy forwards with the real upstream key,
+    # so it must not answer a client that does not know this one.
+    session_key = secrets.token_hex(16)
+    proxy = ModelProxy(base, key, recorder.sink, host=bind_host, token=session_key)
     proxy.__enter__()
     # Applications read these when they build their model, so they must name
     # the recorder before the first test module is imported.
-    names = ("LITELLM_PROXY_BASE_URL", "LITELLM_PROXY_API_KEY", *MODEL_SETTINGS)
+    names = (
+        "LITELLM_PROXY_BASE_URL",
+        "LITELLM_PROXY_API_KEY",
+        CONTAINER_URL_VARIABLE,
+        *MODEL_SETTINGS,
+    )
     config.stash[_SAVED_ENV_KEY] = {name: os.environ.get(name) for name in names}
     os.environ["LITELLM_PROXY_BASE_URL"] = proxy.url
-    os.environ["LITELLM_PROXY_API_KEY"] = "recording"
+    os.environ["LITELLM_PROXY_API_KEY"] = session_key
+    os.environ.pop(CONTAINER_URL_VARIABLE, None)
+    if bind_host != "127.0.0.1":
+        os.environ[CONTAINER_URL_VARIABLE] = f"http://{CONTAINER_HOST}:{proxy.port}"
     for name in MODEL_SETTINGS:
         if name not in os.environ and values.get(name):
             os.environ[name] = values[name]

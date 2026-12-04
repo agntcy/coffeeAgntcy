@@ -54,6 +54,10 @@ def test_prompt(llm_recorder, llm_samples):
 
 The loop is inside one test run so the agents start once, not once per sample. Without `--llm-record` the recorder does nothing and `llm_samples` is 1.
 
+## Reaching the proxy from a container
+
+The recording proxy binds to 127.0.0.1. Set `LLM_PROXY_BIND_HOST=0.0.0.0` when a container has to reach it (the lungo recruiter service runs in Docker): the plugin then also exports `LLM_PROXY_CONTAINER_URL`, the address a container uses for the host (`http://host.docker.internal:<port>`). The session key in `LITELLM_PROXY_API_KEY` is random for every run and the proxy rejects any other key, because the proxy forwards with the real upstream key and must not answer a stranger on the network.
+
 ## Case files
 
 A case file holds the expectations of one prompt (`required_terms`, `required_patterns`, `forbidden_terms`, `similarity_references`, `min_similarity`). A required pattern is a case-insensitive regular expression that must match somewhere in the answer, for what terms cannot say, such as an amount with a unit when the unit varies (`pounds` or `lbs`); an invalid pattern is an error when the case is loaded. and, for projects whose prompts need more than one agent, case metadata: `agents` (what to start), `after` (ids of the prompts to send first, a sequence) and `statuses` (HTTP statuses that are expected outcomes, default `[200]`, for a prompt whose designed outcome is a refusal). `load_expectations` and `load_case_meta` read them, and both reject unknown keys, so a typo is an error. A prompt entry's other fields (the supply chain `case` and `configuration`) are kept in `SuggestedPrompt.extra`.

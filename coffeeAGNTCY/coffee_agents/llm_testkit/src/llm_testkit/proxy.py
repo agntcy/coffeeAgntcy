@@ -76,10 +76,17 @@ class ModelProxy:
         sink: Callable[[dict, dict], None],
         host: str = "127.0.0.1",
         port: int = 0,
+        token: str | None = None,
     ) -> None:
+        """``host`` is the bind address: 0.0.0.0 lets a container reach the
+        proxy. ``token``, when set, is the bearer key every client must send,
+        so a proxy that is reachable from outside the loopback never forwards
+        for a stranger with the real upstream key."""
         self._upstream = upstream_base_url.rstrip("/")
         self._key = upstream_api_key
         self._sink = sink
+        self._token = token
+        self.bound_host = host
         proxy = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -95,7 +102,12 @@ class ModelProxy:
 
     @property
     def url(self) -> str:
+        """Always a loopback URL: the address the host uses, whatever the bind."""
         return f"http://127.0.0.1:{self._server.server_port}"
+
+    @property
+    def port(self) -> int:
+        return self._server.server_port
 
     def __enter__(self) -> "ModelProxy":
         self._thread.start()
@@ -113,7 +125,13 @@ class ModelProxy:
             self._reply(handler, 404, {"error": {"message": f"no route {handler.path}"}})
             return
         length = int(handler.headers.get("content-length", 0))
-        request = json.loads(handler.rfile.read(length) or b"{}")
+        body = handler.rfile.read(length)
+        if self._token is not None and (
+            handler.headers.get("authorization") != f"Bearer {self._token}"
+        ):
+            self._reply(handler, 401, {"error": {"message": "invalid proxy key"}})
+            return
+        request = json.loads(body or b"{}")
         wants_stream = bool(request.get("stream"))
 
         status, payload = self._forward(request)
