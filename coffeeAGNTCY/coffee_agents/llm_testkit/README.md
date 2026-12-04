@@ -11,7 +11,7 @@ Design: [`openspec/changes/suggested-prompt-e2e-tests/design.md`](../../../opens
 | `llm_testkit.backend` | Chooses the fake or the real model for a test run |
 | `llm_testkit.prompts` | Reads every suggested prompt from the file that serves it, gives each a stable identifier, and lists prompts that have no case yet |
 | `llm_testkit.pytest_plugin` | Applies the choice once per session, reports it in the header, adds the `llm` marker to prompt tests in real mode, and drives recording with `--llm-record` |
-| `llm_testkit.normalize` | Turns a model request into its identity (model, messages, tools, output format) and hashes it into the request key shared by record and replay |
+| `llm_testkit.normalize` | Turns a model request into its identity (model, messages, tools, output format) and hashes it into the request key shared by record and replay. Volatile parts are scrubbed: stream flags, tool call ids, dashed UUIDs, bare 32 character hex ids (`uuid4().hex`) and timestamps |
 | `llm_testkit.recording` | The recording file: distinct responses per request with counts and probabilities, secret scrubbing, modal and seeded sampling |
 | `llm_testkit.proxy` | OpenAI-compatible proxy on `/chat/completions` and `/v1/chat/completions`, with a record mode that forwards to the real model |
 | `llm_testkit.recorder` | Session recorder that attributes model traffic to a prompt |

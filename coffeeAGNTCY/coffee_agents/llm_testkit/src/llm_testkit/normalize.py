@@ -16,6 +16,9 @@ import re
 _UUID = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
+# A bare 32 character hex id, as uuid4().hex makes. Exactly 32: a longer hex run
+# (a git hash) is not an id and stays as it is.
+_HEX_ID = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])")
 _TIMESTAMP = re.compile(
     r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"
 )
@@ -26,7 +29,9 @@ _IDENTITY_FIELDS = ("tools", "functions", "tool_choice", "response_format")
 
 
 def scrub_text(text: str) -> str:
-    return _TIMESTAMP.sub("<timestamp>", _UUID.sub("<uuid>", text))
+    text = _UUID.sub("<uuid>", text)
+    text = _HEX_ID.sub("<hexid>", text)
+    return _TIMESTAMP.sub("<timestamp>", text)
 
 
 def _scrub(value):

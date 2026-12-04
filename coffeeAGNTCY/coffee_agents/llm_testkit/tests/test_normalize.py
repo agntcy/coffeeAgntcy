@@ -81,3 +81,33 @@ def test_normalized_form_keeps_only_identity_fields():
     out = normalize_request({**BASE, "stream": True, "temperature": 0.2})
 
     assert set(out) == {"model", "messages"}
+
+
+def test_bare_32_hex_ids_in_text_are_scrubbed():
+    # Code generates ids with uuid4().hex, for example the order id of the logistics farm.
+    a = {**BASE, "messages": [{"role": "user", "content": "Order 87cc4ccf802146bcb43bbe709d0a6e96 shipped"}]}
+    b = {**BASE, "messages": [{"role": "user", "content": "Order 8dbe897cf08d43b999b40e7e70302775 shipped"}]}
+
+    assert request_key(a) == request_key(b)
+
+
+def test_other_text_around_a_hex_id_still_changes_the_key():
+    a = {**BASE, "messages": [{"role": "user", "content": "Order 87cc4ccf802146bcb43bbe709d0a6e96 shipped"}]}
+    b = {**BASE, "messages": [{"role": "user", "content": "Order 87cc4ccf802146bcb43bbe709d0a6e96 lost"}]}
+
+    assert request_key(a) != request_key(b)
+
+
+def test_short_hex_words_are_left_alone():
+    a = {**BASE, "messages": [{"role": "user", "content": "add face"}]}
+    b = {**BASE, "messages": [{"role": "user", "content": "add fade"}]}
+
+    assert request_key(a) != request_key(b)
+
+
+def test_a_longer_hex_run_is_not_cut_into_an_id():
+    # 40 hex characters (a git hash) is not a 32 character id; it stays as it is.
+    a = {**BASE, "messages": [{"role": "user", "content": "commit " + "a" * 40}]}
+    b = {**BASE, "messages": [{"role": "user", "content": "commit " + "b" * 40}]}
+
+    assert request_key(a) != request_key(b)
