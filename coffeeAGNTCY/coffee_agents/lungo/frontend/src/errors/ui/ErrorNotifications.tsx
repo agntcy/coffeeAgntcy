@@ -4,10 +4,22 @@
  **/
 
 import { Banner, Box, type StatusBanner } from "@open-ui-kit/core"
+import type { SxProps, Theme } from "@mui/material/styles"
 import {
   type ErrorNotificationSeverity,
   useErrorNotificationStore,
 } from "./errorNotificationStore"
+
+/**
+ * Status "weak" fills are translucent in dark mode, so the header shows
+ * through this fixed banner. Use the opaque control surface. The banner
+ * keeps its status text and border colors.
+ */
+const notificationBannerSx: SxProps<Theme> = (theme) => ({
+  width: "100%",
+  background: theme.palette.vars.controlBackgroundDefault,
+  backgroundImage: "none",
+})
 
 const severityToBannerStatus = (
   severity: ErrorNotificationSeverity,
@@ -59,7 +71,7 @@ const ErrorNotifications = () => {
           status={severityToBannerStatus(notification.severity)}
           showCloseButton
           onClose={() => dismissError(notification.id)}
-          sx={{ width: "100%" }}
+          sx={notificationBannerSx}
           text={
             <>
               <strong>{notification.title}</strong>
