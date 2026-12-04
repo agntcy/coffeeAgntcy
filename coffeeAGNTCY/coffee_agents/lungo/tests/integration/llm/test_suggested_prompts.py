@@ -52,9 +52,17 @@ class TestSuggestedPrompts:
             transport_config["DEFAULT_MESSAGE_TRANSPORT"],
             llm_recorder.active,
             llm_backend.mode,
+            [p.prompt_id for p in support.successors_of(prompt)],
         )
         if reason:
             pytest.skip(reason)
+
+    @pytest.fixture(autouse=True)
+    def _start_group_services(self, request, prompt, _skip_before_starting_agents):
+        # Whatever the group needs besides agents (the recruiter's directory
+        # stack), started after the skip decision and before the agents.
+        for name in support.GROUPS[prompt.group].services:
+            request.getfixturevalue(name)
 
     @pytest.mark.usefixtures("agents_up")
     def test_prompt(
@@ -81,12 +89,17 @@ class TestSuggestedPrompts:
         llm_recorder.begin(prompt.prompt_id)
         problems = []
         for sample in range(llm_samples):
-            for before in earlier:
-                support.GROUPS[before.group].run(client, before)
-            answer = group.run(client, prompt, statuses)
-            if answer.problems:
-                problems += [f"sample {sample}: {p}" for p in answer.problems]
+            session = (
+                support.session_id_for(prompt, sample) if group.uses_sessions else None
+            )
+            result = support.run_sample(
+                group, client, prompt, statuses, earlier, llm_recorder, session
+            )
+            if result.answer is None or result.answer.problems:
+                found = result.problems or result.answer.problems
+                problems += [f"sample {sample}: {p}" for p in found]
                 continue
+            answer = result.answer
             llm_recorder.add_final(answer.text)
             score = best_similarity(answer.text, references) if references else None
             problem = check_answer(answer.text, expectations, score)

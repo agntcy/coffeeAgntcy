@@ -89,12 +89,12 @@ def test_a_prompt_is_covered_only_with_a_case_file_and_a_registered_group(
 ):
     monkeypatch.setattr(support, "CASE_DIR", tmp_path)
     auction = prompt()
-    recruiter = prompt(
-        group="recruiter", category="recruiter_prompts", text="Find Brazil"
+    unsupported = prompt(
+        group="supply_chain", category="supply_chain_prompts", text="Deliver"
     )
-    for p in (auction, recruiter):
+    for p in (auction, unsupported):
         (tmp_path / f"{p.prompt_id}.json").write_text("{}")
-    monkeypatch.setattr(support, "ALL_PROMPTS", [auction, recruiter])
+    monkeypatch.setattr(support, "ALL_PROMPTS", [auction, unsupported])
 
     assert support.covered_prompts() == [auction]
 
@@ -248,3 +248,233 @@ def test_the_expected_statuses_of_a_case_come_from_its_case_file(tmp_path, monke
     (tmp_path / f"{p.prompt_id}.json").write_text(json.dumps({"statuses": [200, 500]}))
 
     assert support.statuses_for(p) == (200, 500)
+
+
+# -- the recruiter group: a session id carries the state of the sequence ---------------
+
+
+def test_a_session_id_is_sent_with_the_prompt_when_given():
+    client = FakeClient()
+
+    support.GROUPS["recruiter"].run(
+        client, prompt(group="recruiter"), session_id="sample-7"
+    )
+
+    assert client.posts == [
+        ("/agent/prompt", {"prompt": "What yield?", "session_id": "sample-7"})
+    ]
+
+
+def test_no_session_key_is_sent_without_a_session_id():
+    client = FakeClient()
+
+    support.GROUPS["auction"].run(client, prompt())
+
+    assert client.posts == [("/agent/prompt", {"prompt": "What yield?"})]
+
+
+def test_the_recruiter_group_needs_the_directory_stack_and_runs_over_slim():
+    group = support.GROUPS["recruiter"]
+
+    assert group.client_fixture == "recruiter_supervisor_client"
+    assert group.services == ("recruiter_stack",)
+    assert [p.id for p in group.transports] == ["SLIM"]
+
+
+def test_the_other_groups_need_no_extra_services():
+    assert support.GROUPS["auction"].services == ()
+    assert support.GROUPS["logistics"].services == ()
+
+
+def test_the_recruiter_answer_is_the_response_field():
+    client = FakeClient(
+        body={"response": "found it", "session_id": "s", "agent_records": []}
+    )
+
+    answer = support.GROUPS["recruiter"].run(client, prompt(group="recruiter"))
+
+    assert answer.text == "found it" and answer.problems == []
+
+
+def test_only_the_recruiter_group_keeps_state_in_a_session():
+    assert support.GROUPS["recruiter"].uses_sessions is True
+    assert support.GROUPS["auction"].uses_sessions is False
+    assert support.GROUPS["logistics"].uses_sessions is False
+
+
+def test_each_sample_gets_its_own_session_id_made_from_the_prompt_and_the_sample():
+    p = prompt(group="recruiter")
+
+    assert support.session_id_for(p, 3) == f"{p.prompt_id}-sample3"
+    assert support.session_id_for(p, 3) != support.session_id_for(p, 4)
+
+
+# -- recording a chain in one run: each step is attributed to its own prompt ------------
+
+
+class FakeRecorder:
+    active = True
+
+    def __init__(self):
+        self.calls = []
+
+    def begin(self, prompt_id):
+        self.calls.append(("begin", prompt_id))
+
+    def add_final(self, text):
+        self.calls.append(("final", text))
+
+
+class ScriptedClient:
+    """Answers each prompt with 'answer to <prompt text>'."""
+
+    def __init__(self, fail_on=None):
+        self.posts = []
+        self.fail_on = fail_on
+
+    def post(self, path, json):
+        self.posts.append(json)
+        if json["prompt"] == self.fail_on:
+            return FakeResponse(500, {"detail": "boom"})
+        return FakeResponse(200, {"response": f"answer to {json['prompt']}"})
+
+
+@pytest.fixture
+def no_case_files(monkeypatch):
+    """run_sample asks each earlier prompt's case file for its expected statuses."""
+    monkeypatch.setattr(support, "statuses_for", lambda p: (200,))
+
+
+def chain():
+    first = prompt(group="recruiter", index=0, text="find")
+    second = prompt(group="recruiter", index=1, text="talk")
+    third = prompt(group="recruiter", index=2, text="order")
+    return first, second, third
+
+
+def test_a_sample_runs_the_earlier_prompts_in_one_session_then_the_prompt(
+    no_case_files,
+):
+    first, second, third = chain()
+    client = ScriptedClient()
+
+    result = support.run_sample(
+        support.GROUPS["recruiter"],
+        client,
+        third,
+        (200,),
+        [first, second],
+        FakeRecorder(),
+        "sess-1",
+    )
+
+    assert [p["prompt"] for p in client.posts] == ["find", "talk", "order"]
+    assert {p["session_id"] for p in client.posts} == {"sess-1"}
+    assert result.answer.text == "answer to order"
+    assert result.problems == []
+
+
+def test_each_step_is_attributed_to_its_own_prompt_with_its_own_final_answer(
+    no_case_files,
+):
+    first, second, third = chain()
+    recorder = FakeRecorder()
+
+    support.run_sample(
+        support.GROUPS["recruiter"],
+        ScriptedClient(),
+        third,
+        (200,),
+        [first, second],
+        recorder,
+        "s",
+    )
+
+    assert recorder.calls == [
+        ("begin", first.prompt_id),
+        ("final", "answer to find"),
+        ("begin", second.prompt_id),
+        ("final", "answer to talk"),
+        ("begin", third.prompt_id),
+    ]  # the last final answer is added by the test after it checks the answer
+
+
+def test_a_failing_earlier_step_ends_the_sample_with_a_problem_naming_the_step(
+    no_case_files,
+):
+    first, second, third = chain()
+    client = ScriptedClient(fail_on="talk")
+
+    result = support.run_sample(
+        support.GROUPS["recruiter"],
+        client,
+        third,
+        (200,),
+        [first, second],
+        FakeRecorder(),
+        "s",
+    )
+
+    assert result.answer is None
+    assert any("talk" in p and "500" in p for p in result.problems)
+    assert [p["prompt"] for p in client.posts] == ["find", "talk"]  # "order" never sent
+
+
+def test_a_prompt_without_earlier_steps_is_just_sent(no_case_files):
+    only = prompt(group="auction")
+    client = ScriptedClient()
+
+    result = support.run_sample(
+        support.GROUPS["auction"], client, only, (200,), [], FakeRecorder(), None
+    )
+
+    assert client.posts == [{"prompt": "What yield?"}]
+    assert result.answer.text == "answer to What yield?"
+
+
+# -- a middle prompt is not recorded alone: its successors' recordings would go stale ----
+
+
+def test_successors_are_the_covered_prompts_that_run_after_a_prompt(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    first, second, third = chain()
+    monkeypatch.setattr(support, "ALL_PROMPTS", [first, second, third])
+    (tmp_path / f"{first.prompt_id}.json").write_text("{}")
+    (tmp_path / f"{second.prompt_id}.json").write_text(
+        json.dumps({"after": [first.prompt_id]})
+    )
+    (tmp_path / f"{third.prompt_id}.json").write_text(
+        json.dumps({"after": [first.prompt_id, second.prompt_id]})
+    )
+
+    assert support.successors_of(first) == [second, third]
+    assert support.successors_of(second) == [third]
+    assert support.successors_of(third) == []
+
+
+def test_recording_a_prompt_that_has_successors_is_skipped_and_names_the_leaf():
+    reason = support.skip_reason(
+        support.GROUPS["recruiter"],
+        "SLIM",
+        recording=True,
+        backend_mode="real",
+        successor_ids=["lungo-recruiter-recruiter_prompts-4-147e93ce"],
+    )
+
+    assert "lungo-recruiter-recruiter_prompts-4-147e93ce" in reason
+    assert "chain" in reason
+
+
+def test_a_prompt_with_successors_still_runs_when_not_recording():
+    assert (
+        support.skip_reason(
+            support.GROUPS["recruiter"],
+            "SLIM",
+            recording=False,
+            backend_mode="real",
+            successor_ids=["x"],
+        )
+        is None
+    )

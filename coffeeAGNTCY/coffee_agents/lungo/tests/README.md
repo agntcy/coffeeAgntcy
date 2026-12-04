@@ -174,7 +174,14 @@ A case file `tests/prompt_cases/<prompt id>.json` holds:
 
 Served prompts whose case does not exist yet are listed in `tests/prompt_cases/PENDING.txt`. The coverage test `tests/unit/prompts/test_suggested_prompt_coverage.py` keeps that list exact: a served prompt must have a case and a recording of 100 samples, or be listed there, and the commit that adds a case removes its id. Record and calibrate a prompt with `task llm:record -- lungo <prompt id>` and `task llm:calibrate -- lungo <prompt id>`, and set `min_similarity` to the suggested floor, as described in the corto [tests README](../../corto/tests/README.md). Which model a run uses is decided by [`llm_testkit`](../../llm_testkit/README.md).
 
-## Version overrides
+### Recruiter prompts
+
+The six recruiter prompts need more than agents: the AGNTCY directory (postgres, zot, `dir-api-server`) with the farm records published by `scripts/push_oasf_records.sh`, and the `recruiter` service, which runs in Docker because it needs the `dirctl` and `dir-mcp` binaries of its image. The `recruiter_stack` fixture of `tests/integration/conftest.py` starts all of it for a recruiter prompt and removes it afterwards, and the `recruiter_supervisor_client` fixture wraps the lungo recruiter supervisor in-process. Needs on the host: Docker, `dirctl` and `jq` on PATH, and network access for the OASF schema (`schema.oasf.outshift.com`).
+
+- The stack runs under its own compose project (`lungo-rt-<hash of the clone path>`) with the fixed container names of the base file reset by `tests/integration/docker-compose.recruiter-tests.yaml`, so it never touches the volumes of the default `lungo` project (a stack you run by hand) or of another clone.
+- The recruiter service reaches the model through the recording proxy at `host.docker.internal`. Set `LLM_PROXY_BIND_HOST=0.0.0.0` when recording a recruiter prompt. The proxy then requires a random per-session key, so it never forwards for another client.
+- The prompts `seq:1..5` share a conversation, so each sample uses its own `session_id` and a case lists the earlier prompts in `after`. **Record a sequence in one run, through its last prompt** (`task llm:record -- lungo lungo-recruiter-recruiter_prompts-4-147e93ce`): that run records every step and writes one recording per prompt. Recording a middle prompt alone is skipped with a message, because it would make the recordings of the later steps stale. The skill search prompt is independent and recorded on its own.
+\n## Version overrides
 
 CoffeeAGNTCY serves as a reference environment for multiple integrated components. To support continuous compatibility testing and faster integration validation, we've added functionality that allows remote triggering of CI pipelines with version overrides.
 

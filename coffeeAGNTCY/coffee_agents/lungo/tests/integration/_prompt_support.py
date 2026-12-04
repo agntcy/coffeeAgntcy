@@ -47,11 +47,25 @@ class Group:
     client_fixture: str  # fixture in tests/integration/conftest.py
     transports: list  # pytest.param entries
     record_transport: str  # transport used while recording, the others skip
+    # Fixtures that start what the group needs beyond the agents (a session
+    # scoped fixture in tests/integration/conftest.py), requested before them.
+    services: tuple[str, ...] = ()
+    # The supervisor keeps the state of a conversation in a session.
+    uses_sessions: bool = False
 
     def run(
-        self, client, prompt: SuggestedPrompt, statuses: tuple[int, ...] = (200,)
+        self,
+        client,
+        prompt: SuggestedPrompt,
+        statuses: tuple[int, ...] = (200,),
+        session_id: str | None = None,
     ) -> Answer:
-        response = client.post("/agent/prompt", json={"prompt": prompt.text})
+        payload = {"prompt": prompt.text}
+        if session_id is not None:
+            # The state of a sequence (recruited agents, the selected agent)
+            # lives in the session, so its prompts share one session id.
+            payload["session_id"] = session_id
+        response = client.post("/agent/prompt", json=payload)
         if response.status_code not in statuses:
             return Answer("", [f"HTTP {response.status_code}: {response.text[:200]}"])
         body = response.json()
@@ -67,16 +81,29 @@ class Group:
 _SLIM, _NATS = TRANSPORT_MATRIX
 
 # Groups whose supervisor answers on /agent/prompt. The supply chain (streamed
-# NDJSON with a case and a configuration) and the recruiter (needs the
-# directory stack) are added with their own prompts.
+# NDJSON with a case and a configuration) is added with its own prompts.
 GROUPS: dict[str, Group] = {
     "auction": Group("auction", "auction_supervisor_client", [_SLIM, _NATS], "SLIM"),
     "logistics": Group("logistics", "logistics_supervisor_client", [_SLIM], "SLIM"),
+    # The recruiter talks A2A over HTTP; SLIM is only the transport of the farm
+    # it recruits. It needs the directory stack and the recruiter service.
+    "recruiter": Group(
+        "recruiter",
+        "recruiter_supervisor_client",
+        [_SLIM],
+        "SLIM",
+        services=("recruiter_stack",),
+        uses_sessions=True,
+    ),
 }
 
 
 def skip_reason(
-    group: Group, transport: str, recording: bool, backend_mode: str
+    group: Group,
+    transport: str,
+    recording: bool,
+    backend_mode: str,
+    successor_ids: list[str] | tuple[str, ...] = (),
 ) -> str | None:
     """Why a prompt test is skipped, or None when it runs.
 
@@ -87,9 +114,23 @@ def skip_reason(
             f"recorded once, over {group.record_transport}: "
             "the model requests do not depend on the transport"
         )
+    if recording and successor_ids:
+        # A sequence is recorded in one run, through its last prompt, which also
+        # records every earlier step. Recording a middle step alone would
+        # replace its recording and make the recordings of the steps after it
+        # stale, because their requests contain its answers.
+        return (
+            "record the chain through its last prompt, "
+            f"{successor_ids[-1]}, which records every step of it"
+        )
     if backend_mode == "fake" and not recording:
         return "replay through the fake proxy arrives with task 7 of the change"
     return None
+
+
+def session_id_for(prompt: SuggestedPrompt, sample: int) -> str:
+    """One session per sample, so samples never share a conversation."""
+    return f"{prompt.prompt_id}-sample{sample}"
 
 
 def case_file(prompt: SuggestedPrompt) -> Path:
@@ -111,6 +152,52 @@ def agents_for(prompt: SuggestedPrompt) -> list[str]:
 
 def statuses_for(prompt: SuggestedPrompt) -> tuple[int, ...]:
     return tuple(load_case_meta(case_file(prompt)).statuses)
+
+
+def successors_of(prompt: SuggestedPrompt) -> list[SuggestedPrompt]:
+    """The covered prompts whose sequence runs this prompt first, in served order."""
+    return [
+        other
+        for other in ALL_PROMPTS
+        if case_file(other).exists()
+        and prompt.prompt_id in load_case_meta(case_file(other)).after
+    ]
+
+
+@dataclass(frozen=True)
+class SampleResult:
+    answer: Answer | None  # None when an earlier step of the sequence failed
+    problems: list[str] = field(default_factory=list)
+
+
+def run_sample(
+    group: Group,
+    client,
+    prompt: SuggestedPrompt,
+    statuses: tuple[int, ...],
+    earlier: list[SuggestedPrompt],
+    recorder,
+    session_id: str | None,
+) -> SampleResult:
+    """One sample: the earlier prompts of the sequence, then the prompt.
+
+    While recording, each step is attributed to its own prompt and its final
+    answer is stored with it, so one run records a whole chain. The final
+    answer of ``prompt`` itself is added by the caller after it checks it.
+    """
+    for before in earlier:
+        recorder.begin(before.prompt_id)
+        step = GROUPS[before.group].run(
+            client, before, statuses_for(before), session_id=session_id
+        )
+        if step.problems:
+            return SampleResult(
+                None,
+                [f"step {before.text!r}: {problem}" for problem in step.problems],
+            )
+        recorder.add_final(step.text)
+    recorder.begin(prompt.prompt_id)
+    return SampleResult(group.run(client, prompt, statuses, session_id=session_id))
 
 
 def sequence_before(prompt: SuggestedPrompt) -> list[SuggestedPrompt]:
