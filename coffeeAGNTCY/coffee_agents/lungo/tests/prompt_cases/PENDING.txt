@@ -2,6 +2,5 @@
 # One id per line. The commit that adds a prompt's case removes its id from here;
 # tests/unit/prompts/test_suggested_prompt_coverage.py keeps this list exact.
 
-lungo-supply_chain-supply_chain_prompts-1-e7052e5d  # supply_chain: We need 1,000 metric tonnes of Grade 1 washed Arab
 lungo-supply_chain-supply_chain_prompts-2-52509ab4  # supply_chain: We need 1,000 metric tonnes of Grade 1 washed Arab
 lungo-supply_chain-supply_chain_prompts-3-5ad4607b  # supply_chain: We need 1,000 metric tonnes of Grade 1 washed Arab
