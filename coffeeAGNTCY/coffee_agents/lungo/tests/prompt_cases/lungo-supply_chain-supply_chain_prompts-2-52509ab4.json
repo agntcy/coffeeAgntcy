@@ -1,0 +1,11 @@
+{
+  "agents": [
+    "supply-chain-supplier-a",
+    "supply-chain-supplier-b",
+    "supply-chain-supplier-c",
+    "supply-chain-logistics"
+  ],
+  "required_patterns": [
+    "verdict: (PASS|FAIL|INVALID)"
+  ]
+}
