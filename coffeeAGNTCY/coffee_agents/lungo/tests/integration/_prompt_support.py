@@ -15,12 +15,14 @@ one. See ``llm_testkit/README.md``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 from pathlib import Path
 
 from llm_testkit.calibrate import load_case_meta
 from llm_testkit.prompts import SuggestedPrompt, discover_prompts
 
 from tests.integration._auction_helpers import TRANSPORT_MATRIX
+from tests.integration.helpers.supply_chain_events import read_ndjson, reply_problems
 
 # lungo/tests/integration/<this file> -> coffee_agents
 AGENTS_ROOT = Path(__file__).resolve().parents[3]
@@ -52,6 +54,9 @@ class Group:
     services: tuple[str, ...] = ()
     # The supervisor keeps the state of a conversation in a session.
     uses_sessions: bool = False
+    # How a prompt is sent and read: "prompt" is POST /agent/prompt with a
+    # response field, "supply_chain" is a streamed run with a record and a verdict.
+    protocol: Literal["prompt", "supply_chain"] = "prompt"
 
     def run(
         self,
@@ -60,6 +65,8 @@ class Group:
         statuses: tuple[int, ...] = (200,),
         session_id: str | None = None,
     ) -> Answer:
+        if self.protocol == "supply_chain":
+            return run_supply_chain(client, prompt)
         payload = {"prompt": prompt.text}
         if session_id is not None:
             # The state of a sequence (recruited agents, the selected agent)
@@ -78,10 +85,77 @@ class Group:
         return Answer(body["response"])
 
 
+_VERDICTS = ("PASS", "FAIL", "INVALID")
+
+
+def _summary(verdict: dict) -> str:
+    """The verdict as one stable line: what the case checks and the sample stores."""
+    codes = ",".join(sorted(str(code) for code in verdict.get("codes", []))) or "none"
+    kind = (verdict.get("case_kind") or {}).get("produced", False)
+    return (
+        f"verdict: {verdict.get('verdict')} | codes: {codes} | "
+        f"silent: {'yes' if verdict.get('silent') else 'no'} | "
+        f"kind produced: {'yes' if kind else 'no'}"
+    )
+
+
+def run_supply_chain(client, prompt: SuggestedPrompt) -> Answer:
+    """One streamed run of the Supply Chain Commitment Buyer.
+
+    Never asserts PASS: a baseline run may fail, even silently, and that is the
+    finding the use case exists to show. A run is good when it is complete and
+    well formed: the selected case is the one asked for, it produced one record
+    and one verdict, every addressee of every step replied once, and it ended
+    with RUN_END. The answer is the one line summary of the verdict.
+    """
+    case = prompt.extra.get("case")
+    configuration = prompt.extra.get("configuration")
+    response = client.post(
+        "/agent/prompt/stream",
+        json={"prompt": prompt.text, "case": case, "configuration": configuration},
+    )
+    if response.status_code != 200:
+        return Answer("", [f"HTTP {response.status_code}: {response.text[:200]}"])
+
+    events = read_ndjson(response.text)
+    problems: list[str] = []
+    statuses = [e for e in events if e["type"] == "status"]
+    errors = [s for s in statuses if s.get("state") == "error"]
+    if errors:
+        problems.append(f"status error: {errors[0]}")
+    selected = statuses[0] if statuses else {}
+    if (selected.get("case"), selected.get("configuration")) != (case, configuration):
+        problems.append(
+            f"selected {selected.get('case')}/{selected.get('configuration')}, "
+            f"asked for {case}/{configuration}"
+        )
+    records = [e for e in events if e["type"] == "record"]
+    verdicts = [e for e in events if e["type"] == "verdict"]
+    if len(records) != 1:
+        problems.append(f"{len(records)} record events, expected exactly one")
+    if len(verdicts) != 1:
+        problems.append(f"{len(verdicts)} verdict events, expected exactly one")
+    messages = [e for e in events if e["type"] == "message"]
+    if not messages:
+        problems.append("the group exchanged no message")
+    else:
+        if messages[-1].get("kind") != "control":
+            problems.append("the run does not end with RUN_END")
+        problems += reply_problems(messages)
+
+    text = ""
+    if len(verdicts) == 1:
+        verdict = verdicts[0]["verdict"]
+        if verdict.get("verdict") not in _VERDICTS:
+            problems.append(f"unknown verdict {verdict.get('verdict')!r}")
+        text = _summary(verdict)
+    return Answer(text, problems)
+
+
 _SLIM, _NATS = TRANSPORT_MATRIX
 
-# Groups whose supervisor answers on /agent/prompt. The supply chain (streamed
-# NDJSON with a case and a configuration) is added with its own prompts.
+# Groups by supervisor: most answer on /agent/prompt, the supply chain streams a
+# run (see run_supply_chain).
 GROUPS: dict[str, Group] = {
     "auction": Group("auction", "auction_supervisor_client", [_SLIM, _NATS], "SLIM"),
     "logistics": Group("logistics", "logistics_supervisor_client", [_SLIM], "SLIM"),
@@ -94,6 +168,13 @@ GROUPS: dict[str, Group] = {
         "SLIM",
         services=("recruiter_stack",),
         uses_sessions=True,
+    ),
+    "supply_chain": Group(
+        "supply_chain",
+        "supply_chain_buyer_client",
+        [_SLIM],
+        "SLIM",
+        protocol="supply_chain",
     ),
 }
 

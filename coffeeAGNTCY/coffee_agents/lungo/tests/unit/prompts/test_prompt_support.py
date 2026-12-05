@@ -22,10 +22,10 @@ class FakeClient:
 
 
 class FakeResponse:
-    def __init__(self, status, body):
+    def __init__(self, status, body, text=None):
         self.status_code = status
         self._body = body
-        self.text = json.dumps(body)
+        self.text = json.dumps(body) if text is None else text
 
     def json(self):
         return self._body
@@ -89,9 +89,7 @@ def test_a_prompt_is_covered_only_with_a_case_file_and_a_registered_group(
 ):
     monkeypatch.setattr(support, "CASE_DIR", tmp_path)
     auction = prompt()
-    unsupported = prompt(
-        group="supply_chain", category="supply_chain_prompts", text="Deliver"
-    )
+    unsupported = prompt(group="not_a_group", category="x", text="Deliver")
     for p in (auction, unsupported):
         (tmp_path / f"{p.prompt_id}.json").write_text("{}")
     monkeypatch.setattr(support, "ALL_PROMPTS", [auction, unsupported])
@@ -478,3 +476,189 @@ def test_a_prompt_with_successors_still_runs_when_not_recording():
         )
         is None
     )
+
+
+# -- the supply chain group: a streamed run with a record and a verdict ------------------
+
+
+def supply_chain_prompt(case="ambiguous", configuration="baseline"):
+    return prompt(
+        group="supply_chain",
+        category="supply_chain_prompts",
+        text="We need 1,000 tonnes",
+        extra={"goal": "DR-1", "case": case, "configuration": configuration},
+    )
+
+
+def message(seq, kind, sender, to, reply_to=None):
+    return {
+        "type": "message",
+        "seq": seq,
+        "kind": kind,
+        "from": sender,
+        "to": to,
+        "reply_to": reply_to,
+    }
+
+
+def good_run(
+    case="ambiguous",
+    configuration="baseline",
+    verdict="FAIL",
+    codes=("LATE_LOT",),
+    silent=True,
+    produced=True,
+):
+    return [
+        {
+            "type": "status",
+            "state": "selected",
+            "case": case,
+            "configuration": configuration,
+        },
+        message(0, "propose", "buyer", ["supplier_a"]),
+        message(1, "reply", "supplier_a", ["buyer"], reply_to=0),
+        message(2, "control", "buyer", ["supplier_a"]),
+        {"type": "record", "record": {"case": case, "configuration": configuration}},
+        {
+            "type": "verdict",
+            "verdict": {
+                "verdict": verdict,
+                "codes": list(codes),
+                "silent": silent,
+                "case_kind": {
+                    "goal": "DR-1",
+                    "label": "Misread clock",
+                    "produced": produced,
+                },
+            },
+        },
+    ]
+
+
+class StreamClient:
+    """Answers /agent/prompt/stream with NDJSON of the given events."""
+
+    def __init__(self, events, status=200):
+        self.posts = []
+        self.events = events
+        self.status = status
+
+    def post(self, path, json):
+        self.posts.append((path, json))
+        text = "\n".join(
+            __import__("json").dumps({"response": e, "session_id": "s"})
+            for e in self.events
+        )
+        return FakeResponse(self.status, {}, text=text)
+
+
+def run_supply_chain(client, p=None):
+    return support.GROUPS["supply_chain"].run(client, p or supply_chain_prompt())
+
+
+def test_the_supply_chain_group_sends_the_prompt_with_its_case_and_configuration():
+    client = StreamClient(good_run())
+
+    run_supply_chain(client)
+
+    assert client.posts == [
+        (
+            "/agent/prompt/stream",
+            {
+                "prompt": "We need 1,000 tonnes",
+                "case": "ambiguous",
+                "configuration": "baseline",
+            },
+        )
+    ]
+
+
+def test_a_complete_run_gives_a_summary_with_the_verdict_and_no_problems():
+    answer = run_supply_chain(StreamClient(good_run()))
+
+    assert answer.problems == []
+    assert answer.text == (
+        "verdict: FAIL | codes: LATE_LOT | silent: yes | kind produced: yes"
+    )
+
+
+def test_a_pass_with_no_codes_and_a_loud_failure_are_summarised_the_same_way():
+    answer = run_supply_chain(
+        StreamClient(good_run(verdict="PASS", codes=(), silent=False, produced=False))
+    )
+
+    assert answer.text == "verdict: PASS | codes: none | silent: no | kind produced: no"
+    assert answer.problems == []
+
+
+def test_codes_are_listed_sorted_so_the_summary_is_stable():
+    answer = run_supply_chain(
+        StreamClient(good_run(codes=("LATE_LOT", "INVENTED_CAPACITY")))
+    )
+
+    assert "codes: INVENTED_CAPACITY,LATE_LOT" in answer.text
+
+
+def test_an_error_status_is_a_problem():
+    answer = run_supply_chain(StreamClient(good_run(), status=500))
+
+    assert answer.text == "" and any("500" in p for p in answer.problems)
+
+
+def test_an_error_status_event_is_a_problem():
+    events = good_run()
+    events.insert(1, {"type": "status", "state": "error", "message": "boom"})
+
+    assert any("error" in p for p in run_supply_chain(StreamClient(events)).problems)
+
+
+def test_a_run_that_selected_another_case_is_a_problem():
+    events = good_run(case="explicit")
+
+    answer = run_supply_chain(
+        StreamClient(events), supply_chain_prompt(case="ambiguous")
+    )
+
+    assert any("selected" in p and "ambiguous" in p for p in answer.problems)
+
+
+def test_a_missing_or_doubled_record_or_verdict_is_a_problem():
+    no_record = [e for e in good_run() if e["type"] != "record"]
+    two_verdicts = good_run() + [good_run()[-1]]
+
+    assert any(
+        "record" in p for p in run_supply_chain(StreamClient(no_record)).problems
+    )
+    assert any(
+        "verdict" in p for p in run_supply_chain(StreamClient(two_verdicts)).problems
+    )
+
+
+def test_a_verdict_that_is_not_pass_fail_or_invalid_is_a_problem():
+    events = good_run(verdict="MAYBE")
+
+    assert any("MAYBE" in p for p in run_supply_chain(StreamClient(events)).problems)
+
+
+def test_a_run_that_does_not_end_with_run_end_is_a_problem():
+    events = good_run()
+    events[3] = message(
+        2, "propose", "buyer", ["supplier_a"]
+    )  # last message not control
+
+    assert any("RUN_END" in p for p in run_supply_chain(StreamClient(events)).problems)
+
+
+def test_an_addressee_that_did_not_reply_exactly_once_is_a_problem():
+    events = [e for e in good_run() if e.get("seq") != 1]  # drop supplier_a's reply
+
+    assert any(
+        "replied 0 times" in p for p in run_supply_chain(StreamClient(events)).problems
+    )
+
+
+def test_a_run_without_messages_is_a_problem():
+    events = [e for e in good_run() if e["type"] != "message"]
+
+    assert any("message" in p for p in run_supply_chain(StreamClient(events)).problems)
