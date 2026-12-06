@@ -648,6 +648,89 @@ def test_a_run_without_messages_is_a_problem():
     assert any("message" in p for p in run_supply_chain(StreamClient(events)).problems)
 
 
+# -- serving a group to a browser: its supervisor as an HTTP server -----------------------
+
+
+@pytest.mark.parametrize(
+    ("group", "app", "frontend_env"),
+    [
+        ("auction", "agents.supervisors.auction.main:app", "VITE_EXCHANGE_APP_API_URL"),
+        (
+            "logistics",
+            "agents.supervisors.logistics.main:app",
+            "VITE_LOGISTICS_APP_API_URL",
+        ),
+        (
+            "recruiter",
+            "agents.supervisors.recruiter.main:app",
+            "VITE_DISCOVERY_APP_API_URL",
+        ),
+        (
+            "supply_chain",
+            "agents.supervisors.supply_chain.main:app",
+            "VITE_SUPPLY_CHAIN_APP_API_URL",
+        ),
+    ],
+)
+def test_every_group_names_its_supervisor_app_and_the_variable_the_frontend_reads(
+    group, app, frontend_env
+):
+    assert support.GROUPS[group].server_app == app
+    assert support.GROUPS[group].frontend_env == frontend_env
+
+
+def test_every_server_app_is_an_importable_module_path_of_a_supervisor():
+    import importlib
+
+    for group in support.GROUPS.values():
+        module, _, attribute = group.server_app.partition(":")
+        assert attribute == "app"
+        assert importlib.util.find_spec(module) is not None, module
+
+
+def test_the_agents_to_serve_are_the_union_of_the_agents_of_the_covered_prompts(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    first = prompt(index=0, text="one")
+    second = prompt(index=1, text="two")
+    other_group = prompt(group="logistics", index=0, text="three")
+    monkeypatch.setattr(support, "ALL_PROMPTS", [first, second, other_group])
+    (tmp_path / f"{first.prompt_id}.json").write_text(
+        json.dumps({"agents": ["brazil-farm", "weather-mcp"]})
+    )
+    (tmp_path / f"{second.prompt_id}.json").write_text(
+        json.dumps({"agents": ["weather-mcp", "colombia-farm"]})
+    )
+    (tmp_path / f"{other_group.prompt_id}.json").write_text(
+        json.dumps({"agents": ["shipper"]})
+    )
+
+    assert support.agents_to_serve("auction") == [
+        "brazil-farm",
+        "weather-mcp",
+        "colombia-farm",
+    ]
+
+
+def test_a_group_without_covered_prompts_serves_no_agents(tmp_path, monkeypatch):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    monkeypatch.setattr(support, "ALL_PROMPTS", [prompt()])
+
+    assert support.agents_to_serve("auction") == []
+
+
+def test_serving_an_unknown_group_is_an_error():
+    with pytest.raises(KeyError):
+        support.agents_to_serve("nope")
+
+
+@pytest.mark.parametrize(
+    ("group", "ready_path"),
+    [("auction", "/ready"), ("logistics", "/v1/health"), ("recruiter", "/v1/ready"), ("supply_chain", "/v1/health")],
+)
+def test_every_group_names_the_path_that_says_its_supervisor_is_ready(group, ready_path):
+    assert support.GROUPS[group].ready_path == ready_path
 # -- cases that own their prompt, streams and the pattern chat ----------------------
 
 

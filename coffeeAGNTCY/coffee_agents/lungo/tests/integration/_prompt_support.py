@@ -77,6 +77,13 @@ class Group:
     # How a prompt is sent and read: "prompt" is POST /agent/prompt with a
     # response field, "supply_chain" is a streamed run with a record and a verdict.
     protocol: Literal["prompt", "supply_chain", "pattern_chat"] = "prompt"
+    # Serving the group to a browser (UI tests): the supervisor as an HTTP server
+    # (uvicorn "module:app" from the lungo directory), and the VITE_* variable
+    # with which the frontend finds it.
+    server_app: str = ""
+    frontend_env: str = ""
+    # The path that answers 200 once the supervisor has built its graph.
+    ready_path: str = ""
 
     def run(
         self,
@@ -262,8 +269,24 @@ _SLIM, _NATS = TRANSPORT_MATRIX
 # Groups by supervisor: most answer on /agent/prompt, the supply chain streams a
 # run (see run_supply_chain).
 GROUPS: dict[str, Group] = {
-    "auction": Group("auction", "auction_supervisor_client", [_SLIM, _NATS], "SLIM"),
-    "logistics": Group("logistics", "logistics_supervisor_client", [_SLIM], "SLIM"),
+    "auction": Group(
+        "auction",
+        "auction_supervisor_client",
+        [_SLIM, _NATS],
+        "SLIM",
+        server_app="agents.supervisors.auction.main:app",
+        ready_path="/ready",
+        frontend_env="VITE_EXCHANGE_APP_API_URL",
+    ),
+    "logistics": Group(
+        "logistics",
+        "logistics_supervisor_client",
+        [_SLIM],
+        "SLIM",
+        server_app="agents.supervisors.logistics.main:app",
+        ready_path="/v1/health",
+        frontend_env="VITE_LOGISTICS_APP_API_URL",
+    ),
     # The recruiter talks A2A over HTTP; SLIM is only the transport of the farm
     # it recruits. It needs the directory stack and the recruiter service.
     "recruiter": Group(
@@ -273,6 +296,9 @@ GROUPS: dict[str, Group] = {
         "SLIM",
         services=("recruiter_stack",),
         uses_sessions=True,
+        server_app="agents.supervisors.recruiter.main:app",
+        ready_path="/v1/ready",
+        frontend_env="VITE_DISCOVERY_APP_API_URL",
     ),
     "supply_chain": Group(
         "supply_chain",
@@ -280,6 +306,9 @@ GROUPS: dict[str, Group] = {
         [_SLIM],
         "SLIM",
         protocol="supply_chain",
+        server_app="agents.supervisors.supply_chain.main:app",
+        ready_path="/v1/health",
+        frontend_env="VITE_SUPPLY_CHAIN_APP_API_URL",
     ),
     # The chat of a workflow pattern, served by the agentic workflows API. It
     # needs no agent: the model is the only thing it asks.
@@ -324,6 +353,16 @@ def skip_reason(
             f"{successor_ids[-1]}, which records every step of it"
         )
     return None
+
+
+def agents_to_serve(group: str) -> list[str]:
+    """The agents to start to serve a group: those of all its covered prompts."""
+    GROUPS[group]  # an unknown group is a KeyError, not an empty list
+    names: list[str] = []
+    for prompt in covered_prompts():
+        if prompt.group == group:
+            names += [a for a in agents_for(prompt) if a not in names]
+    return names
 
 
 def session_id_for(prompt: SuggestedPrompt, sample: int) -> str:
