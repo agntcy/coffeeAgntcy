@@ -51,6 +51,7 @@ coverage.xml
 .pytest_cache/
 cover/
 **/playwright-report/**
+**/playwright-report-ui/**
 **/test-results/**
 
 # Translations

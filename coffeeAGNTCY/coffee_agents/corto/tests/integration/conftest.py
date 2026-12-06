@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from llm_testkit.serve import free_port
 from tests.integration.helpers.docker_helpers import down, up
 from tests.integration.helpers.process_helper import ProcessRunner
 
@@ -281,3 +282,48 @@ def supervisor_client(transport_config, monkeypatch):
     app = exchange_main.app
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def exchange_server(transport_config):
+    """The exchange supervisor as a real HTTP server, for the UI tests.
+
+    A browser cannot reach the in-process ``supervisor_client``. The server
+    runs as a subprocess on ``UI_EXCHANGE_PORT`` (or a free port) and answers
+    to the origin of the frontend in ``UI_FRONTEND_ORIGIN``. It uses the
+    environment of the test run, so it talks to the model the run chose.
+    """
+    port = int(os.environ.get("UI_EXCHANGE_PORT") or free_port())
+    env = _base_env()
+    env.update(transport_config)
+    origin = os.environ.get("UI_FRONTEND_ORIGIN")
+    if origin:
+        env["CORS_ALLOWED_ORIGINS"] = origin
+    runner = ProcessRunner(
+        name="exchange",
+        cmd=[
+            "python",
+            "-m",
+            "uvicorn",
+            "exchange.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=str(CORTO_DIR),
+        env=env,
+        ready_pattern="Application startup complete",
+        timeout_s=120.0,
+        log_dir=Path(CORTO_DIR) / ".pytest-logs",
+    ).start()
+    _ACTIVE_RUNNERS.append(runner)
+    try:
+        runner.wait_ready()
+    except TimeoutError:
+        runner.stop()
+        raise
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        runner.stop()
