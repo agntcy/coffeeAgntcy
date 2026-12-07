@@ -3,9 +3,10 @@
  * each lungo group, and how each shows its answer: `answer` (one answer after
  * a loading indicator), `stream` (an answer that grows in several updates
  * until a final response) or `feed` (a progress feed of the agents, then the
- * answer as the last paragraph).
+ * answer as the last paragraph) or `recruiter` (a feed that ends with
+ * "Recruiter completed", then the answer as one message).
  */
-export type AnswerKind = "answer" | "stream" | "feed"
+export type AnswerKind = "answer" | "stream" | "feed" | "recruiter"
 
 export interface WorkflowPage {
   workflow: string
@@ -24,6 +25,9 @@ export const PAGES: Record<string, WorkflowPage[]> = {
   ],
   logistics: [
     { workflow: "Group Messaging", transport: "A2A SLIM", kind: "feed" },
+  ],
+  recruiter: [
+    { workflow: "Recruiter", transport: "A2A HTTP", kind: "recruiter" },
   ],
 }
 

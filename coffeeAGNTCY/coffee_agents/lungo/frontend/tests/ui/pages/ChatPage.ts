@@ -114,4 +114,31 @@ export class ChatPage {
     const shown = (await banner.count()) > 0 ? banner.first() : paragraph
     return (await shown.innerText()).trim()
   }
+
+  /**
+   * The answer of the recruiter page: a feed of the recruiter steps that ends
+   * with "Recruiter completed", then the answer as one message (its
+   * paragraphs and lists together).
+   */
+  async recruiterAnswer(timeoutMs = 240_000): Promise<string> {
+    const banner = this.conversation.getByRole("alert")
+    const completed = this.conversation.getByText("Recruiter completed")
+    await expect(banner.or(completed).first()).toBeVisible({
+      timeout: timeoutMs,
+    })
+    if ((await banner.count()) > 0)
+      return (await banner.first().innerText()).trim()
+    const bodies = this.conversation.locator(".MuiTypography-body1")
+    // The answer is the last message, after the one that holds the feed.
+    await expect
+      .poll(
+        async () =>
+          (await bodies.last().innerText()).includes("Recruiter completed"),
+        {
+          timeout: timeoutMs,
+        },
+      )
+      .toBe(false)
+    return (await bodies.last().innerText()).trim()
+  }
 }
