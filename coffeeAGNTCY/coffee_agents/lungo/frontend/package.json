@@ -29,7 +29,7 @@
     "@mui/material": "7.3.11",
     "@mui/system": "7.3.11",
     "@open-ui-kit/core": "3.2.1",
-    "@xyflow/react": "12.12.1",
+    "@xyflow/react": "13.0.3",
     "dompurify": "3.4.18",
     "mermaid": "12.3.0",
     "react": "19.3.1",
@@ -47,7 +47,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@testing-library/dom": "10.4.2",
-    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
