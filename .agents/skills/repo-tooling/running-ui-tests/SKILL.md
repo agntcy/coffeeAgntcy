@@ -33,6 +33,8 @@ everything when the tests end (or when Node dies).
 
 ## Notes
 
+- UI tests check function, not looks: there are no screenshot baselines. The `pageProblems` fixture fails every test when the page logged a console error, threw, or a request failed or answered 4xx or 5xx.
+- Tests use the page object `tests/ui/pages/ChatPage.ts` of the frontend, never raw locators. Pages differ: on corto a dropdown entry sends the prompt at once, on lungo it only fills the input.
 - The manifest is the single source of the prompts a page must show and of
   the expectations of an answer. Never copy a prompt into a UI test.
 - The shared Node helpers live in
