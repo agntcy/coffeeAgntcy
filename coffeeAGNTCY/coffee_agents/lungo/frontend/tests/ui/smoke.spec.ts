@@ -1,14 +1,15 @@
 import { expect, test } from "./fixtures"
+import { pages } from "./pages/workflows"
 
-test("the dropdown of the Publish Subscribe page lists the prompts that the auction supervisor serves", async ({
+test("the dropdown of the main page lists the prompts that the supervisor serves", async ({
   page,
   manifest,
 }) => {
   await page.goto("/")
 
   await page
-    .getByRole("region", { name: "Publish Subscribe", exact: true })
-    .getByRole("button", { name: "A2A SLIM" })
+    .getByRole("region", { name: pages[0].workflow, exact: true })
+    .getByRole("button", { name: pages[0].transport })
     .click()
   await page.getByRole("button", { name: "Suggested Prompts" }).click()
 

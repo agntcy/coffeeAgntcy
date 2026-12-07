@@ -2,29 +2,13 @@ import { checkAnswer } from "../../../../ui_testkit/src/expectations.mjs"
 import { loadManifest } from "../../../../ui_testkit/src/manifest.mjs"
 import { expect, test } from "./fixtures"
 import { ChatPage } from "./pages/ChatPage"
+import { pages } from "./pages/workflows"
 
 // One test per suggested prompt of the served group, made from the manifest of
 // the backend that serves it: the prompt text, the answers it may get and what
 // its answer must satisfy are never written here. Real model: the answer is
 // judged by the terms of its case.
 const manifest = loadManifest(process.env.UI_MANIFEST as string)
-
-// The left-hand menu entries of the pages that serve the group. A streaming
-// page shows the answer growing in more than one update.
-const PAGES: Record<
-  string,
-  { workflow: string; transport: string; streaming: boolean }[]
-> = {
-  auction: [
-    { workflow: "Publish Subscribe", transport: "A2A SLIM", streaming: false },
-    {
-      workflow: "Publish Subscribe Streaming",
-      transport: "A2A SLIM",
-      streaming: true,
-    },
-  ],
-}
-const pages = PAGES[process.env.UI_SERVE_GROUP ?? "auction"]
 
 for (const entry of pages) {
   test.describe(entry.workflow, () => {
@@ -41,7 +25,7 @@ for (const entry of pages) {
           await chat.send()
 
           const refused = prompt.statuses?.some((status) => status >= 400)
-          if (entry.streaming) {
+          if (entry.kind === "stream") {
             const streamed = await chat.streamedAnswer(prompt.text)
             if (refused) {
               // The stream masks the reason of a failure on purpose (a fixed
@@ -60,7 +44,10 @@ for (const entry of pages) {
             return
           }
 
-          const answer = await chat.answer()
+          const answer =
+            entry.kind === "feed"
+              ? await chat.feedAnswer()
+              : await chat.answer()
           expect(checkAnswer(answer, prompt.expectations), answer).toBeNull()
         })
       })

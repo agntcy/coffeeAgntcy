@@ -97,4 +97,21 @@ export class ChatPage {
     expect(text, "the final response of the stream").toContain(finalMarker)
     return { answer: text.replace(prompt, "").trim(), updates: states.length }
   }
+
+  /**
+   * The answer of a page that shows a progress feed of the agents first: the
+   * answer is the last paragraph, once the feed has finished.
+   */
+  async feedAnswer(timeoutMs = 240_000): Promise<string> {
+    const banner = this.conversation.getByRole("alert")
+    const paragraph = this.conversation.locator("p").last()
+    await expect(this.conversation.getByText("Processing Request")).toBeHidden({
+      timeout: timeoutMs,
+    })
+    await expect(banner.or(paragraph).first()).toBeVisible({
+      timeout: timeoutMs,
+    })
+    const shown = (await banner.count()) > 0 ? banner.first() : paragraph
+    return (await shown.innerText()).trim()
+  }
 }

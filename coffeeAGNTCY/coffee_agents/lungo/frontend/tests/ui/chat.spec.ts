@@ -1,8 +1,9 @@
 import { expect, test } from "./fixtures"
 import { ChatPage } from "./pages/ChatPage"
 
-const WORKFLOW = "Publish Subscribe"
-const TRANSPORT = "A2A SLIM"
+import { pages } from "./pages/workflows"
+
+const { workflow: WORKFLOW, transport: TRANSPORT } = pages[0]
 
 test("selecting a suggested prompt puts it in the input unchanged", async ({
   page,
