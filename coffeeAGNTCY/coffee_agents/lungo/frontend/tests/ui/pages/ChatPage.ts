@@ -21,7 +21,9 @@ export class ChatPage {
     this.menuItems = page.getByRole("menuitem")
     this.input = page.getByRole("textbox", { name: "Message to agents" })
     this.sendButton = page.getByRole("button", { name: "Send", exact: true })
-    this.conversation = page.getByRole("region", { name: "Conversation" })
+    this.conversation = page
+      .getByTestId("chat")
+      .getByRole("region", { name: "Conversation", exact: true })
   }
 
   /** Opens a menu entry: the workflow region and one of its transports. */
@@ -62,5 +64,37 @@ export class ChatPage {
     await expect(banner.or(body).first()).not.toBeEmpty({ timeout: timeoutMs })
     const shown = (await banner.count()) > 0 ? banner.first() : body
     return (await shown.innerText()).trim()
+  }
+
+  /**
+   * The answer of a streaming page, which grows in the conversation while the
+   * backend streams: its steps, then a final response. Polls the text until
+   * the final marker shows (or the backend refused the request and a banner
+   * shows), and counts the distinct states it saw, so a test can check that
+   * the answer arrived in more than one update.
+   */
+  async streamedAnswer(
+    prompt: string,
+    finalMarker = "Final response",
+    timeoutMs = 240_000,
+  ): Promise<{ answer: string; updates: number }> {
+    const banner = this.conversation.getByRole("alert")
+    const states: string[] = []
+    const deadline = Date.now() + timeoutMs
+    let text = ""
+    while (Date.now() < deadline) {
+      if ((await banner.count()) > 0) {
+        return {
+          answer: (await banner.first().innerText()).trim(),
+          updates: states.length,
+        }
+      }
+      text = (await this.conversation.innerText()).replace(/\s+/g, " ").trim()
+      if (text && states[states.length - 1] !== text) states.push(text)
+      if (text.includes(finalMarker)) break
+      await this.page.waitForTimeout(200)
+    }
+    expect(text, "the final response of the stream").toContain(finalMarker)
+    return { answer: text.replace(prompt, "").trim(), updates: states.length }
   }
 }
