@@ -4,9 +4,10 @@
  * a loading indicator), `stream` (an answer that grows in several updates
  * until a final response) or `feed` (a progress feed of the agents, then the
  * answer as the last paragraph) or `recruiter` (a feed that ends with
- * "Recruiter completed", then the answer as one message).
+ * "Recruiter completed", then the answer as one message) or `verdict` (the
+ * supply chain run: the rounds of messages, then the checker verdict).
  */
-export type AnswerKind = "answer" | "stream" | "feed" | "recruiter"
+export type AnswerKind = "answer" | "stream" | "feed" | "recruiter" | "verdict"
 
 export interface WorkflowPage {
   workflow: string
@@ -28,6 +29,13 @@ export const PAGES: Record<string, WorkflowPage[]> = {
   ],
   recruiter: [
     { workflow: "Recruiter", transport: "A2A HTTP", kind: "recruiter" },
+  ],
+  supply_chain: [
+    {
+      workflow: "Supply Chain Commitment",
+      transport: "A2A SLIM",
+      kind: "verdict",
+    },
   ],
 }
 

@@ -141,4 +141,23 @@ export class ChatPage {
       .toBe(false)
     return (await bodies.last().innerText()).trim()
   }
+
+  /**
+   * The answer of the supply chain page: the rounds of messages of the run,
+   * then the checker verdict (PASS, FAIL or INVALID) with the failure codes.
+   * The answer is the text from the verdict on. The run is designed to fail
+   * in some share of the runs, so a test judges that a verdict exists, not
+   * which one.
+   */
+  async verdictAnswer(timeoutMs = 240_000): Promise<string> {
+    const banner = this.conversation.getByRole("alert")
+    const verdict = this.conversation.getByText(/Checker verdict: \w+/)
+    await expect(banner.or(verdict).first()).toBeVisible({
+      timeout: timeoutMs,
+    })
+    if ((await banner.count()) > 0)
+      return (await banner.first().innerText()).trim()
+    const text = (await this.conversation.innerText()).replace(/\s+/g, " ")
+    return text.slice(text.indexOf("Checker verdict")).trim()
+  }
 }

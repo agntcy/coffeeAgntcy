@@ -61,7 +61,9 @@ for (const entry of pages) {
                 ? await chat.feedAnswer()
                 : entry.kind === "recruiter"
                   ? await chat.recruiterAnswer()
-                  : await chat.answer()
+                  : entry.kind === "verdict"
+                    ? await chat.verdictAnswer()
+                    : await chat.answer()
             expect(
               checkAnswer(answer, prompt.expectations),
               `${prompt.id}: ${answer}`,
