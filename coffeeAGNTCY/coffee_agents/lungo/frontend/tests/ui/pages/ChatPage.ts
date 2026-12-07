@@ -50,12 +50,17 @@ export class ChatPage {
     await this.sendButton.click()
   }
 
-  /** The text of the agent answer once it has arrived. */
+  /**
+   * The text of the agent answer once it has arrived. A request the backend
+   * refused shows as an error banner instead, and its text is the answer.
+   */
   async answer(timeoutMs = 240_000): Promise<string> {
     const loading = this.conversation.getByText("Agent is responding")
     await expect(loading).toBeHidden({ timeout: timeoutMs })
-    const bodies = this.conversation.locator(".MuiTypography-body1")
-    await expect(bodies.last()).not.toBeEmpty({ timeout: timeoutMs })
-    return (await bodies.last().innerText()).trim()
+    const banner = this.conversation.getByRole("alert")
+    const body = this.conversation.locator(".MuiTypography-body1").last()
+    await expect(banner.or(body).first()).not.toBeEmpty({ timeout: timeoutMs })
+    const shown = (await banner.count()) > 0 ? banner.first() : body
+    return (await shown.innerText()).trim()
   }
 }

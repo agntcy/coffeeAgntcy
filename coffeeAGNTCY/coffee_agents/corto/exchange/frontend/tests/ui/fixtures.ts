@@ -10,14 +10,21 @@ import { loadManifest } from "../../../../../ui_testkit/src/manifest.mjs"
 type Fixtures = {
   manifest: ReturnType<typeof loadManifest>
   pageProblems: string[]
+  allowedStatuses: number[]
 }
 
 export const test = base.extend<Fixtures>({
   // Every test fails when the page logged an error, threw, or a request failed
   // (a 4xx or 5xx answer or no answer), so a broken page cannot pass silently.
+  // Answers of 400 or more that a test expects (a designed refusal).
+  allowedStatuses: [[], { option: true }],
   pageProblems: [
-    async ({ page, manifest }, provide) => {
-      const problems = collectPageProblems(page, Object.values(manifest.urls))
+    async ({ page, manifest, allowedStatuses }, provide) => {
+      const problems = collectPageProblems(
+        page,
+        Object.values(manifest.urls),
+        allowedStatuses,
+      )
       await provide(problems)
       expect(problems, "problems the page showed").toEqual([])
     },

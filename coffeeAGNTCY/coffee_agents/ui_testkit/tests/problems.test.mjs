@@ -84,3 +84,28 @@ test("a success answer and a console warning are fine", () => {
 
   assert.deepEqual(problems, [])
 })
+
+test("an answer the prompt is designed to get is not a problem", () => {
+  const page = fakePage()
+  const problems = collectPageProblems(page, [SERVED], [500])
+
+  page.emit("response", {
+    status: () => 500,
+    url: () => `${SERVED}/y`,
+    request: () => ({ method: () => "POST" }),
+  })
+  page.emit("console", {
+    type: () => "error",
+    text: () =>
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    location: () => ({ url: `${SERVED}/y` }),
+  })
+  page.emit("response", {
+    status: () => 404,
+    url: () => `${SERVED}/z`,
+    request: () => ({ method: () => "GET" }),
+  })
+
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /^404/)
+})

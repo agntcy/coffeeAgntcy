@@ -16,9 +16,11 @@
  *
  * @param {import("@playwright/test").Page} page
  * @param {string[]} servedOrigins URLs of the started backends
+ * @param {number[]} [allowedStatuses] answers of 400 or more that the prompt under test is designed
+ *   to get (the `statuses` of its case), so a designed refusal is not a problem
  * @returns {string[]} the live list of problems
  */
-export function collectPageProblems(page, servedOrigins) {
+export function collectPageProblems(page, servedOrigins, allowedStatuses = []) {
   const origins = servedOrigins.map((url) => new URL(url).origin)
   /** @type {string[]} */
   const problems = []
@@ -32,7 +34,10 @@ export function collectPageProblems(page, servedOrigins) {
 
   page.on("pageerror", (error) => problems.push(`page error: ${error.message}`))
   page.on("console", (message) => {
-    if (message.type() === "error" && served(message.location().url)) {
+    const designed = allowedStatuses.some((status) =>
+      message.text().includes(`status of ${status}`),
+    )
+    if (message.type() === "error" && served(message.location().url) && !designed) {
       problems.push(`console error: ${message.text()}`)
     }
   })
@@ -43,7 +48,11 @@ export function collectPageProblems(page, servedOrigins) {
     }
   })
   page.on("response", (response) => {
-    if (response.status() >= 400 && served(response.url())) {
+    if (
+      response.status() >= 400 &&
+      served(response.url()) &&
+      !allowedStatuses.includes(response.status())
+    ) {
       problems.push(`${response.status()}: ${response.request().method()} ${response.url()}`)
     }
   })

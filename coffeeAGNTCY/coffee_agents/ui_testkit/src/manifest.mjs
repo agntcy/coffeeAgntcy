@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs"
  * @property {import("./expectations.mjs").Expectations | null} expectations
  * @property {string[]} agents
  * @property {string[]} after
+ * @property {number[]} statuses HTTP statuses the prompt may get (a designed refusal has 400 or more)
  */
 
 /**
