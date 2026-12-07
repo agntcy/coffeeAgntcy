@@ -40,7 +40,7 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 6. UI page and prompt tests, real model (one commit per page, then one per prompt)
 
-- [ ] 6.1 Corto page tests: prompt list loads from the backend and the page shows no error. Then one commit per corto prompt (3). Verify each by running it in real mode.
+- [x] 6.1 Corto page tests: prompt list loads from the backend and the page shows no error (smoke and chat specs, with the page problems check). The prompts are one generated test per covered manifest prompt in one spec (`prompts.spec.ts`), not three hand written ones, so one commit covers all three (generic form, no copy of a prompt or its terms). Real mode: 3 of 3 pass through the browser, 3.4 to 5.6 s each.
 - [ ] 6.2 Lungo "Publish Subscribe" page, then one commit per prompt (7). Verify each in real mode.
 - [ ] 6.3 Lungo "Publish Subscribe Streaming" page, then one commit per prompt (7), checking that the response arrives in more than one update. Verify each in real mode.
 - [ ] 6.4 Lungo "Group Messaging" page, then its prompt (1). Verify each in real mode.
