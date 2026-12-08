@@ -149,6 +149,21 @@ tasks:
     cmds:
       - scripts/llm/calibrate_prompt.bash {{.CLI_ARGS}}
 
+  llm:proxy:
+    desc: >-
+      Serve the recorded model responses of one project as a fake model
+      proxy until interrupted (calls no model, needs no credentials).
+    summary: |
+      Usage:   task llm:proxy -- <corto|lungo> [--port N] [--host H] [--mode modal|sample] [--seed N]
+      Example: task llm:proxy -- corto --mode sample --seed 4
+      Prints the environment to export (LITELLM_PROXY_BASE_URL,
+      LITELLM_PROXY_API_KEY, LLM_MODEL) so an application asks the fake
+      proxy instead of the real model. The test suites start the same
+      proxy by themselves in fake mode. See scripts/llm/serve_proxy.bash and
+      .agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md.
+    cmds:
+      - scripts/llm/serve_proxy.bash {{.CLI_ARGS}}
+
   llm:record:
     desc: >-
       Record samples of one suggested prompt through the real model

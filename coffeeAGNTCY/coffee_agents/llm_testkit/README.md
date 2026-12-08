@@ -13,7 +13,9 @@ Design: [`openspec/changes/suggested-prompt-e2e-tests/design.md`](../../../opens
 | `llm_testkit.pytest_plugin` | Applies the choice once per session, reports it in the header, adds the `llm` marker to prompt tests in real mode, and drives recording with `--llm-record` |
 | `llm_testkit.normalize` | Turns a model request into its identity (model, messages, tools, output format) and hashes it into the request key shared by record and replay. Volatile parts are scrubbed: stream flags, tool call ids, dashed UUIDs, bare 32 character hex ids (`uuid4().hex`) and timestamps |
 | `llm_testkit.recording` | The recording file: distinct responses per request with counts and probabilities, secret scrubbing, modal and seeded sampling |
-| `llm_testkit.proxy` | OpenAI-compatible proxy on `/chat/completions` and `/v1/chat/completions`, with a record mode that forwards to the real model |
+| `llm_testkit.proxy` | OpenAI-compatible proxy on `/chat/completions` and `/v1/chat/completions`: `ModelProxy` records through the real model, `ReplayProxy` answers from recordings |
+| `llm_testkit.proxy_cli` | `task llm:proxy`: serves a project's recordings as a standalone fake proxy and prints the environment to use it |
+| `llm_testkit.replay` | `ReplaySet`: merges recordings, answers a request with the most probable (`modal`) or a drawn (`sample`) response, and explains a request without a recording |
 | `llm_testkit.recorder` | Session recorder that attributes model traffic to a prompt |
 | `llm_testkit.calibrate` and `llm_testkit.calibrate_cli` | Scores recorded samples against expectations and applies the 95 percent stability gate |
 
@@ -54,9 +56,21 @@ def test_prompt(llm_recorder, llm_samples):
 
 The loop is inside one test run so the agents start once, not once per sample. Without `--llm-record` the recorder does nothing and `llm_samples` is 1.
 
+## Replay: the fake model
+
+In fake mode the plugin starts a `ReplayProxy` on a free port over every recording in `--llm-recordings-dir` (default `tests/recordings`) and exports `LITELLM_PROXY_BASE_URL`, a random session key and the recorded `LLM_MODEL`. The same prompt tests then run with no model, no credentials and no network. A prompt that has several steps (the recruiter sequence) needs no special handling: all recordings are merged, and each step's request contains the earlier conversation, so the chain is found request by request.
+
+- `LLM_REPLAY_MODE=modal` (default) answers with the most probable recorded response, so runs agree. `LLM_REPLAY_MODE=sample` draws by probability, seeded by `LLM_REPLAY_SEED`, to exercise the variance.
+- A request without a recording gets HTTP 422 and is kept. The error names the nearest recorded request, says where they differ (message count, last user message, or an earlier message, the tools or the format) and hints at `LLM_MODEL` when the model name was never recorded. Because an application may swallow the error, the session also fails at the end and prints each such request under `llm replay: requests without a recording`.
+- Known limit (task 7.3): each response is picked on its own, so a run whose later requests contain the earlier model answers (several agents that each invent a value, then an aggregator) only matches when that combination was recorded. Single step prompts and prompts whose earlier answers do not vary replay fully (the corto prompts do); the lungo prompts stay skipped in fake mode until the recordings are sample-coherent.
+- A recording stores the model name of its requests (`model`), because the name is part of every request key. A project with no recordings starts no replay.
+- A streaming client gets the recorded message re-chunked (at least three updates), not the original chunks.
+
+`task llm:proxy -- <project>` serves the same replay by hand, for a manual run of an application or of the UI.
+
 ## Reaching the proxy from a container
 
-The recording proxy binds to 127.0.0.1. Set `LLM_PROXY_BIND_HOST=0.0.0.0` when a container has to reach it (the lungo recruiter service runs in Docker): the plugin then also exports `LLM_PROXY_CONTAINER_URL`, the address a container uses for the host (`http://host.docker.internal:<port>`). The session key in `LITELLM_PROXY_API_KEY` is random for every run and the proxy rejects any other key, because the proxy forwards with the real upstream key and must not answer a stranger on the network.
+The recording and replay proxies bind to 127.0.0.1. Set `LLM_PROXY_BIND_HOST=0.0.0.0` when a container has to reach it (the lungo recruiter service runs in Docker): the plugin then also exports `LLM_PROXY_CONTAINER_URL`, the address a container uses for the host (`http://host.docker.internal:<port>`). The session key in `LITELLM_PROXY_API_KEY` is random for every run and the proxy rejects any other key, because the proxy forwards with the real upstream key and must not answer a stranger on the network.
 
 ## Case files
 
