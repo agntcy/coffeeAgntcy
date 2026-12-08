@@ -46,15 +46,12 @@ class TestSuggestedPrompts:
         transport_config,
         prompt,
         sommelier_model,
-        llm_backend,
         llm_recorder,
         llm_samples,
     ):
         transport = transport_config["DEFAULT_MESSAGE_TRANSPORT"]
         if llm_recorder.active and transport != "SLIM":
             pytest.skip("recorded once, over SLIM: the model requests do not depend on it")
-        if llm_backend.mode == "fake":
-            pytest.skip("replay through the fake proxy arrives with task 7 of the change")
 
         expectations, references = load_expectations(CASE_DIR / f"{prompt.prompt_id}.json")
         logger.info("prompt %s over %s", prompt.prompt_id, transport)
