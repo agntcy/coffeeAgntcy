@@ -1,4 +1,4 @@
-"""OpenAI-compatible proxy for the model, with a record mode.
+"""OpenAI-compatible proxy for the model, with a record mode and a replay mode.
 
 Every litellm caller of the applications (ChatOpenAI, the ADK callers, the
 Brazil farm) posts to ``<base>/chat/completions`` with a bearer key. Pointing
@@ -8,17 +8,29 @@ Record mode forwards each request to the real model proxy, hands the request
 and the final response to a sink, and answers the client. The upstream is
 always asked without streaming and without its response cache. A streaming client gets the final message
 re-chunked, so the real chunk boundaries are not preserved (design decision 3).
+
+Replay mode answers from recordings and never calls a model. A request without
+a recording gets HTTP 422 with the nearest recorded request, and is kept in
+``ReplayProxy.unknown`` so a test run can fail even when an application
+swallows the error.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import random
 import threading
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
+from llm_testkit.normalize import normalize_request, request_key
+from llm_testkit.replay import MODES, ReplaySet, UnknownRequest
+
+DUMP_DIR_VARIABLE = "LLM_PROXY_DUMP_DIR"
 PATHS = ("/chat/completions", "/v1/chat/completions")
 CONTENT_CHUNK_SIZE = 24
 UPSTREAM_TIMEOUT_SECONDS = 300
@@ -66,25 +78,14 @@ def sse_events(body: dict, chunk_size: int = CONTENT_CHUNK_SIZE) -> list[str]:
     return events
 
 
-class ModelProxy:
-    """Record-mode proxy. Use as a context manager."""
+class _Proxy:
+    """The server part both modes share: routes, bearer key, replies."""
 
-    def __init__(
-        self,
-        upstream_base_url: str,
-        upstream_api_key: str,
-        sink: Callable[[dict, dict], None],
-        host: str = "127.0.0.1",
-        port: int = 0,
-        token: str | None = None,
-    ) -> None:
+    def __init__(self, host: str, port: int, token: str | None) -> None:
         """``host`` is the bind address: 0.0.0.0 lets a container reach the
         proxy. ``token``, when set, is the bearer key every client must send,
-        so a proxy that is reachable from outside the loopback never forwards
-        for a stranger with the real upstream key."""
-        self._upstream = upstream_base_url.rstrip("/")
-        self._key = upstream_api_key
-        self._sink = sink
+        so a proxy that is reachable from outside the loopback never answers
+        (or forwards, in record mode) for a stranger."""
         self._token = token
         self.bound_host = host
         proxy = self
@@ -109,7 +110,7 @@ class ModelProxy:
     def port(self) -> int:
         return self._server.server_port
 
-    def __enter__(self) -> "ModelProxy":
+    def __enter__(self):
         self._thread.start()
         return self
 
@@ -132,21 +133,78 @@ class ModelProxy:
             self._reply(handler, 401, {"error": {"message": "invalid proxy key"}})
             return
         request = json.loads(body or b"{}")
-        wants_stream = bool(request.get("stream"))
-
-        status, payload = self._forward(request)
+        self._dump(request)
+        status, payload = self._respond(request)
         if status != 200:
             self._reply(handler, status, payload)
-            return
-        try:
-            self._sink(request, payload)
-        except Exception as error:  # reported to the caller, never swallowed
-            self._reply(handler, 500, {"error": {"message": f"recording failed: {error}"}})
-            return
-        if wants_stream:
+        elif request.get("stream"):
             self._stream(handler, payload)
         else:
             self._reply(handler, 200, payload)
+
+    def _dump(self, request: dict) -> None:
+        """Debug aid: with LLM_PROXY_DUMP_DIR set, keep the normalized form of
+        every request under its key, so two runs can be compared with diff."""
+        directory = os.environ.get(DUMP_DIR_VARIABLE)
+        if not directory:
+            return
+        Path(directory).mkdir(parents=True, exist_ok=True)
+        path = Path(directory) / f"{request_key(request)}.json"
+        path.write_text(
+            json.dumps(normalize_request(request), indent=1, sort_keys=True, ensure_ascii=True),
+            encoding="utf-8",
+        )
+
+    def _respond(self, request: dict) -> tuple[int, dict]:
+        raise NotImplementedError
+
+    @staticmethod
+    def _reply(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
+        data = json.dumps(payload).encode()
+        handler.send_response(status)
+        handler.send_header("content-type", "application/json")
+        handler.send_header("content-length", str(len(data)))
+        handler.end_headers()
+        handler.wfile.write(data)
+
+    @staticmethod
+    def _stream(handler: BaseHTTPRequestHandler, payload: dict) -> None:
+        handler.send_response(200)
+        handler.send_header("content-type", "text/event-stream")
+        handler.send_header("cache-control", "no-cache")
+        handler.send_header("connection", "close")
+        handler.end_headers()
+        for event in sse_events(payload):
+            handler.wfile.write(f"data: {event}\n\n".encode())
+            handler.wfile.flush()
+        handler.close_connection = True
+
+class ModelProxy(_Proxy):
+    """Record-mode proxy. Use as a context manager."""
+
+    def __init__(
+        self,
+        upstream_base_url: str,
+        upstream_api_key: str,
+        sink: Callable[[dict, dict], None],
+        host: str = "127.0.0.1",
+        port: int = 0,
+        token: str | None = None,
+    ) -> None:
+        super().__init__(host, port, token)
+        self._upstream = upstream_base_url.rstrip("/")
+        self._key = upstream_api_key
+        self._sink = sink
+
+    def _respond(self, request: dict) -> tuple[int, dict]:
+        status, payload = self._forward(request)
+        if status != 200:
+            return status, payload
+        try:
+            self._sink(request, payload)
+        except Exception as error:  # reported to the caller, never swallowed
+            return 500, {"error": {"message": f"recording failed: {error}"}}
+        return 200, payload
 
     def _forward(self, request: dict) -> tuple[int, dict]:
         # Ask the upstream to bypass its response cache, in the body and as a
@@ -180,23 +238,34 @@ class ModelProxy:
             finally:
                 error.close()
 
-    @staticmethod
-    def _reply(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
-        data = json.dumps(payload).encode()
-        handler.send_response(status)
-        handler.send_header("content-type", "application/json")
-        handler.send_header("content-length", str(len(data)))
-        handler.end_headers()
-        handler.wfile.write(data)
+class ReplayProxy(_Proxy):
+    """Replay-mode proxy: answers from recordings, calls no model."""
 
-    @staticmethod
-    def _stream(handler: BaseHTTPRequestHandler, payload: dict) -> None:
-        handler.send_response(200)
-        handler.send_header("content-type", "text/event-stream")
-        handler.send_header("cache-control", "no-cache")
-        handler.send_header("connection", "close")
-        handler.end_headers()
-        for event in sse_events(payload):
-            handler.wfile.write(f"data: {event}\n\n".encode())
-            handler.wfile.flush()
-        handler.close_connection = True
+    def __init__(
+        self,
+        replay: ReplaySet,
+        mode: str = "modal",
+        seed: int | None = None,
+        host: str = "127.0.0.1",
+        port: int = 0,
+        token: str | None = None,
+    ) -> None:
+        if mode not in MODES:
+            raise ValueError(f"replay mode must be modal or sample, got {mode!r}")
+        super().__init__(host, port, token)
+        self._replay = replay
+        self._mode = mode
+        self._rng = random.Random(seed)
+        self._lock = threading.Lock()
+        self.unknown: list[str] = []
+
+    def _respond(self, request: dict) -> tuple[int, dict]:
+        try:
+            with self._lock:
+                return 200, self._replay.respond(request, self._mode, self._rng)
+        except UnknownRequest as error:
+            with self._lock:
+                self.unknown.append(str(error))
+            return 422, {
+                "error": {"type": "llm_testkit_unknown_request", "message": str(error)}
+            }

@@ -49,7 +49,7 @@ def _stable_response(body: dict) -> dict:
     return {k: v for k, v in body.items() if k not in _VOLATILE_RESPONSE_FIELDS}
 
 
-def _signature(body: dict) -> str:
+def response_signature(body: dict) -> str:
     """Identity of a response: what it says, not when or under which id."""
     parts = []
     for choice in body.get("choices", []):
@@ -73,7 +73,7 @@ def _signature(body: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _summary(request: dict) -> str:
+def summarize(request: dict) -> str:
     users = [
         m.get("content")
         for m in request.get("messages", [])
@@ -100,14 +100,23 @@ class Recording:
         self.prompt_id = prompt_id
         self.secrets = list(secrets)
         self.finals: list[str] = []
+        # The model name the requests carried: it is part of every request key,
+        # so a replay has to ask for the same one.
+        self.model: str | None = None
         self._entries: dict[str, _Entry] = {}
 
     def add(self, request: dict, response: dict) -> None:
+        model = request.get("model")
+        if self.model is not None and model != self.model:
+            raise ValueError(
+                f"recording {self.prompt_id} mixes models {self.model!r} and {model!r}"
+            )
+        self.model = model
         key = request_key(request)
         entry = self._entries.setdefault(
-            key, _Entry(_summary(normalize_request(request)))
+            key, _Entry(summarize(normalize_request(request)))
         )
-        signature = _signature(response)
+        signature = response_signature(response)
         recorded = entry.responses.setdefault(
             signature, _Response(_stable_response(response))
         )
@@ -139,6 +148,13 @@ class Recording:
         chosen = rng.choices(responses, weights=[r.count for r in responses])[0]
         return chosen.body
 
+    def items(self) -> list[tuple[str, str, list[tuple[dict, int]]]]:
+        """Every entry as (request key, request summary, [(response body, count)])."""
+        return [
+            (key, entry.summary, [(r.body, r.count) for r in entry.responses.values()])
+            for key, entry in self._entries.items()
+        ]
+
     def to_dict(self) -> dict:
         entries = []
         for key in sorted(self._entries):
@@ -163,6 +179,7 @@ class Recording:
             counted[text] = counted.get(text, 0) + 1
         return {
             "prompt_id": self.prompt_id,
+            "model": self.model,
             "samples": len(self.finals),
             "finals": [{"text": t, "count": c} for t, c in counted.items()],
             "entries": entries,
@@ -178,12 +195,13 @@ class Recording:
     def load(cls, path: Path) -> "Recording":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         rec = cls(data["prompt_id"])
+        rec.model = data.get("model")
         for final in data.get("finals", []):
             rec.finals += [final["text"]] * final["count"]
         for entry in data["entries"]:
             loaded = _Entry(entry["request_summary"])
             for response in entry["responses"]:
-                loaded.responses[_signature(response["body"])] = _Response(
+                loaded.responses[response_signature(response["body"])] = _Response(
                     response["body"], response["count"]
                 )
             rec._entries[entry["request_key"]] = loaded

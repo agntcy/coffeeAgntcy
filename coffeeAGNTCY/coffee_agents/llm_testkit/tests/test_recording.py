@@ -209,3 +209,21 @@ def test_dashes_in_answers_are_escaped_in_the_file_and_round_trip(tmp_path):
     loaded = Recording.load(path)
     assert loaded.modal(REQ)["choices"][0]["message"]["content"] == f"light {EM} floral {EN} bright"
     assert loaded.finals == [f"light {EM} floral"]
+
+
+def test_the_model_name_is_kept_in_the_file_and_loaded_back(tmp_path):
+    rec = Recording("p")
+    rec.add({"model": "azure/gpt-4o", "messages": [{"role": "user", "content": "hi"}]}, {"choices": []})
+    path = tmp_path / "p.json"
+    rec.save(path)
+
+    assert json.loads(path.read_text())["model"] == "azure/gpt-4o"
+    assert Recording.load(path).model == "azure/gpt-4o"
+
+
+def test_a_recording_that_mixes_models_is_refused():
+    rec = Recording("p")
+    rec.add({"model": "a", "messages": []}, {"choices": []})
+
+    with pytest.raises(ValueError, match="mixes models"):
+        rec.add({"model": "b", "messages": []}, {"choices": []})
