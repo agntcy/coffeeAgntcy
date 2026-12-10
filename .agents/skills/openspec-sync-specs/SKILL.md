@@ -7,7 +7,7 @@ compatibility: Requires openspec CLI.
 metadata:
   author: openspec
   version: "1.0"
-  generatedBy: "2.1.0"
+  generatedBy: "2.2.0"
 ---
 
 Sync delta specs from a change to main specs.
