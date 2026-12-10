@@ -22,16 +22,16 @@ HELM_VERSION="v4.3.2"
 # renovate: datasource=node-version depName=node
 NODE_VERSION="26.13.1"
 # renovate: datasource=npm depName=@fission-ai/openspec
-OPENSPEC_VERSION="2.1.0"
+OPENSPEC_VERSION="2.2.0"
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION="44.247.2"
+RENOVATE_VERSION="44.264.1"
 # renovate: datasource=github-releases depName=koalaman/shellcheck extractVersion=^v(?<version>.*)$
 SHELLCHECK_VERSION="0.11.0"
 # renovate: datasource=github-releases depName=mvdan/sh extractVersion=^v(?<version>.*)$
 SHFMT_VERSION="3.14.1"
 # renovate: datasource=pypi depName=sigstore
-SIGSTORE_VERSION="4.5.1"
+SIGSTORE_VERSION="4.6.0"
 # renovate: datasource=github-releases depName=go-task/task
 TASK_VERSION="v3.54.0"
 # renovate: datasource=github-releases depName=astral-sh/uv
-UV_VERSION="0.13.8"
+UV_VERSION="0.13.10"
