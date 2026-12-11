@@ -96,12 +96,16 @@ const SuggestedPromptsDropdown: React.FC<SuggestedPromptsDropdownProps> = ({
   const { categories, isLoading, isUnavailable, unavailableMessage } = prompts
   const options = useMemo(
     () =>
-      categoriesToMenuOptions(categories, (prompt, description) => (
-        <CustomDropdownListItemContent
-          prompt={prompt}
-          description={description}
-        />
-      )),
+      categoriesToMenuOptions(
+        categories,
+        (prompt, description, expectedOutcome) => (
+          <CustomDropdownListItemContent
+            prompt={prompt}
+            description={description}
+            expectedOutcome={expectedOutcome}
+          />
+        ),
+      ),
     [categories],
   )
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
