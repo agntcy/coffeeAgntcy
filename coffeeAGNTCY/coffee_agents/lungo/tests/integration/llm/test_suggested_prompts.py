@@ -42,16 +42,13 @@ CASES = [
 )
 class TestSuggestedPrompts:
     @pytest.fixture(autouse=True)
-    def _skip_before_starting_agents(
-        self, transport_config, prompt, llm_backend, llm_recorder
-    ):
+    def _skip_before_starting_agents(self, transport_config, prompt, llm_recorder):
         # Autouse fixtures are set up before agents_up, so a skipped run does
         # not start the agents at all.
         reason = support.skip_reason(
             support.GROUPS[prompt.group],
             transport_config["DEFAULT_MESSAGE_TRANSPORT"],
             llm_recorder.active,
-            llm_backend.mode,
             [p.prompt_id for p in support.successors_of(prompt)],
         )
         if reason:
@@ -89,6 +86,7 @@ class TestSuggestedPrompts:
         llm_recorder.begin(prompt.prompt_id)
         problems = []
         for sample in range(llm_samples):
+            llm_recorder.set_sample(sample)
             session = (
                 support.session_id_for(prompt, sample) if group.uses_sessions else None
             )

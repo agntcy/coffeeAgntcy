@@ -183,7 +183,6 @@ def skip_reason(
     group: Group,
     transport: str,
     recording: bool,
-    backend_mode: str,
     successor_ids: list[str] | tuple[str, ...] = (),
 ) -> str | None:
     """Why a prompt test is skipped, or None when it runs.
@@ -204,8 +203,6 @@ def skip_reason(
             "record the chain through its last prompt, "
             f"{successor_ids[-1]}, which records every step of it"
         )
-    if backend_mode == "fake" and not recording:
-        return "replay through the fake proxy arrives with task 7 of the change"
     return None
 
 
