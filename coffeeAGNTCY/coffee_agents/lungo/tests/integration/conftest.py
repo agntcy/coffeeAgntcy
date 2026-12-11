@@ -55,6 +55,9 @@ AGENTS = {
     "vietnam-farm": {
         "cmd": ["python", "-m", "agents.farms.vietnam.farm_server", "--no-reload"],
         "ready_pattern": r"Agent ready",
+        # A request must look the same whatever was asked before: recordings
+        # and the UI run (one long run of the agents) depend on it.
+        "env": {"VIETNAM_FARM_SESSION_PER_REQUEST": "true"},
     },
     "weather-mcp": {
         "cmd": ["uv", "run", "-m", "agents.mcp_servers.weather_service"],
