@@ -15,6 +15,11 @@ on:
         description: 'Space-separated pytest directory arguments and flags, e.g. tests --ignore=tests/integration/llm'
         required: true
         type: string
+      install_args:
+        description: 'Arguments of uv sync (the default installs the dev extra; a project with no extras passes an empty value).'
+        required: false
+        type: string
+        default: '--extra dev'
       pip_overrides:
         description: 'One-per-line PEP 508 specs to force (applied only if declared; a <project>: prefix scopes a line).'
         required: false
@@ -37,11 +42,15 @@ permissions:
 jobs:
   run-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ${{ inputs.project_dir }}
     env:
       WORKFLOW_API_KEY: TheAnswerIs42
+      # The prompt tests replay their recordings through the fake model proxy:
+      # no model, no credentials, never the real model in CI.
+      LLM_TEST_BACKEND: fake
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,7 +96,7 @@ jobs:
           allow_missing_compose: ${{ inputs.project_name == 'recruiter' }}
 
       - name: Resolve and install
-        run: uv sync --extra dev
+        run: uv sync ${{ inputs.install_args }}
 
       - name: Run tests
         run: |

@@ -4,7 +4,10 @@ on:
   push:
     branches:
       - main
+    tags: ['*']
     paths:
+      - 'coffeeAGNTCY/coffee_agents/llm_testkit/**'
+      - 'coffeeAGNTCY/coffee_agents/ui_testkit/**'
       - 'coffeeAGNTCY/coffee_agents/corto/**'
       - 'coffeeAGNTCY/coffee_agents/lungo/**'
       - 'coffeeAGNTCY/coffee_agents/recruiter/**'
@@ -21,6 +24,8 @@ on:
       - '.dockerignore'
   pull_request:
     paths:
+      - 'coffeeAGNTCY/coffee_agents/llm_testkit/**'
+      - 'coffeeAGNTCY/coffee_agents/ui_testkit/**'
       - 'coffeeAGNTCY/coffee_agents/corto/**'
       - 'coffeeAGNTCY/coffee_agents/lungo/**'
       - 'coffeeAGNTCY/coffee_agents/recruiter/**'
@@ -126,7 +131,7 @@ jobs:
     with:
       project_dir: coffeeAGNTCY/coffee_agents/corto
       project_name: corto
-      test_paths: tests --ignore=tests/integration/llm -m "not llm"
+      test_paths: tests -m "not llm"
       pip_overrides: ${{ inputs.pip_overrides }}
       pip_constraints: ${{ inputs.pip_constraints }}
       docker_overrides: ${{ inputs.docker_overrides }}
@@ -153,7 +158,7 @@ jobs:
     with:
       project_dir: coffeeAGNTCY/coffee_agents/lungo
       project_name: lungo
-      test_paths: tests --ignore=tests/integration/llm -m "not llm"
+      test_paths: tests -m "not llm"
       pip_overrides: ${{ inputs.pip_overrides }}
       pip_constraints: ${{ inputs.pip_constraints }}
       docker_overrides: ${{ inputs.docker_overrides }}
@@ -184,6 +189,23 @@ jobs:
       pip_overrides: ${{ inputs.pip_overrides }}
       pip_constraints: ${{ inputs.pip_constraints }}
       docker_overrides: ${{ inputs.docker_overrides }}
+
+  tests-llm-testkit:
+    name: tests / llm_testkit
+    needs: subprojects-to-test
+    concurrency:
+      group: python-tests-llm-testkit-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    if: |
+      needs.subprojects-to-test.outputs.test_corto == 'true' ||
+      needs.subprojects-to-test.outputs.test_lungo == 'true' ||
+      needs.subprojects-to-test.outputs.test_recruiter == 'true'
+    uses: ./.github/workflows/test-reusable.yaml
+    with:
+      project_dir: coffeeAGNTCY/coffee_agents/llm_testkit
+      project_name: llm_testkit
+      test_paths: tests
+      install_args: ''
 
   tests-recruiter-path-skip:
     name: tests / recruiter
