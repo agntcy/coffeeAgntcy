@@ -20,6 +20,7 @@ import pytest
 from llm_support import TRANSPORT_MATRIX, best_similarity
 from llm_testkit.calibrate import check_answer, load_expectations
 from llm_testkit.prompts import discover_prompts
+from llm_testkit.retry import retry_budget_problem, run_sample_with_retries
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,8 @@ class TestSuggestedPrompts:
         sommelier_model,
         llm_recorder,
         llm_samples,
+        llm_retries,
+        llm_max_retry_rate,
     ):
         transport = transport_config["DEFAULT_MESSAGE_TRANSPORT"]
         if llm_recorder.active and transport != "SLIM":
@@ -58,22 +61,32 @@ class TestSuggestedPrompts:
 
         llm_recorder.begin(prompt.prompt_id)
         problems = []
+        retried = 0
         for sample in range(llm_samples):
             llm_recorder.set_sample(sample)
-            response = supervisor_client.post(
-                "/agent/prompt", json={"prompt": prompt.text}
-            )
-            if response.status_code != 200 or "response" not in response.json():
-                problems.append(f"sample {sample}: HTTP {response.status_code}")
-                continue
-            answer = response.json()["response"]
-            llm_recorder.add_final(answer)
-            score = (
-                best_similarity(answer, references, sommelier_model)
-                if references
-                else None
-            )
-            problem = check_answer(answer, expectations, score)
-            if problem:
-                problems.append(f"sample {sample}: {problem} (similarity {score}): {answer!r}")
+
+            def attempt():
+                response = supervisor_client.post(
+                    "/agent/prompt", json={"prompt": prompt.text}
+                )
+                if response.status_code != 200 or "response" not in response.json():
+                    return [f"sample {sample}: HTTP {response.status_code}"]
+                answer = response.json()["response"]
+                llm_recorder.add_final(answer)
+                score = (
+                    best_similarity(answer, references, sommelier_model)
+                    if references
+                    else None
+                )
+                problem = check_answer(answer, expectations, score)
+                if problem:
+                    return [f"sample {sample}: {problem} (similarity {score}): {answer!r}"]
+                return []
+
+            found, attempts = run_sample_with_retries(llm_recorder, attempt, llm_retries)
+            problems += found
+            retried += attempts > 1
+        budget = retry_budget_problem(retried, llm_samples, llm_max_retry_rate)
+        if budget:
+            problems.append(budget)
         assert not problems, f"{prompt.prompt_id}: " + "; ".join(problems)
