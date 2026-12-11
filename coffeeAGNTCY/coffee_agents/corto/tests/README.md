@@ -66,6 +66,12 @@ uv run pytest tests/integration/llm/test_suggested_prompts.py -k corto-exchange-
 
 Tests that need real model credentials carry the `llm` marker, and CI runs `-m "not llm"`. The pytest plugin of [`llm_testkit`](../../llm_testkit/README.md) chooses the fake or the real model once per session and prints the choice in the pytest header (`llm backend: ...`). Set `LLM_TEST_BACKEND=fake` or `LLM_TEST_BACKEND=real` to override it. See the rule [`suggested-prompt-tests`](../../../../.agents/rules/quality/suggested-prompt-tests.md).
 
+## UI tests and CI
+
+The browser (Playwright) tests of the page live in [`exchange/frontend/tests/ui`](../exchange/frontend/tests/ui) and choose the model like the tests above: `task test:ui -- corto --backend fake` replays the recordings, `--backend real --env-file <file>` calls the real model (see the skill [`running-ui-tests`](../../../../.agents/skills/repo-tooling/running-ui-tests/SKILL.md)).
+
+CI runs everything that needs no secret: the unit and integration tests and the prompt tests of this project against the fake proxy (`-m "not llm"`, `LLM_TEST_BACKEND=fake`, workflow `test.yaml`), the `llm_testkit` unit tests, and the UI tests of each page against the fake proxy (workflow `fe-ci.yaml`), on pull requests, on pushes to main and on tag pushes. Only the real-model runs and the recording (`task llm:record`) stay out of CI.
+
 ## Suggested prompt tests
 
 `test_suggested_prompts.py` reads every prompt from `exchange/suggested_prompts.json` (never a copy) and sends the ones that have a case file through the exchange supervisor and the farm, over SLIM and NATS. A case file `tests/prompt_cases/<prompt id>.json` holds only expectations: `required_terms`, `forbidden_terms`, `similarity_references` and `min_similarity`. The prompt id is printed in the test id.
