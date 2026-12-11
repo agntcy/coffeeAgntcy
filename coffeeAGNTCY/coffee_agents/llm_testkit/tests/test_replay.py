@@ -315,3 +315,32 @@ def test_shapes_are_saved_and_loaded(tmp_path):
     replay = ReplaySet([Recording.load(tmp_path / "p.json")])
 
     assert content(replay.respond(request("q", extra=tool_answers("zzz")))) == "x"
+
+
+def test_sample_numbers_of_two_recordings_are_not_the_same_sample():
+    """Two prompts share the request of an agent that ignores their difference.
+    The test in scope of one prompt is answered from that prompt's recording, so
+    the next answer cannot come from another prompt's sample with the same number."""
+    shared = farm("shared")
+    follow = request("decide")
+    first, second = Recording("first"), Recording("second")
+    for sample in range(3):  # "x" is the most probable answer over both recordings
+        first.add(shared, answer("x"), sample)
+    first.add(follow, answer("first decision"), 0)
+    second.add(shared, answer("y"), 0)
+    second.add(follow, answer("second decision"), 0)
+    replay = ReplaySet([first, second])
+    session = ReplaySession()
+    session.scope = "second"
+
+    assert serve(replay, session, shared) == ["y"]
+    assert serve(replay, session, follow) == ["second decision"]
+
+
+def test_without_a_scope_the_recordings_are_merged():
+    first, second = Recording("first"), Recording("second")
+    first.add(farm("a"), answer("x"), 0)
+    second.add(farm("a"), answer("y"), 0)
+    second.add(farm("a"), answer("y"), 1)
+
+    assert serve(ReplaySet([first, second]), ReplaySession(), farm("a")) == ["y"]

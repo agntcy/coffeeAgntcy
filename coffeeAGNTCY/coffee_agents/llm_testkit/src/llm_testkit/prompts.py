@@ -23,9 +23,14 @@ class SuggestedPrompt:
     description: str | None
     # Other fields of the entry (supply chain prompts carry case and configuration).
     extra: dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
+    # The id of a prompt that no supervisor serves: a case owns it, and its file
+    # name is the id (see ``case_prompt``).
+    fixed_id: str | None = None
 
     @property
     def prompt_id(self) -> str:
+        if self.fixed_id:
+            return self.fixed_id
         return prompt_id(
             self.project, self.group, self.category, self.index, self.text
         )
@@ -87,6 +92,13 @@ def load_prompt_file(path: Path, project: str, group: str) -> list[SuggestedProm
                 )
             )
     return prompts
+
+
+def case_prompt(project: str, group: str, case_id: str, text: str) -> SuggestedPrompt:
+    """A prompt that a case file owns, under the id of the file."""
+    return SuggestedPrompt(
+        project, group, "case", 0, text, None, {}, fixed_id=case_id
+    )
 
 
 def discover_prompts(project: str, agents_root: Path) -> list[SuggestedPrompt]:

@@ -276,3 +276,126 @@ def test_case_meta_rejects_statuses_that_are_not_http_status_codes(tmp_path, bad
 
     with pytest.raises(ValueError, match="statuses"):
         load_case_meta(path)
+
+
+# -- a case that owns its prompt ---------------------------------------------
+
+
+def test_a_case_may_own_its_prompt_and_its_runner_options(tmp_path):
+    path = tmp_path / "own.json"
+    path.write_text(
+        json.dumps(
+            {
+                "agents": ["a"],
+                "prompt": "Hello?",
+                "group": "auction",
+                "endpoint": "/agent/prompt/stream",
+                "markers": {"open_meteo_stub": "error"},
+                "options": {"min_chunks": 2},
+                "required_terms": ["hi"],
+            }
+        )
+    )
+
+    meta = load_case_meta(path)
+
+    assert (meta.prompt, meta.group, meta.endpoint) == (
+        "Hello?",
+        "auction",
+        "/agent/prompt/stream",
+    )
+    assert meta.markers == {"open_meteo_stub": "error"}
+    assert meta.options == {"min_chunks": 2}
+    load_expectations(path)  # the new keys are known keys
+
+
+def test_a_served_case_owns_nothing(tmp_path):
+    path = tmp_path / "served.json"
+    path.write_text(json.dumps({"agents": ["a"], "required_terms": ["x"]}))
+
+    meta = load_case_meta(path)
+
+    assert (meta.prompt, meta.group, meta.endpoint) == (None, None, None)
+    assert meta.markers == {} and meta.options == {}
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"prompt": "Hello?"},
+        {"group": "auction"},
+        {"prompt": " ", "group": "auction"},
+        {"markers": {"a": 1}},
+        {"markers": ["a"]},
+        {"options": "x"},
+    ],
+)
+def test_a_case_with_a_broken_ownership_or_option_is_rejected(tmp_path, raw):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"agents": ["a"], **raw}))
+
+    with pytest.raises(ValueError):
+        load_case_meta(path)
+
+
+# -- variants: the same prompt sent another way -------------------------------------
+
+
+def variant_case(tmp_path, variants):
+    path = tmp_path / "v.json"
+    path.write_text(
+        json.dumps(
+            {"agents": ["a"], "options": {"min_chunks": 1, "x": 1}, "variants": variants}
+        )
+    )
+    return load_case_meta(path)
+
+
+def test_a_variant_changes_the_endpoint_and_adds_to_the_options(tmp_path):
+    meta = variant_case(
+        tmp_path, {"stream": {"endpoint": "/s", "options": {"min_chunks": 6}}}
+    )
+
+    streamed = meta.variant("stream")
+
+    assert streamed.endpoint == "/s"
+    assert streamed.options == {"min_chunks": 6, "x": 1}
+    assert meta.endpoint is None and meta.options == {"min_chunks": 1, "x": 1}
+
+
+def test_no_variant_is_the_case_itself(tmp_path):
+    meta = variant_case(tmp_path, {"stream": {"endpoint": "/s"}})
+
+    assert meta.variant(None) is meta
+    assert list(meta.variants) == ["stream"]
+
+
+@pytest.mark.parametrize(
+    "variants",
+    [["stream"], {"": {}}, {"s": "x"}, {"s": {"unknown": 1}}, {"s": {"endpoint": 1}}, {"s": {"options": []}}],
+)
+def test_a_broken_variant_is_rejected(tmp_path, variants):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"agents": ["a"], "variants": variants}))
+
+    with pytest.raises(ValueError):
+        load_case_meta(path)
+
+
+def test_a_variant_says_whether_it_has_a_recording_of_its_own(tmp_path):
+    meta = variant_case(
+        tmp_path,
+        {"stream": {"endpoint": "/s", "recorded": True}, "other": {"endpoint": "/o"}},
+    )
+
+    assert meta.variant_is_recorded("stream") is True
+    assert meta.variant_is_recorded("other") is False
+    assert meta.variant_is_recorded(None) is False
+
+
+def test_the_recorded_flag_of_a_variant_must_be_a_truth_value(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps({"agents": ["a"], "variants": {"s": {"recorded": "yes"}}}))
+
+    with pytest.raises(ValueError):
+        load_case_meta(path)

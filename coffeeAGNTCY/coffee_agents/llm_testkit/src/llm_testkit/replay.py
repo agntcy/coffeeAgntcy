@@ -40,9 +40,26 @@ class ReplaySession:
 
     def __init__(self) -> None:
         self.remaining: frozenset[int] | None = None  # None: every sample
+        # The recording the test is replaying (its prompt id). Sample numbers
+        # only mean something inside one recording, so while a scope is set
+        # the answers come from that recording whenever it has them.
+        self.scope: str | None = None
 
     def reset(self) -> None:
         self.remaining = None
+
+    def owns(self, samples) -> bool:
+        """Was the response given in a sample of the recording in scope?"""
+        return samples is not None and any(r == self.scope for r, _ in samples)
+
+    def view(self, samples):
+        """The sample numbers of a response that count: those of the recording
+        in scope when it has any, else all of them (a recording of another prompt
+        that shares the request)."""
+        if samples is None:
+            return None
+        mine = frozenset(n for r, n in samples if r == self.scope) if self.scope else None
+        return mine or frozenset(n for _, n in samples)
 
 
 class UnknownRequest(Exception):
@@ -72,7 +89,16 @@ class ReplaySet:
                 keys.append(key)
         for key, summary, responses in recording.items():
             _, merged = self._entries.setdefault(key, (summary, {}))
-            for body, count, samples in responses:
+            for body, count, numbers in responses:
+                # Sample numbers only mean something inside their own recording:
+                # two prompts share the requests of agents that ignore the
+                # difference, so number 43 of one must not pass for number 43
+                # of the other.
+                samples = (
+                    None
+                    if numbers is None
+                    else frozenset((recording.prompt_id, n) for n in numbers)
+                )
                 # Same key in two recordings: the same response adds up.
                 signature = response_signature(body)
                 known = signature in merged
@@ -107,11 +133,13 @@ class ReplaySet:
         # Weight of each response: how many of the still possible samples it
         # was given in. Untagged recordings keep their own count.
         def weight(response: list) -> int:
-            samples = response[2]
+            samples = session.view(response[2])
             if samples is None or session.remaining is None:
                 return len(samples) if samples is not None else response[1]
             return len(samples & session.remaining)
 
+        if session.scope and any(session.owns(r[2]) for r in responses):
+            responses = [r for r in responses if session.owns(r[2])]
         weights = [weight(r) for r in responses]
         if not any(weights):
             session.reset()  # nothing fits what was served: start over
@@ -124,7 +152,7 @@ class ReplaySet:
             for index in range(1, len(responses)):
                 if weights[index] > weights[best]:
                     best = index
-        samples = responses[best][2]
+        samples = session.view(responses[best][2])
         if samples is not None:
             session.remaining = (
                 samples if session.remaining is None else samples & session.remaining

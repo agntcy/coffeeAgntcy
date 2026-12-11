@@ -7,6 +7,8 @@ in the top conftest. The project registers the ``llm`` marker itself in
 - ``prompt_e2e`` marks a prompt test that runs in both modes. In real mode
   the plugin adds ``llm`` to it, so it falls under the CI exclusion.
 - ``llm_backend`` is the session fixture with the chosen mode.
+- ``llm_retries`` and ``llm_max_retry_rate`` say how often a failed sample is
+  tried again (real model and recording only) and how many samples may need it.
 - ``--llm-record N`` has each prompt test send its prompt N times through a recording proxy
   that forwards to the real model named by ``LLM_RECORD_ENV_FILE`` (default:
   the project's ``.env``), and saves one recording per prompt to
@@ -38,7 +40,7 @@ from dotenv import dotenv_values
 from llm_testkit.backend import BackendChoice, choose_backend
 from llm_testkit.proxy import ModelProxy, ReplayProxy
 from llm_testkit.replay import MODES, ReplaySet
-from llm_testkit.recorder import NullRecorder, Recorder
+from llm_testkit.recorder import NullRecorder, Recorder, ScopeRecorder
 
 _CHOICE_KEY = pytest.StashKey[BackendChoice]()
 _RECORDER_KEY = pytest.StashKey[Recorder | NullRecorder]()
@@ -254,8 +256,31 @@ def llm_samples(pytestconfig: pytest.Config) -> int:
 
 
 @pytest.fixture(scope="session")
+def llm_retries(pytestconfig: pytest.Config) -> int:
+    """How many times a failed sample is tried again: none in a replay (it
+    answers the same every time), else ``LLM_SAMPLE_RETRIES`` (default 1)."""
+    from llm_testkit.retry import configured_retries
+
+    return configured_retries(replaying=pytestconfig.stash[_CHOICE_KEY].mode == "fake")
+
+
+@pytest.fixture(scope="session")
+def llm_max_retry_rate() -> float:
+    """The share of samples that may need a retry (``LLM_MAX_RETRY_RATE``, default 10 percent)."""
+    from llm_testkit.retry import configured_max_retry_rate
+
+    return configured_max_retry_rate()
+
+
+@pytest.fixture(scope="session")
 def llm_recorder(pytestconfig: pytest.Config) -> Recorder | NullRecorder:
-    return pytestconfig.stash.get(_RECORDER_KEY, NullRecorder())
+    recorder = pytestconfig.stash.get(_RECORDER_KEY, None)
+    if recorder is not None:
+        return recorder
+    proxy = pytestconfig.stash.get(_PROXY_KEY, None)
+    if isinstance(proxy, ReplayProxy):
+        return ScopeRecorder(proxy)
+    return NullRecorder()
 
 
 @pytest.fixture(scope="session")

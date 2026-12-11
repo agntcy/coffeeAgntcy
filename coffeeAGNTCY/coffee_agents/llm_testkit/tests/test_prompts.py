@@ -132,3 +132,12 @@ def test_extra_fields_do_not_change_the_prompt_id():
     b = SuggestedPrompt("lungo", "g", None, 0, "Q", None, {"case": "y"})
 
     assert a.prompt_id == b.prompt_id
+
+
+def test_a_case_prompt_has_the_id_of_its_file():
+    from llm_testkit.prompts import case_prompt
+
+    prompt = case_prompt("lungo", "auction", "lungo-auction-case-x", "Hello?")
+
+    assert prompt.prompt_id == "lungo-auction-case-x"
+    assert (prompt.group, prompt.text) == ("auction", "Hello?")

@@ -11,7 +11,7 @@ import json
 import math
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 DEFAULT_MIN_PASS_RATE = 0.95
@@ -68,7 +68,17 @@ _EXPECTATION_KEYS = {
 }
 # Case metadata, not expectations: which agents the case needs and which
 # prompts to send first (a sequence). See load_case_meta.
-_META_KEYS = {"agents", "after", "statuses"}
+_META_KEYS = {
+    "agents",
+    "after",
+    "statuses",
+    "prompt",
+    "group",
+    "endpoint",
+    "markers",
+    "options",
+    "variants",
+}
 
 
 @dataclass(frozen=True)
@@ -78,6 +88,41 @@ class CaseMeta:
     # HTTP statuses that are expected outcomes: a refused order answers with an
     # error status, and that answer is what the case checks.
     statuses: list[int] = field(default_factory=lambda: [200])
+    # A case that owns its prompt, because no supervisor serves it as a
+    # suggestion (an older test of the backend, a prompt for a stubbed
+    # failure): the prompt text and the group that sends it. The case file
+    # name is its id.
+    prompt: str | None = None
+    group: str | None = None
+    # The endpoint to send to instead of the group's default (a streaming one).
+    endpoint: str | None = None
+    # Markers the case puts on its test, as {marker: argument}: the stubs the
+    # agents are started with (a failing weather service).
+    markers: dict[str, str] = field(default_factory=dict)
+    # What the runner of the group reads (the pattern of a pattern chat, how
+    # many chunks a stream has to give).
+    options: dict = field(default_factory=dict)
+    # Other ways to send the same prompt, as {name: {"endpoint": ..., "options":
+    # {...}}}: a stream instead of one answer. When the model is asked the same,
+    # a variant replays the recording of the case and is never recorded itself.
+    # A variant that asks it something else says ``"recorded": true`` and has a
+    # recording of its own, ``<case id>-<variant>``.
+    variants: dict[str, dict] = field(default_factory=dict)
+
+    def variant(self, name: str | None) -> "CaseMeta":
+        """The case as it is sent in a variant, or the case itself for None."""
+        if name is None:
+            return self
+        chosen = self.variants[name]
+        return replace(
+            self,
+            endpoint=chosen.get("endpoint", self.endpoint),
+            options={**self.options, **chosen.get("options", {})},
+        )
+
+    def variant_is_recorded(self, name: str | None) -> bool:
+        """True for a variant that has a recording of its own."""
+        return bool(name) and bool(self.variants[name].get("recorded", False))
 
 
 def load_case_meta(path: Path) -> CaseMeta:
@@ -96,7 +141,48 @@ def load_case_meta(path: Path) -> CaseMeta:
         or not all(isinstance(s, int) and not isinstance(s, bool) and 100 <= s <= 599 for s in statuses)
     ):
         raise ValueError(f"{path}: 'statuses' must be a non-empty list of HTTP status codes")
-    return CaseMeta(agents=values["agents"], after=values["after"], statuses=statuses)
+    prompt = raw.get("prompt")
+    group = raw.get("group")
+    endpoint = raw.get("endpoint")
+    for key, value in (("prompt", prompt), ("group", group), ("endpoint", endpoint)):
+        if value is not None and not (isinstance(value, str) and value.strip()):
+            raise ValueError(f"{path}: '{key}' must be a non-empty text")
+    if (prompt is None) != (group is None):
+        raise ValueError(f"{path}: 'prompt' and 'group' go together: a case owns its prompt")
+    markers = raw.get("markers", {})
+    if not isinstance(markers, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in markers.items()
+    ):
+        raise ValueError(f"{path}: 'markers' must map a marker name to a text")
+    options = raw.get("options", {})
+    if not isinstance(options, dict):
+        raise ValueError(f"{path}: 'options' must be an object")
+    variants = raw.get("variants", {})
+    if not isinstance(variants, dict) or not all(
+        isinstance(name, str)
+        and name
+        and isinstance(value, dict)
+        and set(value) <= {"endpoint", "options", "recorded"}
+        and isinstance(value.get("recorded", False), bool)
+        and isinstance(value.get("endpoint", ""), str)
+        and isinstance(value.get("options", {}), dict)
+        for name, value in variants.items()
+    ):
+        raise ValueError(
+            f"{path}: 'variants' must map a name to an object with an 'endpoint' "
+            "'options' and 'recorded'"
+        )
+    return CaseMeta(
+        agents=values["agents"],
+        after=values["after"],
+        statuses=statuses,
+        prompt=prompt,
+        group=group,
+        endpoint=endpoint,
+        markers=markers,
+        options=options,
+        variants=variants,
+    )
 
 
 def load_expectations(path: Path) -> tuple[Expectations, list[str]]:

@@ -265,6 +265,11 @@ class ReplayProxy(_Proxy):
         with self._lock:
             self._session.reset()
 
+    def set_scope(self, prompt_id: str | None) -> None:
+        """Prefer the recording of this prompt when answering."""
+        with self._lock:
+            self._session.scope = prompt_id
+
     def _respond(self, request: dict) -> tuple[int, dict]:
         try:
             with self._lock:
