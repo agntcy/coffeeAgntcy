@@ -182,6 +182,8 @@ A case file `tests/prompt_cases/<prompt id>.json` holds:
 
 <!-- alphabetize-exempt: keys follow the order of a case file: what to run, then what to check -->
 
+A served prompt whose designed outcome the text does not show (a refusal on an order that reads like any other, a stock query phrased as an order, a scenario built so the agents can fail) states it in an `expected_outcome` of its entry in `suggested_prompts.json`: `{"kind": "refusal" | "answer_only" | "designed_failure", "text": "<one sentence>"}`. The UI shows it in the dropdown item and never sends it. `tests/unit/prompts/test_expected_outcomes.py` lists the prompts that must state one, and the `llm_testkit` loader rejects a malformed one.
+
 Served prompts whose case does not exist yet are listed in `tests/prompt_cases/PENDING.txt`. The coverage test `tests/unit/prompts/test_suggested_prompt_coverage.py` keeps that list exact: a served prompt must have a case and a recording of 100 samples, or be listed there, and the commit that adds a case removes its id. Record and calibrate a prompt with `task llm:record -- lungo <prompt id>` and `task llm:calibrate -- lungo <prompt id>`, and set `min_similarity` to the suggested floor, as described in the corto [tests README](../../corto/tests/README.md). Which model a run uses is decided by [`llm_testkit`](../../llm_testkit/README.md).
 
 A prompt that fails on the real model is tried once more (`LLM_SAMPLE_RETRIES`, default 1; the failed attempt is not recorded) and the run fails when more than 10 percent of the samples needed a retry (`LLM_MAX_RETRY_RATE`) or one fails both attempts. See the [`llm_testkit`](../../llm_testkit/README.md) README.

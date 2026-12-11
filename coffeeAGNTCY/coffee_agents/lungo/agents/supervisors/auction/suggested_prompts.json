@@ -6,7 +6,11 @@
     },
     {
       "prompt": "I'd like to buy 200 lbs quantity of coffee and who can fulfill it?",
-      "description": "Broadcast inventory check across all farms to identify which farms have sufficient stock (≥200 lbs) to fulfill the order."
+      "description": "Broadcast inventory check across all farms to identify which farms have sufficient stock (≥200 lbs) to fulfill the order.",
+      "expected_outcome": {
+        "kind": "answer_only",
+        "text": "Lists the farms with enough stock. No order is placed."
+      }
     },
     {
       "prompt": "What is the current inventory for Brazil farm?",
@@ -28,7 +32,11 @@
     },
     {
       "prompt": "I'd like to buy 100 lbs of coffee at USD 250 price from Brazil",
-      "description": "Create order with Brazil farm for 100 lbs at $250. Demonstrates identity verification failure - Brazil farm lacks verified identity badge and request will be rejected."
+      "description": "Create order with Brazil farm for 100 lbs at $250. Demonstrates identity verification failure - Brazil farm lacks verified identity badge and request will be rejected.",
+      "expected_outcome": {
+        "kind": "refusal",
+        "text": "The order is refused: the Brazil farm has no verified identity badge."
+      }
     }
   ]
 }

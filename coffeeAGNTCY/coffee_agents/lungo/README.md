@@ -770,7 +770,7 @@ uv run python agents/supervisors/recruiter/main.py
 |----------|--------|-------------|
 | `/agent/prompt` | POST | Send a prompt and receive a response |
 | `/agent/prompt/stream` | POST | Stream responses as NDJSON |
-| `/suggested-prompts` | GET | Get suggested prompts for the UI |
+| `/suggested-prompts` | GET | Get suggested prompts for the UI. An entry has `prompt` and `description`, and may have an `expected_outcome` (`kind` and `text`) that the UI shows next to the prompt and does not send |
 
 **Example Usage:**
 
