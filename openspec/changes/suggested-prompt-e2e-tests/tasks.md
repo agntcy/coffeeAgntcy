@@ -61,7 +61,7 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 - [ ] 8.2 Make the UI suite follow the same choice. Verify by running one page in both modes.
 - [ ] 8.3 Update `test.yaml`, `test-reusable.yaml` and `fe-ci.yaml`: full backend and UI suite against the fake proxy on PRs, main and tag pushes, never the `llm` tests, no model secrets. Today `test.yaml` triggers only on pushes to main and on pull requests, so tag pushes must be added to its triggers, together with the new `llm_testkit` and recordings paths, a job that runs the `llm_testkit` unit tests, and the `-m "not llm"` exclusion for the recruiter once it registers the marker (task 9.2). Verify with `actionlint`, the permissions check and a CI run on the branch.
 - [ ] 8.4 Update the test READMEs and `AGENTS.md`. Verify with `task check:all`.
-- [ ] 8.5 Tolerate a small failure rate of the real model in the prompt tests (decided by the user: retry once, so 2 attempts overall). Design to confirm: a failing sample is retried, a failed attempt is not recorded, and the run fails when a sample fails all its attempts; the number of retries is reported. Verify with unit tests of the loop and a recording run.
+- [x] 8.5 Tolerate a small failure rate of the real model in the prompt tests (decided by the user: retry once, so 2 attempts overall). Design to confirm: a failing sample is retried, a failed attempt is not recorded, and the run fails when a sample fails all its attempts; the number of retries is reported. Verify with unit tests of the loop and a recording run.
 - [x] 8.6 Record the corto prompts again with the shape keys (decided by the user, for harmony with lungo). Verify in fake mode.
 
 ## 9. Recruiter component
