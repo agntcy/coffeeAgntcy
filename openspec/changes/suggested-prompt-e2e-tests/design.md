@@ -84,6 +84,36 @@ Playwright for both frontends. Corto reuses its config. Lungo gains Playwright w
 ### 12. CI
 `test.yaml` keeps three jobs and runs the full backend suite with the fake proxy. A UI job runs Playwright against the fake proxy. All run on PRs, pushes to main and tag pushes. This relies on the existing path filters, and the filters get the new `llm_testkit` and recordings paths and drop the exclusion of the frontends for the UI job. The current triggers are checked in the task, because tag pushes may not trigger `test.yaml` today. Real model secrets are never added to workflows.
 
+### 13. WebMCP and MCP for the UI tests (ideation, decided by the user)
+
+Question: should the UI end to end tests drive the page through WebMCP tools (and make the site agent ready at the same time), or through a server side MCP, instead of Playwright selectors?
+
+What was found (research of 2026-12-11, sources: the WebMCP repository and third party guides, which disagree in details):
+
+- WebMCP is a draft of the W3C Web Machine Learning community group (published August 2025, draft community report February 2026). Chrome has a flag gated early preview (`chrome://flags`, "WebMCP for testing"); no stable milestone is named; Edge is reported to follow; Firefox and Safari have no plan. The namespace moves (`navigator.modelContextTesting`, `navigator.modelContext`, `document.modelContext` in the current spec text), so code written today may need rewriting.
+- Imperative API: `registerTool({name, description, inputSchema, execute})`, an agent lists with `getTools()` and calls `executeTool()`. Polyfills exist (`@w3c/webmcp-polyfill`, `@mcp-b/global`, Google's `webmcp-tools`) and work in ordinary Chromium, so the API is testable today, but then a test exercises the polyfill, not the browser feature.
+- Declarative API (explored, flag gated in Chrome): attributes on a form, `toolname` and `tooldescription` (both required), optional `toolautosubmit`, `toolparamtitle`, `toolparamdescription`. The browser builds the JSON Schema from the fields (types, `required`, `min`/`max`, `pattern`, `select` as enum). Without `toolautosubmit` the browser only fills the form and the user submits; an agent submitted `submit` event has `e.agentInvoked` and may answer with `e.respondWith(...)`. It cannot express state dependent schemas.
+- Agent UI protocols (AG-UI, A2UI, MCP-UI or MCP Apps) are transports and formats for an agent that drives or renders a UI inside an agent host. They do not give a test a way to drive an existing page, so they are not candidates here.
+- Locally: the lungo page objects already use roles and accessible names (`getByRole("button", {name: "Send"})`, 113 `aria-*` and `role` uses in `src`, 14 test ids), 163 lines in `ChatPage.ts`, Playwright 1.65. That is the accessibility tree approach, and a markup change is fixed in one place.
+
+Comparison (alone and combined):
+
+| Option | What a test proves | What an agent gets | Cost | Stability |
+|--------|--------------------|--------------------|------|-----------|
+| Playwright role selectors (today) | A human can find, click and read it: the visible UI works | Nothing | Already built | Good: roles and names, one page object |
+| WebMCP imperative, driven by tests | That the tool wrapper works; clicking and rendering are bypassed, so a broken button still passes | Tools to send a prompt, pick one, open a workflow | Tool code in the app, a polyfill or a flagged browser in CI, a contract test | Poor today: draft, renamed namespace, flag gated |
+| WebMCP declarative | Attributes exist and the schema is derived (a cheap contract test); the answer still needs the UI | Same, with almost no JavaScript | A few attributes on the chat form; the answer arrives later and by stream, so `respondWith` needs the awaited answer | Poor today, same flag gating; small to remove |
+| Server side MCP of the backends | Nothing about the UI; the backend is already tested through its HTTP API and OpenAPI (the single source of truth), with recordings keyed by model request, not by tool call | Supervisors as tools for any agent host | A new server and tool definitions that duplicate the OpenAPI operations | Stable, but a product feature, not a test simplification |
+| WebMCP plus MCP | Both of the above, and none of the visible UI | Most | Highest | Inherits the weakest |
+
+Decision (confirmed by the user, who also dropped product side agent readiness as a goal for now):
+
+1. Keep Playwright with role and accessible name locators as the interface of the UI tests. A UI test exists to prove that the visible UI works for a human, which a tool call cannot show; the current page objects already are the stable layer.
+2. Do not adopt WebMCP for the tests now: it is a draft, gated behind a flag, and its namespace is still moving. Revisit when it is stable in Chromium and the Chromium bundled with Playwright exposes it without a flag.
+3. Agent readiness of the site is not a goal now and is dropped. If it returns as a product goal, the cheapest first step is the declarative form attributes (`toolname`, `tooldescription`) on the chat form, with one Playwright contract test of the attributes, in its own change.
+4. Do not add a server side MCP to simplify the tests: the backend tests use the HTTP endpoints, and recordings are keyed by model request. It would add a hop and a second copy of the request shapes. Consider it separately as a product feature ("supervisors as MCP tools").
+5. Nothing from this section is implemented in this change.
+
 ## Risks / Trade-offs
 
 - [Recordings go stale when a prompt, a system prompt or a tool schema changes] → the request hash then misses and the test fails loudly with the nearest key, and a task re-records that prompt.
