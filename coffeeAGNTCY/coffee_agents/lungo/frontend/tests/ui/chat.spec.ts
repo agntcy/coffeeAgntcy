@@ -42,5 +42,13 @@ test("every dropdown entry shows its prompt and its description", async ({
     if (prompt.description) {
       await expect(entry).toContainText(prompt.description)
     }
+    const outcome = prompt.extra.expected_outcome
+    if (outcome) {
+      await expect(entry.getByTestId("expected-outcome")).toContainText(
+        outcome.text,
+      )
+    } else {
+      await expect(entry.getByTestId("expected-outcome")).toHaveCount(0)
+    }
   }
 })

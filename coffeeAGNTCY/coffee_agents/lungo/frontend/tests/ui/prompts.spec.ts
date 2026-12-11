@@ -31,14 +31,32 @@ for (const entry of pages) {
           replayScope,
         }) => {
           const chat = new ChatPage(page)
+          const sent: string[] = []
+          page.on("request", (request) => {
+            if (request.method() === "POST") {
+              sent.push(request.postData() ?? "")
+            }
+          })
           await chat.openWorkflow(entry.workflow, entry.transport)
 
           for (const prompt of steps) {
             await replayScope(prompt.id)
             await chat.selectPrompt(prompt.text)
+            sent.length = 0
             await chat.send()
             // The page shows the new prompt before it waits for the answer.
             await expect(chat.conversation).toContainText(prompt.text)
+
+            // What the page shows about the designed outcome stays out of the
+            // request: only the prompt is sent.
+            const outcome = prompt.extra.expected_outcome
+            if (outcome) {
+              const body = sent.join("\n")
+              expect(body, `${prompt.id} request`).toContain(
+                JSON.stringify(prompt.text).slice(1, 41),
+              )
+              expect(body, `${prompt.id} request`).not.toContain(outcome.text)
+            }
 
             const refused = prompt.statuses?.some((status) => status >= 400)
             if (entry.kind === "stream") {

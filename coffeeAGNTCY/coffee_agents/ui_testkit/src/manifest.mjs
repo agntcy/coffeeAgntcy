@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs"
  * @property {string} group
  * @property {string | null} category
  * @property {number} index
+ * @property {Record<string, any>} extra the other fields of the served entry (`expected_outcome`, the supply chain `case`)
  * @property {boolean} covered a case file with expectations exists
  * @property {import("./expectations.mjs").Expectations | null} expectations
  * @property {string[]} agents
