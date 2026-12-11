@@ -13,8 +13,11 @@ every time, so retrying it changes nothing.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_RETRIES = 1
 DEFAULT_MAX_RETRY_RATE = 0.10
@@ -49,6 +52,13 @@ def run_sample_with_retries(
             recorder.commit_attempt()
             return [], number
         recorder.discard_attempt()
+        if number <= retries:
+            logger.warning(
+                "attempt %d of %d failed, trying again: %s",
+                number,
+                retries + 1,
+                "; ".join(problems),
+            )
     return problems, retries + 1
 
 

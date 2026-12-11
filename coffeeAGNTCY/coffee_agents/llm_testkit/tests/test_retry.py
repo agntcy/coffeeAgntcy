@@ -139,3 +139,13 @@ def test_the_run_fails_when_more_than_the_allowed_share_of_samples_retried(retri
     assert (problem is None) is ok
     if not ok:
         assert f"{retried} of {samples}" in problem
+
+
+def test_a_failed_attempt_that_will_be_retried_is_logged(caplog):
+    results = iter([["bad answer"], []])
+
+    with caplog.at_level("WARNING", logger="llm_testkit.retry"):
+        problems, attempts = run_sample_with_retries(NullRecorder(), lambda: next(results), 1)
+
+    assert (problems, attempts) == ([], 2)
+    assert "attempt 1 of 2 failed, trying again: bad answer" in caplog.text

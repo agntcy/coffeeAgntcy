@@ -70,7 +70,7 @@ In fake mode the plugin starts a `ReplayProxy` on a free port over every recordi
 
 ## Retrying a failing sample
 
-The real model fails a prompt now and then on its own (1 to 3 samples in 100). A test that uses `llm_retries` tries a failing sample again, `LLM_SAMPLE_RETRIES` times (default 1, so 2 attempts overall; never in a replay, which answers the same every time). The traffic of a failed attempt is not recorded. A retry is never silent: the run fails when more than `LLM_MAX_RETRY_RATE` of its samples (default 0.10, and always more than one) needed one, and a sample that fails every attempt fails the run. `llm_testkit.retry` holds the loop (`run_sample_with_retries`) and the budget (`retry_budget_problem`).
+The real model fails a prompt now and then on its own (1 to 3 samples in 100). A test that uses `llm_retries` tries a failing sample again, `LLM_SAMPLE_RETRIES` times (default 1, so 2 attempts overall; never in a replay, which answers the same every time). The traffic of a failed attempt is not recorded. A retry is never silent: each failed attempt that is tried again is logged as a warning (shown on a failure, or always with `-o log_cli=true`), the run fails when more than `LLM_MAX_RETRY_RATE` of its samples (default 0.10, and always more than one) needed one, and a sample that fails every attempt fails the run. `llm_testkit.retry` holds the loop (`run_sample_with_retries`) and the budget (`retry_budget_problem`).
 
 `task llm:proxy -- <project>` serves the same replay by hand, for a manual run of an application or of the UI.
 
