@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -33,6 +34,20 @@ from ioa_observe.sdk.tracing import session_start
 from pydantic import BaseModel
 
 logger = logging.getLogger("lungo.recruiter.supervisor.main")
+
+# A prompt with no session id joins one shared conversation by default. Set this
+# to "new" to give such a prompt a session of its own: the UI tests keep the
+# supervisor alive for many page loads, and each page is a new conversation.
+SESSION_WHEN_MISSING_VARIABLE = "RECRUITER_SESSION_WHEN_MISSING"
+
+
+def session_id_for(requested: Optional[str]) -> str:
+    """The session a prompt runs in: the one named, else the default."""
+    if requested:
+        return requested
+    if os.environ.get(SESSION_WHEN_MISSING_VARIABLE) == "new":
+        return f"session-{uuid.uuid4()}"
+    return "default_session"
 
 load_dotenv()
 
@@ -110,7 +125,7 @@ async def handle_prompt(request: PromptRequest, req: Request):
     try:
         with session_start() as trace_meta:
             trace_id = trace_meta["executionID"]
-            session_id = request.session_id or "default_session"  # or str(uuid4())
+            session_id = session_id_for(request.session_id)
 
             result = await agent_module.call_agent(
                 query=request.prompt,
@@ -146,7 +161,7 @@ async def handle_stream_prompt(request: PromptRequest, req: Request):
         with session_start() as trace_meta:
             trace_id = trace_meta["executionID"]
 
-            session_id = request.session_id or "default_session"  # or str(uuid4())
+            session_id = session_id_for(request.session_id)
             user_id = "default_user"
 
             async def stream_generator():

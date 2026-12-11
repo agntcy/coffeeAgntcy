@@ -35,7 +35,10 @@ SLIM = {
 
 
 @pytest.fixture(autouse=True)
-def _group_services(request):
+def _group_services(request, monkeypatch):
+    # The page sends no session id, so without this every page load of the run
+    # would join one conversation (see agents/supervisors/recruiter/main.py).
+    monkeypatch.setenv("RECRUITER_SESSION_WHEN_MISSING", "new")
     # What the group needs besides agents, started before them (autouse fixtures
     # are set up before agents_up).
     for name in support.GROUPS[GROUP].services:

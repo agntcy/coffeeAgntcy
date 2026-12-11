@@ -188,6 +188,8 @@ A prompt that fails on the real model is tried once more (`LLM_SAMPLE_RETRIES`, 
 
 The Vietnam farm agent keeps one shared conversation for every request by default. The prompt tests start it with `VIETNAM_FARM_SESSION_PER_REQUEST=true` (the `AGENTS` entry in `tests/integration/conftest.py`), so each request has its own session and looks the same whatever was asked before. Without it the requests of a recording would carry the answers of earlier samples as history, and the UI run, whose agents live for the whole run, could not replay them.
 
+The recruiter supervisor gives a prompt that names no session the shared `default_session`. The UI serve run starts it with `RECRUITER_SESSION_WHEN_MISSING=new`, so each page load is its own conversation, as each sample is in the backend tests; the steps of one sequence still share the session that the first reply returns.
+
 ### Prompts that cases own
 
 The older flow tests of the backend are folded into the same cases, keeping what they asserted:
