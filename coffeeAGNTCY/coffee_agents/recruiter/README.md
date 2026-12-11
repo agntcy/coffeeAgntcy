@@ -238,7 +238,7 @@ Tests that run the MCP toolset from a local binary (not Docker) need `dir-mcp` o
 | `tests/unit/`                | Mocks only                                        |
 | `tests/integration/`         | Docker-compose session; no live webserver; no LLM |
 | `tests/integration/live/`    | Subprocess HTTP against live A2A server; no LLM   |
-| `tests/integration/llm/`     | Docker + LLM credentials (needs `.env`)           |
+| `tests/integration/llm/`     | Docker + LLM credentials (needs `.env`), marked `llm` |
 | `tests/integration/helpers/` | Docker/process helpers (not collected as tests)   |
 
 <!-- alphabetize-exempt: directories follow the test-tree hierarchy (parent before children) -->
@@ -254,8 +254,8 @@ uv run pytest -v
 Run a subset by directory:
 
 ```bash
-uv run pytest tests --ignore=tests/integration/llm -v
-uv run pytest tests/integration/llm -v   # needs LLM settings in .env
+uv run pytest tests -m "not llm" -v     # what CI runs
+uv run pytest tests -m llm -v            # needs Docker and LLM settings in .env
 ```
 
 ### Run integration tests (targeted)

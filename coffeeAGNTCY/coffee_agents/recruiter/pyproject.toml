@@ -73,6 +73,9 @@ filterwarnings = [
     "ignore:.*async_success_handler:pytest.PytestUnraisableExceptionWarning",
 ]
 testpaths = ["tests"]
+markers = [
+    "llm: needs Docker and real model credentials (excluded from CI with -m \"not llm\")",
+]
 
 [tool.ruff]
 indent-width = 4

@@ -9,6 +9,9 @@ from unittest.mock import MagicMock
 from agent_recruiter.interviewers.agent_evaluator import evaluate_agents_tool
 
 
+pytestmark = pytest.mark.llm
+
+
 @pytest.fixture
 def mock_tool_context():
     """Create a mock ToolContext for testing."""

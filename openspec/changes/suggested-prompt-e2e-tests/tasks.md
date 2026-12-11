@@ -66,8 +66,8 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 9. Recruiter component
 
-- [ ] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
-- [ ] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
+- [x] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
+- [x] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
 
 ## 10. Explicit expected outcomes on selectable prompts (last task)
 

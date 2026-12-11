@@ -30,6 +30,8 @@ from agent_recruiter.common.a2a_helpers import (
 from agent_recruiter.server.card import AGENT_CARD
 from agent_recruiter.common.logging import get_logger
 
+pytestmark = pytest.mark.llm
+
 logger = get_logger(__name__)
 
 
