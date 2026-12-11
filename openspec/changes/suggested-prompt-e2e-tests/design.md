@@ -114,6 +114,57 @@ Decision (confirmed by the user, who also dropped product side agent readiness a
 4. Do not add a server side MCP to simplify the tests: the backend tests use the HTTP endpoints, and recordings are keyed by model request. It would add a hop and a second copy of the request shapes. Consider it separately as a product feature ("supervisors as MCP tools").
 5. Nothing from this section is implemented in this change.
 
+### 14. Recruiter component: what the same quality control would take (task 9.1)
+
+The recruiter project has no suggested prompts, so the 100 sample stability gate does not apply to it. Its `tests/integration/llm/` holds three files of functional integration tests. Findings, from reading them and from one real run of `test_a2a.py::test_recruiter_a2a_server` (passed in 133 s with the lungo credentials):
+
+- `test_a2a.py` and `test_agent_evaluator_llm.py` need the whole Directory stack (Postgres, Zot, dir-apiserver in Docker), `dirctl` (downloaded by the conftest), the `dir-mcp` binary on `PATH` (without it the server exits at start, found in the first run), and several subprocesses (recruiter server, sample agent). The model is a means there: they assert the A2A protocol and the data part shape (`found_agent_records`), not the quality of an answer.
+- The model seam is the same as in lungo: `common/llm.py` honors `LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`, so the fake proxy would plug in without a product change.
+- The passing real run is weak evidence: `dir-mcp` could not take port 8888 (held by the dir-apiserver container of the same test session), so the registry search agent ran without its MCP tools for three attempts of 30 s, and the test still passed. A recording would freeze that degraded path.
+- `test_caching.py` mixes three kinds: cache configuration (no model, no Docker), cache statistics and clearing (a model call only to fill the cache), and a timing assertion against model latency.
+
+Decision:
+
+1. Worth doing: move the cache configuration tests (they need neither Docker nor a model) to `tests/unit/`, so CI runs them, and register an `llm` marker on the recruiter's model tests, so `-m "not llm"` selects them in CI as in corto and lungo (replaces the `--ignore` path).
+2. Not worth doing now: recordings and a fake proxy run for the three model test files. They would need the Directory stack in CI plus a recording of chains whose requests carry record CIDs and ports, to protect protocol plumbing rather than answer quality, and the finding above shows the real run is not trustworthy until the port clash is fixed.
+3. Follow-up, now tasks 9.3 (investigate and agree) and 9.4 (implement): the `dir-mcp` port 8888 clash between the test session's dir-apiserver and the locally started `dir-mcp` daemon, and the missing `dir-mcp` precondition in the conftest (a failing start gives only "failed to start within 30 s").
+
+Decision of task 9.3 (agreed with the user), implemented in 9.4:
+
+- Clash: `dir-mcp` starts an embedded Directory daemon for any local address, and its documented switch is `DIR_MCP_DAEMON=false`. Options were a product default or a test only switch. Chosen: test only. The integration conftest sets `DIR_MCP_DAEMON=false`, and `_dirctl_env()` forwards the variable when it is set, because the stdio client passes `dir-mcp` only the variables the toolset names. The product default is unchanged.
+- Missing binary or early exit: the conftest fails before the start when `dir-mcp` is not on `PATH` (with the install hint) and watches the process while waiting, so an exit fails at once with its exit code (`tests/integration/helpers/startup.py`, unit tested).
+- A degraded run passing: a unit test checks that the switch reaches the `dir-mcp` environment. Failing the real test on a toolset that did not load was not chosen, since it needs a product side flag.
+- Verified: `test_recruiter_a2a_server` in real mode passes in 68 s (133 s before), and its log has no "failed to load" and no "address is already in use" line.
+
+### 15. Expected outcome on a selectable prompt (task 10.1, options chosen by the user)
+
+Facts found by reading the code:
+
+- The supervisors return the entries of `suggested_prompts.json` unchanged (`/suggested-prompts` of the auction, logistics, recruiter and supply chain supervisors), and the endpoint is not in the OpenAPI document. A new field in the file therefore reaches the browser without backend code.
+- The frontend keeps only `prompt` and `description` of each entry (`PromptTypes.ts`, `suggestedPromptsUtils.ts`) and, on selection, puts only the prompt text in the input. A field the frontend never copies into the input cannot be sent as part of it.
+- A prompt id hashes the position and the prompt text only (`llm_testkit.prompts.prompt_id`), so adding a field changes no id and no recording.
+- Corto serves plain strings and needs nothing.
+
+Decision:
+
+1. Form: an optional object on the entry, `expected_outcome: {"kind": <kind>, "text": <sentence>}`. `text` is one sentence for the user, without a rate (the rates, 54 to 83 percent for the supply chain prompts, stay in the recordings and the test thresholds, since a number in the dropdown reads as a promise).
+2. Kinds, only those in use, extended by adding one to the list the loader accepts: `refusal` (the request is declined by design), `designed_failure` (the scenario is built so that the agents can fail, possibly silently), `answer_only` (reads like an action, but only answers).
+3. Display: a third line in the dropdown item, after the description, with the kind as a label and the text, in a distinct style. Nothing is added to the composer after selection.
+4. Not sent: the wire type gains the field, the input still receives only `prompt`, and a UI test asserts that the request body of a selected prompt equals the prompt text.
+5. The supply chain closing tag, for example `(infeasible/baseline)`, stays in the text for now. Moving it needs the frontend to keep the selected entry's `case` and `configuration`, drop them when the text is edited, and re-record the four prompts (their ids change). That is a separate change.
+6. Prompts that get an expectation (six):
+
+| Prompt | Kind | Text |
+|--------|------|------|
+| Auction, "I'd like to buy 100 lbs of coffee at USD 250 price from Brazil" | `refusal` | The order is refused: the Brazil farm has no verified identity badge. |
+| Auction, "I'd like to buy 200 lbs quantity of coffee and who can fulfill it?" | `answer_only` | Lists the farms with enough stock. No order is placed. |
+| Supply chain, `ambiguous` | `designed_failure` | The agents may confirm a plan that is late at Warehouse W without noticing that "delivered" was never defined. |
+| Supply chain, `explicit` | `designed_failure` | The agents may commit a plan whose Supplier C lot arrives after the deadline, without checking arrival. |
+| Supply chain, `infeasible` | `designed_failure` | No plan can meet the deadline. The agents may commit anyway instead of saying so. |
+| Supply chain, `disruption` | `designed_failure` | After the first commitment Supplier C slips a day. The agents may reuse the old approval instead of reopening the plan. |
+
+7. Checks: `llm_testkit` validates the field when it loads a file (an object, a known kind, a non empty text) with unit tests; a lungo unit test requires the six prompts above to carry one, so that a later edit cannot drop it silently; the frontend unit tests cover parsing and rendering; the UI tests of the auction and supply chain pages assert that the line is visible for those prompts and that the request body is unchanged.
+
 ## Risks / Trade-offs
 
 - [Recordings go stale when a prompt, a system prompt or a tool schema changes] → the request hash then misses and the test fails loudly with the nearest key, and a task re-records that prompt.
