@@ -141,3 +141,54 @@ def test_a_case_prompt_has_the_id_of_its_file():
 
     assert prompt.prompt_id == "lungo-auction-case-x"
     assert (prompt.group, prompt.text) == ("auction", "Hello?")
+
+
+def entry_file(tmp_path, outcome):
+    return write_json(
+        tmp_path / "p.json",
+        {"buyer": [{"prompt": "Buy?", "description": "d", "expected_outcome": outcome}]},
+    )
+
+
+def test_expected_outcome_is_read_from_the_entry(tmp_path):
+    path = entry_file(tmp_path, {"kind": "refusal", "text": "It is refused."})
+
+    (prompt,) = load_prompt_file(path, project="lungo", group="auction")
+
+    assert prompt.expected_outcome == {"kind": "refusal", "text": "It is refused."}
+
+
+def test_a_prompt_without_an_expected_outcome_has_none(tmp_path):
+    path = write_json(tmp_path / "p.json", [{"prompt": "Buy?", "description": "d"}])
+
+    (prompt,) = load_prompt_file(path, project="lungo", group="auction")
+
+    assert prompt.expected_outcome is None
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        "refused",
+        {"kind": "refusal"},
+        {"text": "It is refused."},
+        {"kind": "surprise", "text": "It is refused."},
+        {"kind": "refusal", "text": "  "},
+        {"kind": "refusal", "text": 3},
+        {"kind": "refusal", "text": "ok", "rate": 0.7},
+    ],
+)
+def test_an_invalid_expected_outcome_is_an_error(tmp_path, outcome):
+    path = entry_file(tmp_path, outcome)
+
+    with pytest.raises(ValueError, match="expected_outcome"):
+        load_prompt_file(path, project="lungo", group="auction")
+
+
+def test_the_expected_outcome_does_not_change_the_prompt_id(tmp_path):
+    with_outcome = entry_file(tmp_path, {"kind": "refusal", "text": "x"})
+    (a,) = load_prompt_file(with_outcome, project="lungo", group="auction")
+    plain = write_json(tmp_path / "q.json", {"buyer": [{"prompt": "Buy?"}]})
+    (b,) = load_prompt_file(plain, project="lungo", group="auction")
+
+    assert a.prompt_id == b.prompt_id

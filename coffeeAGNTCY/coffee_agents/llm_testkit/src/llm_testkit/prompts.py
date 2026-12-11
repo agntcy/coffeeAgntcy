@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import Any
 
 
+# What a served prompt may say about its designed outcome (``expected_outcome``).
+# A kind is added here when a prompt needs one, and the frontend shows it as is.
+EXPECTED_OUTCOME_KINDS = ("answer_only", "designed_failure", "refusal")
+
+
 @dataclass(frozen=True)
 class SuggestedPrompt:
     project: str
@@ -26,6 +31,11 @@ class SuggestedPrompt:
     # The id of a prompt that no supervisor serves: a case owns it, and its file
     # name is the id (see ``case_prompt``).
     fixed_id: str | None = None
+
+    @property
+    def expected_outcome(self) -> dict[str, str] | None:
+        """The designed outcome the entry states for the user, if it states one."""
+        return self.extra.get("expected_outcome")
 
     @property
     def prompt_id(self) -> str:
@@ -52,12 +62,28 @@ def prompt_id(
     return "-".join(parts)
 
 
+def _check_expected_outcome(outcome: object, source: Path, text: str) -> None:
+    """An ``expected_outcome`` is ``{"kind": <known kind>, "text": <sentence>}``."""
+    where = f"{source}: expected_outcome of {text!r}"
+    if not isinstance(outcome, dict) or set(outcome) != {"kind", "text"}:
+        raise ValueError(f"{where} must be an object with exactly kind and text")
+    if outcome["kind"] not in EXPECTED_OUTCOME_KINDS:
+        raise ValueError(
+            f"{where} has kind {outcome['kind']!r}, expected one of "
+            f"{', '.join(EXPECTED_OUTCOME_KINDS)}"
+        )
+    if not isinstance(outcome["text"], str) or not outcome["text"].strip():
+        raise ValueError(f"{where} needs a non empty text")
+
+
 def _entry(raw: object, source: Path) -> tuple[str, str | None, dict[str, Any]]:
     if isinstance(raw, str):
         return raw, None, {}
     if isinstance(raw, dict) and isinstance(raw.get("prompt"), str):
         description = raw.get("description")
         extra = {k: v for k, v in raw.items() if k not in ("prompt", "description")}
+        if "expected_outcome" in extra:
+            _check_expected_outcome(extra["expected_outcome"], source, raw["prompt"])
         return (
             raw["prompt"],
             description if isinstance(description, str) else None,
