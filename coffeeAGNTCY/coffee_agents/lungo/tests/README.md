@@ -186,6 +186,8 @@ Served prompts whose case does not exist yet are listed in `tests/prompt_cases/P
 
 A prompt that fails on the real model is tried once more (`LLM_SAMPLE_RETRIES`, default 1; the failed attempt is not recorded) and the run fails when more than 10 percent of the samples needed a retry (`LLM_MAX_RETRY_RATE`) or one fails both attempts. See the [`llm_testkit`](../../llm_testkit/README.md) README.
 
+The Vietnam farm agent keeps one shared conversation for every request by default. The prompt tests start it with `VIETNAM_FARM_SESSION_PER_REQUEST=true` (the `AGENTS` entry in `tests/integration/conftest.py`), so each request has its own session and looks the same whatever was asked before. Without it the requests of a recording would carry the answers of earlier samples as history, and the UI run, whose agents live for the whole run, could not replay them.
+
 ### Prompts that cases own
 
 The older flow tests of the backend are folded into the same cases, keeping what they asserted:

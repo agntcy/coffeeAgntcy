@@ -48,8 +48,37 @@ export class ChatPage {
     await expect(this.input).toHaveValue(text)
   }
 
+  /**
+   * Sends the prompt. Before it does, an observer starts to note every text the
+   * conversation shows, so that a stream that arrives faster than the test
+   * polls (a replay has no model latency) still counts all its updates.
+   */
   async send(): Promise<void> {
+    await this.page.evaluate(() => {
+      const seen: string[] = []
+      const note = () => {
+        const chat = document.querySelector('[data-testid="chat"]')
+        const text = (chat?.textContent ?? "").replace(/\s+/g, " ").trim()
+        if (text && seen[seen.length - 1] !== text) seen.push(text)
+      }
+      const holder = window as unknown as { __chatStates?: string[] }
+      holder.__chatStates = seen
+      new MutationObserver(note).observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      })
+    })
     await this.sendButton.click()
+  }
+
+  /** How many different texts the conversation showed since the last send. */
+  private async observedUpdates(): Promise<number> {
+    return this.page.evaluate(
+      () =>
+        (window as unknown as { __chatStates?: string[] }).__chatStates
+          ?.length ?? 0,
+    )
   }
 
   /**
@@ -86,7 +115,7 @@ export class ChatPage {
       if ((await banner.count()) > 0) {
         return {
           answer: (await banner.first().innerText()).trim(),
-          updates: states.length,
+          updates: Math.max(states.length, await this.observedUpdates()),
         }
       }
       text = (await this.conversation.innerText()).replace(/\s+/g, " ").trim()
@@ -95,7 +124,10 @@ export class ChatPage {
       await this.page.waitForTimeout(200)
     }
     expect(text, "the final response of the stream").toContain(finalMarker)
-    return { answer: text.replace(prompt, "").trim(), updates: states.length }
+    return {
+      answer: text.replace(prompt, "").trim(),
+      updates: Math.max(states.length, await this.observedUpdates()),
+    }
   }
 
   /**
