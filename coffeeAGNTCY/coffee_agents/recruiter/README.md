@@ -274,6 +274,7 @@ uv run pytest tests/integration/live/test_sample_agent_card.py -v
 
 | Test File                                           | Description                                                       |
 | --------------------------------------------------- | ----------------------------------------------------------------- |
+| `tests/unit/test_cache_config.py`                   | Cache settings read from the environment (no Docker, no LLM)      |
 | `tests/integration/live/test_sample_agent_card.py`  | Sample agent card smoke test                                      |
 | `tests/integration/llm/test_a2a.py`                 | A2A server integration tests (search, streaming, evaluation flow) |
 | `tests/integration/llm/test_agent_evaluator_llm.py` | Agent evaluation scenario tests (LLM)                             |

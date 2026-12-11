@@ -13,6 +13,7 @@ import pytest
 from agent_recruiter.recruiter import RecruiterTeam
 
 
+
 @pytest.fixture
 def recruiter_team():
     """Create a RecruiterTeam with caching enabled."""
@@ -207,72 +208,3 @@ class TestCacheStatistics:
         assert tool_size_after == 0, "Tool cache should be empty after clearing"
         if tool_size_before > 0:
             assert cleared["tool_cache_cleared"] > 0, "Should report entries cleared"
-
-
-class TestCacheConfiguration:
-    """Tests for cache configuration."""
-
-    def test_cache_disabled(self):
-        """Test that caching can be disabled."""
-        import os
-
-        # Save original value
-        original = os.environ.get("CACHE_MODE")
-
-        try:
-            os.environ["CACHE_MODE"] = "none"
-
-            # Need to reload config
-            from agent_recruiter.plugins.cache_config import load_cache_config
-
-            config = load_cache_config()
-
-            assert not config.tool_cache_enabled
-        finally:
-            # Restore original value
-            if original:
-                os.environ["CACHE_MODE"] = original
-            else:
-                os.environ.pop("CACHE_MODE", None)
-
-    def test_tool_mode(self):
-        """Test tool cache mode (default)."""
-        import os
-
-        original = os.environ.get("CACHE_MODE")
-
-        try:
-            os.environ["CACHE_MODE"] = "tool"
-
-            from agent_recruiter.plugins.cache_config import load_cache_config
-
-            config = load_cache_config()
-
-            assert config.tool_cache_enabled
-        finally:
-            if original:
-                os.environ["CACHE_MODE"] = original
-            else:
-                os.environ.pop("CACHE_MODE", None)
-
-    def test_excluded_tools_config(self):
-        """Test that excluded tools can be configured via environment."""
-        import os
-
-        original = os.environ.get("TOOL_CACHE_EXCLUDE")
-
-        try:
-            os.environ["TOOL_CACHE_EXCLUDE"] = "tool_a,tool_b,tool_c"
-
-            from agent_recruiter.plugins.cache_config import load_cache_config
-
-            config = load_cache_config()
-
-            assert "tool_a" in config.tool.excluded_tools
-            assert "tool_b" in config.tool.excluded_tools
-            assert "tool_c" in config.tool.excluded_tools
-        finally:
-            if original:
-                os.environ["TOOL_CACHE_EXCLUDE"] = original
-            else:
-                os.environ.pop("TOOL_CACHE_EXCLUDE", None)
