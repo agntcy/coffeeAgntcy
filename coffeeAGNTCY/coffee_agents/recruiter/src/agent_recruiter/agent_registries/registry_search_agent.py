@@ -71,8 +71,13 @@ def _dir_mcp_path() -> str:
 
 
 def _dirctl_env() -> dict[str, str]:
-    """Directory client settings passed to every dirctl invocation."""
-    return {
+    """Directory client settings passed to every dirctl and dir-mcp invocation.
+
+    ``DIR_MCP_DAEMON`` is forwarded only when set: dir-mcp starts its own
+    Directory daemon for a local address unless it is ``false``, and the stdio
+    client passes dir-mcp no variable that is not named here.
+    """
+    env = {
         "DIRECTORY_CLIENT_SERVER_ADDRESS": os.getenv(
             "DIRECTORY_CLIENT_SERVER_ADDRESS", "localhost:8888"
         ),
@@ -83,6 +88,9 @@ def _dirctl_env() -> dict[str, str]:
             "OASF_API_VALIDATION_SCHEMA_URL", "https://schema.oasf.outshift.com"
         ),
     }
+    if "DIR_MCP_DAEMON" in os.environ:
+        env["DIR_MCP_DAEMON"] = os.environ["DIR_MCP_DAEMON"]
+    return env
 
 
 def create_discovery_mcp_toolset(

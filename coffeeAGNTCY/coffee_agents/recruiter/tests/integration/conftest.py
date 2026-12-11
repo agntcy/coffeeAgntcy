@@ -155,6 +155,10 @@ def ensure_dirctl():
     # dirctl v1.5+ requires an explicit server address (no localhost default).
     os.environ.setdefault("DIRECTORY_CLIENT_SERVER_ADDRESS", "localhost:8888")
     os.environ.setdefault("DIRECTORY_CLIENT_TLS_SKIP_VERIFY", "true")
+    # The tests run against the Directory stack of the session on that address.
+    # dir-mcp would start its own daemon on it and fail with "address in use",
+    # and the registry search agent would then run without its tools.
+    os.environ.setdefault("DIR_MCP_DAEMON", "false")
 
     on_path = _find_executable_on_path("dirctl")
     if on_path and _meets_minimum_version(on_path):
