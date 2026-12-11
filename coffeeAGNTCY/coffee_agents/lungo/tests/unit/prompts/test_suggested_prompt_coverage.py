@@ -18,7 +18,7 @@ from llm_testkit.recording import Recording
 from tests.integration import _prompt_support as support
 
 PENDING = support.pending_ids()
-COVERED = [p for p in support.ALL_PROMPTS if support.case_file(p).exists()]
+COVERED = [p for p in support.case_prompts() if support.case_file(p).exists()]
 UNCOVERED = [p for p in support.ALL_PROMPTS if not support.case_file(p).exists()]
 
 
@@ -54,7 +54,7 @@ def test_a_covered_prompt_has_a_valid_case(prompt):
     assert expectations.required_terms or expectations.required_patterns, (
         "a case needs at least one required term or pattern"
     )
-    assert meta.agents, "a case lists the agents it needs"
+    assert meta.agents or prompt.group == "patterns", "a case lists the agents it needs"
     assert prompt.group in support.GROUPS, (
         f"the harness has no runner for the {prompt.group} group yet"
     )
@@ -62,7 +62,7 @@ def test_a_covered_prompt_has_a_valid_case(prompt):
 
 
 @pytest.mark.parametrize("prompt", COVERED, ids=lambda p: p.prompt_id)
-def test_a_covered_prompt_has_a_recording_of_100_samples(prompt):
+def test_a_covered_prompt_has_a_recording_of_at_least_95_samples(prompt):
     path = support.recording_file(prompt)
 
     assert path.exists(), (
@@ -70,11 +70,40 @@ def test_a_covered_prompt_has_a_recording_of_100_samples(prompt):
     )
     recording = Recording.load(path)
     assert recording.prompt_id == prompt.prompt_id
-    assert len(recording.finals) == 100
+    # 100 are recorded; a sample in which the real model failed on its own is not
+    # scored, and 95 percent is what a prompt needs to be stable.
+    assert len(recording.finals) >= 95
+
+
+RECORDED_VARIANTS = [
+    (p, name)
+    for p in COVERED
+    for name in support.meta_for(p).variants
+    if support.meta_for(p).variant_is_recorded(name)
+]
+
+
+@pytest.mark.parametrize(
+    ("prompt", "variant"), RECORDED_VARIANTS, ids=lambda v: getattr(v, "prompt_id", v)
+)
+def test_a_variant_that_asks_the_model_something_else_has_a_recording_of_its_own(
+    prompt, variant
+):
+    path = support.recording_file(prompt, variant)
+
+    assert path.exists(), (
+        f"no recording for the {variant} variant of {prompt.prompt_id}: "
+        f"run task llm:record -- lungo {prompt.prompt_id}"
+    )
+    recording = Recording.load(path)
+    assert recording.prompt_id == support.recording_id(prompt, variant)
+    assert len(recording.finals) >= 95
 
 
 def test_no_case_or_recording_is_left_without_a_served_prompt():
-    served = {p.prompt_id for p in support.ALL_PROMPTS}
+    served = {p.prompt_id for p in support.case_prompts()} | {
+        support.recording_id(p, name) for p, name in RECORDED_VARIANTS
+    }
     stale = sorted(
         f"{directory.name}/{path.name}"
         for directory in (support.CASE_DIR, support.RECORDING_DIR)

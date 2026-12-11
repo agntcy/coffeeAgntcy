@@ -1,0 +1,16 @@
+{
+  "agents": [
+    "vietnam-farm"
+  ],
+  "prompt": "I'd like to buy 200 lbs of coffee at USD 500 price from Vietnam.",
+  "group": "auction",
+  "required_terms": [
+    "successful",
+    "order id",
+    "tracking number"
+  ],
+  "similarity_references": [
+    "Your order from Vietnam has been successfully created and includes an Order ID and a Tracking Number.",
+    "Order created successfully from Vietnam; details include Order ID and Tracking Number."
+  ]
+}

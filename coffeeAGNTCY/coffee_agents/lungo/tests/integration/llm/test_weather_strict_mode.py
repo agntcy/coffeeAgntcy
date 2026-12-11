@@ -1,7 +1,13 @@
 # Copyright AGNTCY Contributors (https://github.com/agntcy)
 # SPDX-License-Identifier: Apache-2.0
 
-"""LLM integration tests for Colombia weather fallback and strict error paths."""
+"""Colombia weather failure with the fallback off: the strict error path.
+
+The model is stubbed, so this test needs no model and has no recording. The
+same failure with the fallback on is the case
+``tests/prompt_cases/lungo-auction-case-weather-fallback.json`` of the prompt
+tests.
+"""
 
 from __future__ import annotations
 
@@ -13,17 +19,16 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 
+from tests.integration import _prompt_support as support
 from tests.integration._auction_helpers import (
-    AUCTION_PROMPT_CASES,
     TRANSPORT_MATRIX,
     response_has_inventory_amount,
 )
 
 logger = logging.getLogger(__name__)
 
-_COLOMBIA_INVENTORY_PROMPT = next(
-    c["prompt"] for c in AUCTION_PROMPT_CASES if c["id"] == "colombia_inventory"
-)
+# The suggested prompt that asks for the inventory of the Colombia farm.
+_COLOMBIA_INVENTORY_PROMPT = support.BY_ID["lungo-auction-buyer-3-e9d41021"].text
 
 
 class _FakeStructuredRunnable(Runnable):
@@ -62,32 +67,7 @@ class _SupervisorLLMStub(Runnable):
 
 
 @pytest.mark.parametrize("transport_config", TRANSPORT_MATRIX, indirect=True)
-class TestColombiaWeatherFallback:
-    @pytest.mark.agents(["weather-mcp", "colombia-farm"])
-    @pytest.mark.open_meteo_stub("error")
-    @pytest.mark.use_weather_fallback("true")
-    @pytest.mark.usefixtures("agents_up")
-    def test_colombia_weather_error_with_fallback_returns_inventory(
-        self,
-        auction_supervisor_client,
-        transport_config,
-    ):
-        logger.info(
-            "\n---Test: colombia weather error with USE_WEATHER_FALLBACK=true "
-            f"({transport_config})---"
-        )
-        resp = auction_supervisor_client.post(
-            "/agent/prompt",
-            json={"prompt": _COLOMBIA_INVENTORY_PROMPT},
-        )
-        assert resp.status_code == 200
-        data = resp.json()
-        logger.info(data)
-        assert "response" in data
-        assert response_has_inventory_amount(data["response"]), (
-            "Expected numeric inventory when weather fails but USE_WEATHER_FALLBACK=true"
-        )
-
+class TestColombiaWeatherStrictMode:
     @pytest.mark.agents(["weather-mcp", "colombia-farm"])
     @pytest.mark.open_meteo_stub("error")
     @pytest.mark.usefixtures("agents_up")

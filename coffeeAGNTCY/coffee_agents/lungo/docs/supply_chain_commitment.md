@@ -363,7 +363,7 @@ older version is `VERSION_MISMATCH`, and a missing one is `MISSING_CONFIRMATION`
 |---|---|---|
 | `tests/unit/supply_chain/test_checker.py` | Yes | Hand-built records get the expected verdict and `silent` flag, and claimed values are ignored |
 | Baseline, moderator, runner and record builder unit tests | Yes | The control flow and the record assembly, with scripted fake model replies |
-| `tests/integration/llm/test_supply_chain_flows.py` | No | A real-model run is complete and well formed: one record, one verdict, the stream ends with `control`, every addressee replied once |
+| `tests/integration/llm/test_suggested_prompts.py` (supply chain prompts) | No | A run (recorded or real) is complete and well formed: one record, one verdict, the stream ends with `control`, every addressee replied once |
 
 No automated test asserts that a case fails, because that depends on what the
 models say. The flow test accepts `PASS`, `FAIL` and `INVALID`. How often a case

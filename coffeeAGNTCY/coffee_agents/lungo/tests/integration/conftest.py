@@ -772,6 +772,47 @@ def auction_supervisor_client(transport_config, monkeypatch):
 
 
 @pytest.fixture
+def pattern_chat_client():
+    """The agentic workflows API as a uvicorn subprocess, for the chat of a pattern.
+
+    A TestClient buffers a streamed response and breaks the async LiteLLM client
+    of ADK, so the server runs as a process of its own. It inherits the
+    environment, with the model (the recording proxy, the replay or the real
+    one) the plugin exported.
+    """
+    import subprocess
+
+    import httpx
+    from tests.helpers.agentic_uvicorn_helpers import (
+        assert_lungo_package_layout,
+        free_tcp_port,
+        start_agentic_uvicorn,
+        wait_health,
+    )
+    from tests.helpers.workflow_api_auth import workflow_api_auth_headers
+
+    assert_lungo_package_layout()
+    port = free_tcp_port()
+    base_url = f"http://127.0.0.1:{port}"
+    proc = start_agentic_uvicorn(port)
+    try:
+        wait_health(base_url)
+        with httpx.Client(
+            base_url=base_url,
+            timeout=httpx.Timeout(120.0),
+            trust_env=False,
+            headers=workflow_api_auth_headers(),
+        ) as client:
+            yield client
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+@pytest.fixture
 def logistics_supervisor_client(transport_config, monkeypatch):
     for k, v in _base_env().items():
         monkeypatch.setenv(k, str(v))
@@ -839,6 +880,9 @@ def supply_chain_buyer_client(transport_config, monkeypatch, tmp_path):
                 time.sleep(0.5)
             else:
                 raise RuntimeError("Supply chain runner was not built within 60s")
+            # Where the runs are written, for the check that each run leaves one
+            # directory with its files.
+            client.runs_dir = tmp_path / "runs"
             yield client
             _close_llm_clients_on_app_loop(client)
     finally:

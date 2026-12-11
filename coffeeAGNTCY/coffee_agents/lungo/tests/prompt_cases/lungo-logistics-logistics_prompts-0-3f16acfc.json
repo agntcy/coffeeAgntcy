@@ -12,5 +12,15 @@
     "sorry",
     "unable",
     "cannot"
-  ]
+  ],
+  "variants": {
+    "stream": {
+      "endpoint": "/agent/prompt/stream",
+      "options": {
+        "min_chunks": 6,
+        "answer": "last"
+      },
+      "recorded": true
+    }
+  }
 }

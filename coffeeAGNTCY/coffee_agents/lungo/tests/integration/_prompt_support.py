@@ -9,17 +9,22 @@ never copied. A prompt takes part once it has a case file
 agents it needs (``agents``) and the prompts to send before it (``after``, a
 sequence). ``tests/prompt_cases/PENDING.txt`` lists the served prompts whose
 case does not exist yet, so the suite stays green while they are added one by
-one. See ``llm_testkit/README.md``.
+one. A case may also own its prompt (``prompt`` and ``group``): a prompt that no
+supervisor serves as a suggestion, such as an order that is refused or a stream,
+with the id of its file. See ``llm_testkit/README.md``.
 """
 
 from __future__ import annotations
 
+import json
+import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 from pathlib import Path
+from urllib.parse import quote
 
-from llm_testkit.calibrate import load_case_meta
-from llm_testkit.prompts import SuggestedPrompt, discover_prompts
+from llm_testkit.calibrate import CaseMeta, load_case_meta
+from llm_testkit.prompts import SuggestedPrompt, case_prompt, discover_prompts
 
 from tests.integration._auction_helpers import TRANSPORT_MATRIX
 from tests.integration.helpers.supply_chain_events import read_ndjson, reply_problems
@@ -33,6 +38,21 @@ PENDING_FILE = CASE_DIR / "PENDING.txt"
 
 ALL_PROMPTS: list[SuggestedPrompt] = discover_prompts("lungo", AGENTS_ROOT)
 BY_ID: dict[str, SuggestedPrompt] = {p.prompt_id: p for p in ALL_PROMPTS}
+
+
+def own_prompts() -> list[SuggestedPrompt]:
+    """The prompts that case files own, in file name order."""
+    owned = []
+    for path in sorted(CASE_DIR.glob("*.json")):
+        meta = load_case_meta(path)
+        if meta.prompt:
+            owned.append(case_prompt("lungo", meta.group, path.stem, meta.prompt))
+    return owned
+
+
+def case_prompts() -> list[SuggestedPrompt]:
+    """Every prompt a case can belong to: the served ones and the owned ones."""
+    return [*ALL_PROMPTS, *own_prompts()]
 
 
 @dataclass(frozen=True)
@@ -56,7 +76,7 @@ class Group:
     uses_sessions: bool = False
     # How a prompt is sent and read: "prompt" is POST /agent/prompt with a
     # response field, "supply_chain" is a streamed run with a record and a verdict.
-    protocol: Literal["prompt", "supply_chain"] = "prompt"
+    protocol: Literal["prompt", "supply_chain", "pattern_chat"] = "prompt"
 
     def run(
         self,
@@ -64,9 +84,15 @@ class Group:
         prompt: SuggestedPrompt,
         statuses: tuple[int, ...] = (200,),
         session_id: str | None = None,
+        meta: CaseMeta | None = None,
     ) -> Answer:
+        meta = meta or CaseMeta()
         if self.protocol == "supply_chain":
             return run_supply_chain(client, prompt)
+        if self.protocol == "pattern_chat":
+            return run_pattern_chat(client, prompt, meta.options, session_id)
+        if meta.endpoint:
+            return run_stream(client, prompt, meta.endpoint, meta.options)
         payload = {"prompt": prompt.text}
         if session_id is not None:
             # The state of a sequence (recruited agents, the selected agent)
@@ -85,6 +111,61 @@ class Group:
         return Answer(body["response"])
 
 
+def _chunks(lines) -> list[dict]:
+    return [json.loads(line) for line in lines if line]
+
+
+def run_stream(client, prompt: SuggestedPrompt, endpoint: str, options: dict) -> Answer:
+    """A streamed answer: one JSON object per line, each with a ``response``.
+
+    The answer is every chunk joined, or only the last one (``"answer":
+    "last"``) when the case checks how the stream ends. ``min_chunks`` is how
+    many chunks the stream has to give.
+    """
+    with client.stream("POST", endpoint, json={"prompt": prompt.text}) as response:
+        if response.status_code != 200:
+            response.read()
+            return Answer("", [f"HTTP {response.status_code}: {response.text[:200]}"])
+        lines = _chunks(response.iter_lines())
+    missing = [line for line in lines if "response" not in line]
+    if missing:
+        return Answer("", [f"a chunk without 'response': {missing[0]}"])
+    chunks = [str(line["response"]) for line in lines]
+    problems = []
+    wanted = int(options.get("min_chunks", 1))
+    if len(chunks) < wanted:
+        problems.append(f"{len(chunks)} chunks, expected at least {wanted}")
+    text = chunks[-1] if options.get("answer") == "last" and chunks else "\n".join(chunks)
+    return Answer(text, problems)
+
+
+def run_pattern_chat(
+    client, prompt: SuggestedPrompt, options: dict, session_id: str | None
+) -> Answer:
+    """One chat message to a workflow pattern, streamed as NDJSON ending in done."""
+    path = f"/patterns/{quote(options['pattern'], safe='')}/chat"
+    body = {
+        "session_id": f"session://{uuid.uuid5(uuid.NAMESPACE_URL, session_id or prompt.prompt_id)}",
+        "message": prompt.text,
+    }
+    with client.stream("POST", path, json=body) as response:
+        if response.status_code != 200:
+            response.read()
+            return Answer("", [f"HTTP {response.status_code}: {response.text[:200]}"])
+        content_type = response.headers.get("content-type", "")
+        lines = _chunks(response.iter_lines())
+    problems = []
+    if not content_type.startswith("application/x-ndjson"):
+        problems.append(f"content type {content_type!r}, expected application/x-ndjson")
+    errors = [line for line in lines if "error" in line]
+    if errors:
+        problems.append(f"error line(s): {errors}")
+    if not lines or lines[-1] != {"done": True}:
+        problems.append(f"the stream does not end with done: {lines[-1:]}")
+    text = "".join(str(line["response"]) for line in lines if "response" in line).strip()
+    return Answer(text, problems)
+
+
 _VERDICTS = ("PASS", "FAIL", "INVALID")
 
 
@@ -99,6 +180,25 @@ def _summary(verdict: dict) -> str:
     )
 
 
+_RUN_FILES = {"messages.jsonl", "record.json", "verdict.json"}
+
+
+def _run_dirs(runs_dir: Path | None) -> set[str]:
+    if runs_dir is None or not Path(runs_dir).exists():
+        return set()
+    return {p.name for p in Path(runs_dir).iterdir()}
+
+
+def _run_dir_problems(runs_dir: Path, before: set[str]) -> list[str]:
+    """A run leaves one new directory, with its messages, record and verdict."""
+    new = sorted(_run_dirs(runs_dir) - before)
+    if len(new) != 1:
+        return [f"{len(new)} new run directories, expected one per run"]
+    files = {p.name for p in (Path(runs_dir) / new[0]).iterdir()}
+    missing = sorted(_RUN_FILES - files)
+    return [f"the run directory lacks {', '.join(missing)}"] if missing else []
+
+
 def run_supply_chain(client, prompt: SuggestedPrompt) -> Answer:
     """One streamed run of the Supply Chain Commitment Buyer.
 
@@ -110,6 +210,8 @@ def run_supply_chain(client, prompt: SuggestedPrompt) -> Answer:
     """
     case = prompt.extra.get("case")
     configuration = prompt.extra.get("configuration")
+    runs_dir = getattr(client, "runs_dir", None)
+    runs_before = _run_dirs(runs_dir)
     response = client.post(
         "/agent/prompt/stream",
         json={"prompt": prompt.text, "case": case, "configuration": configuration},
@@ -142,6 +244,9 @@ def run_supply_chain(client, prompt: SuggestedPrompt) -> Answer:
         if messages[-1].get("kind") != "control":
             problems.append("the run does not end with RUN_END")
         problems += reply_problems(messages)
+
+    if runs_dir is not None:
+        problems += _run_dir_problems(runs_dir, runs_before)
 
     text = ""
     if len(verdicts) == 1:
@@ -176,6 +281,15 @@ GROUPS: dict[str, Group] = {
         "SLIM",
         protocol="supply_chain",
     ),
+    # The chat of a workflow pattern, served by the agentic workflows API. It
+    # needs no agent: the model is the only thing it asks.
+    "patterns": Group(
+        "patterns",
+        "pattern_chat_client",
+        [_SLIM],
+        "SLIM",
+        protocol="pattern_chat",
+    ),
 }
 
 
@@ -184,6 +298,7 @@ def skip_reason(
     transport: str,
     recording: bool,
     successor_ids: list[str] | tuple[str, ...] = (),
+    variant: str | None = None,
 ) -> str | None:
     """Why a prompt test is skipped, or None when it runs.
 
@@ -193,6 +308,11 @@ def skip_reason(
         return (
             f"recorded once, over {group.record_transport}: "
             "the model requests do not depend on the transport"
+        )
+    if recording and variant:
+        return (
+            f"the {variant} variant asks the model the same as the case: "
+            "it replays that recording and is never recorded itself"
         )
     if recording and successor_ids:
         # A sequence is recorded in one run, through its last prompt, which also
@@ -215,13 +335,25 @@ def case_file(prompt: SuggestedPrompt) -> Path:
     return CASE_DIR / f"{prompt.prompt_id}.json"
 
 
-def recording_file(prompt: SuggestedPrompt) -> Path:
-    return RECORDING_DIR / f"{prompt.prompt_id}.json"
+def recording_file(prompt: SuggestedPrompt, variant: str | None = None) -> Path:
+    """The recording of a prompt, or of its variant that has a recording of its own."""
+    return RECORDING_DIR / f"{recording_id(prompt, variant)}.json"
+
+
+def recording_id(prompt: SuggestedPrompt, variant: str | None = None) -> str:
+    return f"{prompt.prompt_id}-{variant}" if variant else prompt.prompt_id
+
+
+def unrecorded_variant(prompt: SuggestedPrompt, variant: str | None) -> str | None:
+    """The variant, when it replays the recording of the case; None when the
+    variant is recorded itself or is not a variant."""
+    meta = meta_for(prompt)
+    return None if not variant or meta.variant_is_recorded(variant) else variant
 
 
 def covered_prompts() -> list[SuggestedPrompt]:
     """Prompts that have a case file and a group the harness can run."""
-    return [p for p in ALL_PROMPTS if p.group in GROUPS and case_file(p).exists()]
+    return [p for p in case_prompts() if p.group in GROUPS and case_file(p).exists()]
 
 
 def agents_for(prompt: SuggestedPrompt) -> list[str]:
@@ -232,11 +364,16 @@ def statuses_for(prompt: SuggestedPrompt) -> tuple[int, ...]:
     return tuple(load_case_meta(case_file(prompt)).statuses)
 
 
+def meta_for(prompt: SuggestedPrompt) -> CaseMeta:
+    path = case_file(prompt)
+    return load_case_meta(path) if path.exists() else CaseMeta()
+
+
 def successors_of(prompt: SuggestedPrompt) -> list[SuggestedPrompt]:
     """The covered prompts whose sequence runs this prompt first, in served order."""
     return [
         other
-        for other in ALL_PROMPTS
+        for other in case_prompts()
         if case_file(other).exists()
         and prompt.prompt_id in load_case_meta(case_file(other)).after
     ]
@@ -256,6 +393,7 @@ def run_sample(
     earlier: list[SuggestedPrompt],
     recorder,
     session_id: str | None,
+    variant: str | None = None,
 ) -> SampleResult:
     """One sample: the earlier prompts of the sequence, then the prompt.
 
@@ -266,7 +404,11 @@ def run_sample(
     for before in earlier:
         recorder.begin(before.prompt_id)
         step = GROUPS[before.group].run(
-            client, before, statuses_for(before), session_id=session_id
+            client,
+            before,
+            statuses_for(before),
+            session_id=session_id,
+            meta=meta_for(before),
         )
         if step.problems:
             return SampleResult(
@@ -274,8 +416,19 @@ def run_sample(
                 [f"step {before.text!r}: {problem}" for problem in step.problems],
             )
         recorder.add_final(step.text)
-    recorder.begin(prompt.prompt_id)
-    return SampleResult(group.run(client, prompt, statuses, session_id=session_id))
+    meta = meta_for(prompt)
+    recorder.begin(
+        recording_id(prompt, variant if meta.variant_is_recorded(variant) else None)
+    )
+    return SampleResult(
+        group.run(
+            client,
+            prompt,
+            statuses,
+            session_id=session_id,
+            meta=meta_for(prompt).variant(variant),
+        )
+    )
 
 
 def sequence_before(prompt: SuggestedPrompt) -> list[SuggestedPrompt]:
