@@ -68,6 +68,8 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 - [x] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
 - [x] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
+- [x] 9.3 Investigate the recruiter test environment findings of 9.1 and agree the fix with the user before changing anything: (a) the `dir-mcp` embedded daemon starts on `localhost:8888` and clashes with the dir-apiserver of the test session, so the registry search agent runs without its MCP tools and the test still passes; (b) a missing `dir-mcp` binary or a server that exits at start shows only "failed to start within 30 s"; (c) whether a test should fail when the registry search toolset did not load. Verify by writing the options, a recommendation and the user's decision into `design.md`.
+- [x] 9.4 Implement the decision of 9.3 (test first), one commit per concern. Verify with `test_a2a.py::test_recruiter_a2a_server` in real mode: the registry search agent loads its tools and the log shows no "failed to load" line.
 
 ## 10. Explicit expected outcomes on selectable prompts (last task)
 

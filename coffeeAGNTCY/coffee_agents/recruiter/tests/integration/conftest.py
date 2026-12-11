@@ -18,6 +18,7 @@ import httpx
 import pytest
 from dotenv import load_dotenv
 
+from tests.integration.helpers.startup import require_executable, wait_until_ready
 from tests.integration.helpers.docker_helpers import (
     down,
     remove_container_if_exists,
@@ -305,6 +306,15 @@ def _startup_dir_api_server():
 # ---------------- A2A server related fixtures ----------------
 
 
+def server_ready(url: str) -> bool:
+    """True when the agent card endpoint of the server answers 200."""
+    try:
+        response = httpx.get(f"{url}/.well-known/agent-card.json", timeout=2.0)
+    except (httpx.RequestError, httpx.TimeoutException):
+        return False
+    return response.status_code == 200
+
+
 def wait_for_server(url: str, timeout: float = 30.0, interval: float = 0.5) -> bool:
     """Wait for a server to become available by polling its agent card endpoint.
 
@@ -316,16 +326,11 @@ def wait_for_server(url: str, timeout: float = 30.0, interval: float = 0.5) -> b
     Returns:
         True if server is ready, False if timeout exceeded
     """
-    agent_card_url = f"{url}/.well-known/agent-card.json"
     start_time = time.time()
 
     while time.time() - start_time < timeout:
-        try:
-            response = httpx.get(agent_card_url, timeout=2.0)
-            if response.status_code == 200:
-                return True
-        except (httpx.RequestError, httpx.TimeoutException):
-            pass
+        if server_ready(url):
+            return True
         time.sleep(interval)
 
     return False
@@ -345,6 +350,10 @@ def run_recruiter_a2a_server():
     procs = []
 
     def _run(wait_timeout: float = 30.0):
+        require_executable(
+            "dir-mcp",
+            "the recruiter server needs it; run `task setup` in the repository root",
+        )
         # Use the same Python interpreter as the test
         process = subprocess.Popen(
             [sys.executable, "src/agent_recruiter/server/server.py"],
@@ -353,12 +362,17 @@ def run_recruiter_a2a_server():
         )
         procs.append(process)
 
-        if not wait_for_server(RECRUITER_SERVER_URL, timeout=wait_timeout):
-            process.terminate()
-            process.wait(timeout=5)
-            raise RuntimeError(
-                f"Recruiter A2A server failed to start on {RECRUITER_SERVER_URL} within {wait_timeout}s"
+        try:
+            wait_until_ready(
+                process, lambda: server_ready(RECRUITER_SERVER_URL), wait_timeout
             )
+        except (RuntimeError, TimeoutError) as e:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=5)
+            raise RuntimeError(
+                f"Recruiter A2A server on {RECRUITER_SERVER_URL}: {e}"
+            ) from e
         return process
 
     yield _run
