@@ -118,6 +118,10 @@ def build_transition_message(
 ) -> str:
     """
     Construct a lively, parsable transition message.
+
+    A state with a specialized narrative uses it. Every other state, including
+    one this module does not know, gets the generic narrative, so the caller
+    always has a message to send.
     """
     specialized = _specialized_narrative(order_id, to_state, sender, receiver)
     if specialized:
@@ -126,6 +130,14 @@ def build_transition_message(
             detail_text = details.strip().rstrip(".!? ")
             return f"{base}. {detail_text}."
         return specialized
+    return _base_transition_narrative(
+        order_id,
+        None,
+        to_state,
+        sender,
+        receiver,
+        details,
+    )
 
 
 ORDER_ID_RE = re.compile(r"Order\s+([A-Za-z0-9\-]+)", re.IGNORECASE)
