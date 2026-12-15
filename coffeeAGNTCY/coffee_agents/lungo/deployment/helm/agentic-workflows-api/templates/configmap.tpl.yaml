@@ -8,3 +8,6 @@ data:
   AZURE_API_VERSION: "{{ .Values.config.azureApiVersion }}"
   CORS_ALLOWED_ORIGINS: "{{ .Values.config.corsAllowedOrigins }}"
   LLM_MODEL: "{{ .Values.config.llmModel }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

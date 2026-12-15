@@ -20,3 +20,6 @@ data:
   WORKFLOW_API_KEY: {{ .Values.config.workflowApiKey | quote }}
   {{- end }}
   EXPERIMENTAL_FEATURE: "{{ .Values.config.experimentalFeature }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

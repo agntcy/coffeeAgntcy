@@ -100,7 +100,8 @@ tasks:
       Example: task helm:check-pod-contract
       Renders every chart under the lungo helm directory with
       `helm template` and fails for each Deployment that does not set
-      `enableServiceLinks: false`. See
+      `enableServiceLinks: false`, and for each chart with a `config:` values
+      section that does not render `--set extraEnv.<key>` into its ConfigMap. See
       scripts/checks/check_chart_pod_contract.bash.
     cmds:
       - scripts/checks/check_chart_pod_contract.bash {{.CLI_ARGS}}

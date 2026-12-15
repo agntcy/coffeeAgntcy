@@ -71,3 +71,6 @@ resources:
 serviceaccount:
   annotations:
     eks.amazonaws.com/role-arn: REPLACE_WITH_ROLE_ARN
+
+# Extra environment variables, rendered as keys of the ConfigMap.
+extraEnv: {}

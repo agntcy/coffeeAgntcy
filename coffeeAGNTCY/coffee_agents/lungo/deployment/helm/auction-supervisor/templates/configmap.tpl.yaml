@@ -23,3 +23,6 @@ data:
   IDENTITY_API_KEY: "{{ .Values.config.identityApiKey }}"
   IDENTITY_AUTH_ENABLED: "{{ .Values.config.identityAuthEnabled }}"
   IDENTITY_SERVICE_API_KEY: "{{ .Values.config.identityServiceApiKey }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

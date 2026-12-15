@@ -11,6 +11,10 @@
 #      pod crashes at start (found by a kind cluster install; the
 #      published image that predates the read is why a running deployment
 #      does not show it). No chart reads a service link variable.
+#   2. A chart whose values.yaml has a `config:` section renders each entry
+#      of `.Values.extraEnv` as one more key of its ConfigMap, so a test
+#      environment can set an environment variable without editing the
+#      chart (checked by rendering with --set extraEnv.<key>=<value>).
 #
 # A chart that declares `dependencies:` is an umbrella (its subcharts are
 # rendered on their own) and a chart without a Deployment has nothing to
@@ -60,6 +64,7 @@ deployments_with_service_links() {
 }
 
 checked=0
+extra_checked=0
 failed=0
 for chart in "$CHARTS_DIR"/*/; do
     chart="${chart%/}"
@@ -78,6 +83,14 @@ for chart in "$CHARTS_DIR"/*/; do
         continue
     fi
     checked=$((checked + 1))
+    if grep -q '^config:' "$chart/values.yaml" 2>/dev/null; then
+        with_extra="$("$HELM" template check "$chart" --set "extraEnv.CONTRACT_TEST_KEY=contract-test-value" 2>&1)"
+        if ! grep -q '^  CONTRACT_TEST_KEY: "contract-test-value"$' <<<"$with_extra"; then
+            echo "FAIL: $(basename "$chart"): extraEnv entries are not rendered into the ConfigMap"
+            failed=1
+        fi
+        extra_checked=$((extra_checked + 1))
+    fi
     while IFS= read -r deployment; do
         [[ -n "$deployment" ]] || continue
         echo "FAIL: $(basename "$chart"): Deployment $deployment does not set enableServiceLinks: false in its pod spec"
@@ -92,4 +105,4 @@ fi
 if [[ "$failed" -ne 0 ]]; then
     exit 1
 fi
-echo "OK: $checked chart(s) turn service links off"
+echo "OK: $checked chart(s) turn service links off, $extra_checked render extraEnv"

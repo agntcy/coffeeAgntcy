@@ -76,3 +76,6 @@ resources:
   requests:
     cpu: 200m
     memory: 500Mi
+
+# Extra environment variables, rendered as keys of the ConfigMap.
+extraEnv: {}

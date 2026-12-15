@@ -99,3 +99,42 @@ add_chart() {
     [ "$status" -eq 2 ]
     [[ "$output" == *"Usage:"* ]]
 }
+
+# add_config_chart <name> <honor>: a chart with a `config:` values section
+# and a ConfigMap that renders .Values.extraEnv when <honor> is yes.
+add_config_chart() {
+    local name="$1" honor="$2"
+    add_chart "$name" "enableServiceLinks: false"
+    printf 'config:\n  key: v\n' >"$CHARTS/$name/values.yaml"
+    {
+        printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: %s-configmap\ndata:\n  KEY: "{{ .Values.config.key }}"\n' "$name"
+        if [[ "$honor" == yes ]]; then
+            printf '{{- range $k, $v := .Values.extraEnv }}\n  {{ $k }}: {{ $v | quote }}\n{{- end }}\n'
+        fi
+    } >"$CHARTS/$name/templates/configmap.yaml"
+}
+
+@test "passes when a chart with a config section renders extraEnv into its ConfigMap" {
+    add_config_chart honors yes
+
+    run "$SCRIPT" "$CHARTS"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"extraEnv"* ]]
+}
+
+@test "fails and names a chart with a config section that ignores extraEnv" {
+    add_config_chart honors yes
+    add_config_chart ignores no
+
+    run "$SCRIPT" "$CHARTS"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"FAIL: ignores: extraEnv"* ]]
+    [[ "$output" != *"FAIL: honors"* ]]
+}
+
+@test "does not ask for extraEnv from a chart without a config section" {
+    add_chart plain "enableServiceLinks: false"
+
+    run "$SCRIPT" "$CHARTS"
+    [ "$status" -eq 0 ]
+}

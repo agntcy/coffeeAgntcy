@@ -26,3 +26,6 @@ data:
   IDENTITY_SERVICE_API_KEY: "{{ .Values.config.identityServiceApiKey }}"
   MCP_PAYMENT_SERVICE_URL : "{{ .Values.config.mcpPaymentServiceUrl }}"
   USE_WEATHER_FALLBACK: "{{ .Values.config.useWeatherFallback }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

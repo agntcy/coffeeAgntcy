@@ -19,3 +19,6 @@ data:
   IDENTITY_AUTH_ENABLED: "{{ .Values.config.identityAuthEnabled }}"
   IDENTITY_SERVICE_API_KEY: "{{ .Values.config.identityServiceApiKey }}"
   MCP_PAYMENT_SERVICE_URL : "{{ .Values.config.mcpPaymentServiceUrl }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

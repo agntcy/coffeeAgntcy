@@ -15,3 +15,6 @@ data:
   FARM_AGENT_HOST: "{{ .Values.config.farmAgentHost }}"
   FARM_AGENT_PORT: "{{ .Values.service.port }}"
   OTLP_HTTP_ENDPOINT: "{{ .Values.config.otlpHttpEndpoint }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

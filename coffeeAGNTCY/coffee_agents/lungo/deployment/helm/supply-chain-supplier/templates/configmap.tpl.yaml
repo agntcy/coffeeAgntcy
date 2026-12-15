@@ -15,3 +15,6 @@ data:
   OTLP_HTTP_ENDPOINT: "{{ .Values.config.otlpHttpEndpoint }}"
   AGENT_PORT: {{ .Values.service.port | quote }}
   SUPPLIER_ID: {{ .Values.config.supplierId | quote }}
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

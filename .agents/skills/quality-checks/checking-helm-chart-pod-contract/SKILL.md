@@ -2,7 +2,8 @@
 name: checking-helm-chart-pod-contract
 description: >-
   Runs task helm:check-pod-contract to confirm every Deployment the service
-  Helm charts render sets enableServiceLinks to false. Use after adding or
+  Helm charts render sets enableServiceLinks to false and that charts with a
+  config section render extraEnv into their ConfigMap. Use after adding or
   editing a chart's deployment template, or before finishing any change
   inside a Helm chart directory.
 ---
@@ -27,9 +28,13 @@ for the underlying rule and the reason.
 - [ ] 1. Run: task helm:check-pod-contract
 - [ ] 2. For each flagged chart, add `enableServiceLinks: false` under
         `spec:` of the pod template in templates/deployment.tpl.yaml
-- [ ] 3. Bump the chart version and the umbrella's pin, then run
+- [ ] 3. For a chart that ignores extraEnv, append
+        `{{- range $key, $value := .Values.extraEnv }}` rendering each as
+        `  <key>: <value | quote>` to its configmap template and add
+        `extraEnv: {}` to its values.yaml
+- [ ] 4. Bump the chart version and the umbrella's pin, then run
         task helm:update-locks and task helm:check-versions
-- [ ] 4. Re-run task helm:check-pod-contract to confirm it is clean
+- [ ] 5. Re-run task helm:check-pod-contract to confirm it is clean
 ```
 
 ## Notes

@@ -14,3 +14,6 @@ data:
   NATS_SERVER: "{{ .Values.config.natsServer }}"
   SLIM_ALLOW_PLACEHOLDER_SECRET: "{{ .Values.config.slimAllowPlaceholderSecret | default false }}"
   OTLP_HTTP_ENDPOINT: "{{ .Values.config.otlpHttpEndpoint }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
