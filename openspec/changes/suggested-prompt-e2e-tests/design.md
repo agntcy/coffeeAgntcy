@@ -165,6 +165,35 @@ Decision:
 
 7. Checks: `llm_testkit` validates the field when it loads a file (an object, a known kind, a non empty text) with unit tests; a lungo unit test requires the six prompts above to carry one, so that a later edit cannot drop it silently; the frontend unit tests cover parsing and rendering; the UI tests of the auction and supply chain pages assert that the line is visible for those prompts and that the request body is unchanged.
 
+### 16. Kind cluster tests of the Helm charts (task 11.1, research done, awaiting confirmation)
+
+What exists: `lungo/deployment/helm/local-cluster` is an umbrella chart (SLIM, NATS, ClickHouse, an OpenTelemetry collector, Grafana and 18 service charts) with a kind config, a helmfile (adds the external-secrets operator and the overlay `config-overrides.yaml.gotmpl`) and a Makefile. Images are `ghcr.io/agntcy/coffee-agntcy/<name>:latest` with `pullPolicy: Always`. The local prompt and UI tests start the agents as processes and never touch the charts.
+
+Measured (a real install of the whole umbrella into a throwaway kind cluster, published images, Docker VM of 12 GB; the cluster was deleted afterwards):
+
+| Question | Result |
+|----------|--------|
+| Memory | 31 containers, 7.3 GiB working set, kind node at 8 to 8.6 GiB while ClickHouse, Grafana and NATS were still starting. Python services take 390 to 580 MB each. |
+| Disk | 21 GB of unpacked layers in the node for 18 published images, because images built on separate runners share no layers. Built together on one host with the CI Dockerfile, two images shared 8 of 11 layers (1.15 GB each, the second build took 16 s against 39 s), so 17 images need about 1.2 GB plus small layers. |
+| Time | helmfile hit its 600 s timeout: the kubelet pulls one image at a time, so the small NATS, ClickHouse and Grafana images waited about 7 minutes behind the large ones. Preloading removes the wait. |
+| Runner | The repository is public: a standard Linux runner has 4 vCPU, 16 GB RAM and 14 GB of disk (GitHub documentation). Larger runners need a Team or Enterprise plan. |
+| Product bug found | The recruiter pod crashes: `invalid literal for int(): 'tcp://10.96.89.159:8881'`. Kubernetes injects `RECRUITER_PORT` for the service named `recruiter`, which is also the application's port variable. The fix is `enableServiceLinks: false` in the charts. Local compose never shows it. |
+
+Gaps in the charts for tests: no value sets `LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY` (the fake proxy cannot reach a pod); there is no Directory stack for the recruiter (its `directoryClientServerAddress` is external; the compose file holds the stack); no way to give a pod the test-only switches that the local harness sets (`VIETNAM_FARM_SESSION_PER_REQUEST`, `RECRUITER_SESSION_WHEN_MISSING`, the weather stub and fallback); the images must be built from the working tree and loaded, with `pullPolicy` and `tag` overridden.
+
+Decisions so far (confirmed by the user):
+
+1. The model proxy reaches the pods through one optional chart secret entry holding both values (`LITELLM_PROXY_BASE_URL` and `LITELLM_PROXY_API_KEY`), rendered only when set. The Azure path is not faked, so the pods send the requests that the recordings hold.
+2. The Directory comes from the upstream AGNTCY Directory Helm chart (`oci://ghcr.io/agntcy/dir/helm-charts/dir`, v1.8.0 like the compose file) with its own Postgres and Zot, authentication and authorization off and a cluster internal service on port 8888. The recruiter chart points at that service. No chart of our own.
+
+Proposal, to confirm:
+
+3. Images: build the 17 images from the working tree with the CI Dockerfile on one host, push them to a registry container on the kind network, and let the charts pull from it (`repository`, `tag` and `pullPolicy: IfNotPresent` overridden). A registry pushes only the missing layers, which `kind load` per image does not.
+4. The fake proxy runs as a container on the kind Docker network, so a pod reaches it by container name. Verified in the first implementation task.
+5. One job per group (auction, logistics, supply chain, recruiter), each with only its charts plus SLIM, NATS and external-secrets (the recruiter job also installs the Directory chart). Each job builds only its images, runs a readiness smoke test and then the prompt and UI tests of the group against the cluster. Estimated at 3 to 6 GB in the cluster.
+6. The observability stack (ClickHouse, OpenTelemetry collector, Grafana) is off in those jobs and gets a job of its own: the auction group plus the stack, one prompt through the fake model, then checks that traces of the services arrive in ClickHouse (`otel_traces` has rows for the services), that the Grafana datasource reports healthy through its API and that the provisioned dashboard exists. The stack adds about 1.5 to 2 GB and a plugin download at Grafana start (`GF_INSTALL_PLUGINS`), a network dependence that this job isolates.
+7. A job with every group and the stack together (the full umbrella) is possible on paper (about 8 to 10 GB of memory) but is tight on a standard runner next to Docker and a browser, so it is offered as a manual and tag triggered job that is not required, and becomes required only if it proves stable.
+
 ## Risks / Trade-offs
 
 - [Recordings go stale when a prompt, a system prompt or a tool schema changes] → the request hash then misses and the test fails loudly with the nearest key, and a task re-records that prompt.
