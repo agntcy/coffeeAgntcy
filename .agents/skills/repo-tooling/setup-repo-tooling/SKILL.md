@@ -71,6 +71,12 @@ default, which `task versions:sync` generates.
 the installed version in `.tools/stamps/dir-mcp` and reinstalls when that
 stamp is missing or differs from the pin.
 
+`kind`, `kubectl` and `helmfile` (the tools of the kind cluster tests of the
+Helm charts) follow the same rules: raw binaries (`helmfile` in a tar.gz)
+installed into `.tools/bin/` by the full setup only, stamped in
+`.tools/stamps/<tool>`, skipped by `--lint-only`
+(`kind/kubectl/helmfile: skipped (--lint-only)`).
+
 ## Steps
 
 ```

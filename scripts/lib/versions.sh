@@ -19,6 +19,12 @@ BATS_VERSION="1.14.0" # bats-core git tag, installed from its own source tarball
 DIR_MCP_VERSION="1.3.9"
 # renovate: datasource=github-releases depName=helm/helm
 HELM_VERSION="v4.3.2"
+# renovate: datasource=github-releases depName=helmfile/helmfile extractVersion=^v(?<version>.*)$
+HELMFILE_VERSION="1.9.0"
+# renovate: datasource=github-releases depName=kubernetes-sigs/kind
+KIND_VERSION="v0.33.0"
+# renovate: datasource=github-releases depName=kubernetes/kubernetes
+KUBECTL_VERSION="v1.36.1"
 # renovate: datasource=node-version depName=node
 NODE_VERSION="26.13.1"
 # renovate: datasource=npm depName=@fission-ai/openspec

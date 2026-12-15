@@ -76,6 +76,17 @@ build_fixture_assets() {
     printf '#!/usr/bin/env bash\necho "dir-mcp fixture"\n' >"$ASSETS/dir-mcp"
     chmod +x "$ASSETS/dir-mcp"
 
+    # kind and kubectl: raw binaries like dir-mcp, with a stamp (the full
+    # setup records the installed version, there is nothing to compare).
+    printf '#!/usr/bin/env bash\necho "kind fixture"\n' >"$ASSETS/kind"
+    printf '#!/usr/bin/env bash\necho "kubectl fixture"\n' >"$ASSETS/kubectl"
+    chmod +x "$ASSETS/kind" "$ASSETS/kubectl"
+    # helmfile: tar.gz with the helmfile binary at its root.
+    mkdir -p "$ASSETS/helmfile-src"
+    printf '#!/usr/bin/env bash\necho "helmfile fixture"\n' >"$ASSETS/helmfile-src/helmfile"
+    chmod +x "$ASSETS/helmfile-src/helmfile"
+    tar -czf "$ASSETS/helmfile.tar.gz" -C "$ASSETS/helmfile-src" helmfile
+
     # uv: tar.gz containing uv-<triple>/uv, the triple computed by the same
     # platform.sh setup.sh uses.
     # shellcheck disable=SC1091
@@ -157,10 +168,10 @@ write_fixture_checksums() {
     arch="$(detect_arch_gnu)"
     local file tool
     : >"$FIXTURE_ROOT/scripts/lib/checksums.txt"
-    for tool in actionlint bats dir-mcp helm node shellcheck shfmt task uv; do
+    for tool in actionlint bats dir-mcp helm helmfile kind kubectl node shellcheck shfmt task uv; do
         case "$tool" in
             bats) file="$ASSETS/bats-core.tar.gz" ;;
-            dir-mcp) file="$ASSETS/dir-mcp" ;;
+            dir-mcp | kind | kubectl) file="$ASSETS/$tool" ;;
             shfmt) file="$ASSETS/shfmt" ;;
             *) file="$ASSETS/$tool.tar.gz" ;;
         esac
@@ -180,6 +191,9 @@ echo \"\$*\" >> '$CURL_LOG'
 url=\"\${*: -1}\"
 case \"\$url\" in
     *go-task/task*) cat '$ASSETS/task.tar.gz' ;;
+    *kubernetes-sigs/kind*) cat '$ASSETS/kind' ;;
+    *dl.k8s.io*) cat '$ASSETS/kubectl' ;;
+    *helmfile/helmfile*) cat '$ASSETS/helmfile.tar.gz' ;;
     *actionlint*) cat '$ASSETS/actionlint.tar.gz' ;;
     *shellcheck*) cat '$ASSETS/shellcheck.tar.gz' ;;
     *agntcy/dir-mcp*) cat '$ASSETS/dir-mcp' ;;
@@ -220,6 +234,20 @@ seed_all_installed_except() {
         chmod +x "$bin/dir-mcp"
         mkdir -p "$FIXTURE_ROOT/.tools/stamps"
         printf '%s\n' "$DIR_MCP_VERSION" >"$FIXTURE_ROOT/.tools/stamps/dir-mcp"
+    }
+    [[ "$skip" == *" cluster-tools "* ]] || {
+        mkdir -p "$FIXTURE_ROOT/.tools/stamps"
+        local cluster_tool version
+        for cluster_tool in helmfile kind kubectl; do
+            case "$cluster_tool" in
+                helmfile) version="$HELMFILE_VERSION" ;;
+                kind) version="$KIND_VERSION" ;;
+                kubectl) version="$KUBECTL_VERSION" ;;
+            esac
+            printf '#!/usr/bin/env bash\necho "%s fixture"\n' "$cluster_tool" >"$bin/$cluster_tool"
+            chmod +x "$bin/$cluster_tool"
+            printf '%s\n' "$version" >"$FIXTURE_ROOT/.tools/stamps/$cluster_tool"
+        done
     }
     [[ "$skip" == *" shfmt "* ]] || {
         printf '#!/usr/bin/env bash\necho "v%s"\n' "$SHFMT_VERSION" >"$bin/shfmt"
@@ -288,6 +316,14 @@ seed_all_installed_except() {
     [ -x "$FIXTURE_ROOT/.tools/bin/dir-mcp" ]
     cmp "$ASSETS/dir-mcp" "$FIXTURE_ROOT/.tools/bin/dir-mcp"
     [ "$(cat "$FIXTURE_ROOT/.tools/stamps/dir-mcp")" = "$DIR_MCP_VERSION" ]
+
+    [ -x "$FIXTURE_ROOT/.tools/bin/kind" ]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kind")" = "$KIND_VERSION" ]
+    [ -x "$FIXTURE_ROOT/.tools/bin/kubectl" ]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kubectl")" = "$KUBECTL_VERSION" ]
+    [ -x "$FIXTURE_ROOT/.tools/bin/helmfile" ]
+    [ "$("$FIXTURE_ROOT/.tools/bin/helmfile")" = "helmfile fixture" ]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/helmfile")" = "$HELMFILE_VERSION" ]
 
     grep -q "go-task/task" "$CURL_LOG"
     grep -q "nodejs.org" "$CURL_LOG"
@@ -457,4 +493,53 @@ seed_all_installed_except() {
     [[ "$output" == *"dir-mcp: skipped (--lint-only)"* ]]
     [ ! -e "$FIXTURE_ROOT/.tools/bin/dir-mcp" ]
     ! grep -q "dir-mcp" "$CURL_LOG"
+}
+
+@test "the cluster tools already installed at the pinned versions are not fetched again" {
+    seed_all_installed_except
+
+    run "$FIXTURE_ROOT/scripts/setup.sh"
+    [ "$status" -eq 0 ]
+
+    [[ "$output" == *"kind: already installed"* ]]
+    [[ "$output" == *"kubectl: already installed"* ]]
+    [[ "$output" == *"helmfile: already installed"* ]]
+    ! grep -qE "kubernetes-sigs/kind|dl.k8s.io|helmfile/helmfile" "$CURL_LOG"
+}
+
+@test "a stamp naming another version reinstalls the cluster tools" {
+    seed_all_installed_except
+    printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/kind"
+    printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/kubectl"
+    printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/helmfile"
+
+    run "$FIXTURE_ROOT/scripts/setup.sh"
+    [ "$status" -eq 0 ]
+
+    [[ "$output" == *"kind: installing $KIND_VERSION"* ]]
+    [[ "$output" == *"kubectl: installing $KUBECTL_VERSION"* ]]
+    [[ "$output" == *"helmfile: installing $HELMFILE_VERSION"* ]]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kind")" = "$KIND_VERSION" ]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kubectl")" = "$KUBECTL_VERSION" ]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/helmfile")" = "$HELMFILE_VERSION" ]
+}
+
+@test "a cluster tool download whose checksum does not match the pin is rejected" {
+    seed_all_installed_except cluster-tools
+    printf 'tampered\n' >"$ASSETS/kind"
+
+    run "$FIXTURE_ROOT/scripts/setup.sh"
+    [ "$status" -ne 0 ]
+
+    [[ "$output" == *"checksum mismatch"* ]]
+    [ ! -e "$FIXTURE_ROOT/.tools/stamps/kind" ]
+}
+
+@test "--lint-only does not install or fetch the cluster tools" {
+    run "$FIXTURE_ROOT/scripts/setup.sh" --lint-only
+    [ "$status" -eq 0 ]
+
+    [[ "$output" == *"kind/kubectl/helmfile: skipped (--lint-only)"* ]]
+    [ ! -e "$FIXTURE_ROOT/.tools/bin/kind" ]
+    ! grep -qE "kubernetes-sigs/kind|dl.k8s.io|helmfile/helmfile" "$CURL_LOG"
 }

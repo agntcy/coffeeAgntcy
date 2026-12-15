@@ -27,8 +27,9 @@ is not committed but generated from those variables
 [`scripts/setup.sh`](../../../scripts/setup.sh)'s install-or-skip check for
 each tool must compare the *installed* version against that pin (via
 `version_matches`, not just `[ -x "$BIN_DIR/$tool" ]`) and reinstall on any
-mismatch. A tool whose binary cannot report its own version (`dir-mcp`) is the
-exception: `setup.sh` records the installed version in
+mismatch. A tool whose binary cannot report its own version, or reports it
+in a format that differs per release (`dir-mcp`, and `kind`, `kubectl` and
+`helmfile`, which only the full setup installs), is the exception: `setup.sh` records the installed version in
 `.tools/stamps/<tool>` and compares that record with the pin instead,
 reinstalling when it is missing or differs.
 

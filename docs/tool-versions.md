@@ -76,6 +76,10 @@ Python agent images used uv 0.11.16 before this pin took over the `FROM` line. T
 
 The dir-mcp image works the same way for `DIR_MCP_VERSION`. The same sync writes the `ARG DIR_MCP_VERSION` default and the `@sha256:` on the dir-mcp `FROM` line in `docker/Dockerfile.python-agent`, `scripts/lib/dir-mcp-image.txt`, and the `image:` line of the `dir-mcp-server` service in the lungo and recruiter compose files, which cannot read an `ARG`. The record holds the manifest-list digest of `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>`, read from ghcr.io only when the record is for another version. Each default and each compose line has a `# managed by task versions:sync` comment above it. Renovate's dockerfile and docker-compose managers are disabled for the dir-mcp image, so a `DIR_MCP_VERSION` bump is the only way its pins change. The docs name the image without a tag. `DIR_MCP_VERSION` is a plain `<major>.<minor>.<patch>` version: the sync refuses a build suffix such as `-mcp.1` before it writes any file, and Renovate proposes plain releases only.
 
+## Cluster tools
+
+`KIND_VERSION`, `KUBECTL_VERSION` (both with their leading `v`, as in the download URLs) and `HELMFILE_VERSION` pin the tools of the kind cluster tests of the Helm charts. Only the full setup installs them, each with a stamp in `.tools/stamps/`. No other file carries a copy of them.
+
 ## Helm CI
 
 The Helm binary installed above is `HELM_VERSION`, including its leading `v`, because the get.helm.sh archive name contains it. `.github/workflows/helm-package-reusable.yaml` sources the same pin and passes `${HELM_VERSION#v}` to `azure/setup-helm`. The action prefixes `v` again before it downloads `helm-v<version>-...`.
