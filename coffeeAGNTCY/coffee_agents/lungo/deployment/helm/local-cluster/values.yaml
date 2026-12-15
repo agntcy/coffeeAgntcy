@@ -123,4 +123,6 @@ lungo-ui:
 # Populated by helmfile / config-overrides.yaml.gotmpl for local dev; defaults avoid nil when templating alone.
 localExternalSecret:
   azureApiKey: ""
+  litellmProxyBaseUrl: ""
+  litellmProxyApiKey: ""
   slimSharedSecret: "slim-mls-secret-REPLACE_WITH_RANDOM_32PLUS_CHARS"

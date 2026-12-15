@@ -18,6 +18,12 @@
 {{- $farmAddresses = append $farmAddresses (printf "%s=%s:%s" (index $farmRecordPorts $name) $name $farmServicePort) }}
 {{- end }}
 
+{{- /* Model proxy entries of my-local-secret, next to AZURE_API_KEY in every chart that calls a model. */ -}}
+{{- $llmProxySecretData := list -}}
+{{- range $property := list "LITELLM_PROXY_BASE_URL" "LITELLM_PROXY_API_KEY" }}
+{{- $llmProxySecretData = append $llmProxySecretData (dict "secretKey" $property "remoteRef" (dict "key" "my-local-secret" "property" $property)) }}
+{{- end }}
+
 {{- $shared := dict "config" (dict
   "azureApiBase" (env "AZURE_API_BASE")
   "azureApiVersion" (env "AZURE_API_VERSION")
@@ -70,6 +76,7 @@
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -91,6 +98,7 @@
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -112,6 +120,7 @@
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -131,6 +140,7 @@ auction-supervisor:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -148,6 +158,7 @@ supply-chain-buyer:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -165,6 +176,7 @@ logistics-supervisor:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -188,6 +200,7 @@ recruiter:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
 
 weather-mcp-server:
   externalSecrets:
@@ -225,6 +238,7 @@ recruiter-supervisor:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+{{- toYaml $llmProxySecretData | nindent 6 }}
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -232,6 +246,8 @@ recruiter-supervisor:
 
 localExternalSecret:
   azureApiKey: {{ env "AZURE_API_KEY" | quote }}
+  litellmProxyBaseUrl: {{ env "LITELLM_PROXY_BASE_URL" | quote }}
+  litellmProxyApiKey: {{ env "LITELLM_PROXY_API_KEY" | quote }}
   # Local development only. SLIM clients reject secrets shorter than 32 characters. The default is the
   # public placeholder of the app-sdk (agntcy_app_sdk PLACEHOLDER_SHARED_SECRET), which the SDK logs a warning for and
   # accepts only because the farm and logistics agents above get slimAllowPlaceholderSecret: true (the default).
