@@ -20,12 +20,13 @@ or opening a PR - run whichever of these apply to what changed:
 | A `uses:`/`FROM`/`image:` reference (workflow, Dockerfile, compose file) | `task pins:check` |
 | `NODE_VERSION`, `UV_VERSION`, `HELM_VERSION`, another `versions.sh` pin, `docker/Dockerfile.ui`, `docker/Dockerfile.python-agent`, a frontend `engines.node`, or a doc that states the Node version | `task versions:check` |
 | A file inside a Helm chart directory (`deployment/helm/<chart>/`) | `task helm:check-versions` - see `.agents/rules/quality/helm-chart-version-bump.md` |
+| A Helm chart's `templates/` (pod spec, service links, rendered environment) | `task helm:check-pod-contract` - see `.agents/rules/quality/helm-chart-pod-contract.md` |
 | A Helm chart's `Chart.yaml` dependencies, a sibling chart's version, or a `Chart.lock` | `task helm:check-locks` - see `.agents/rules/quality/helm-chart-lock-sync.md` |
 | Any prose you wrote (docs, comments, this list included) | `task dashes:check` - see `.agents/rules/always-apply/no-em-en-dashes.md` |
 | A new or changed `.agents/skills/*/SKILL.md`, or `repo-operation-pipeline.md`'s "Known exceptions" list | `task pipeline:check-exceptions` |
 | A `pyproject.toml` dependency or `uv.lock` | `task locks:check` |
 | A moved, renamed, or removed file, or an edited markdown link | `task links:check` |
-| Unsure, or several of the above | `task check:all` (runs all thirteen, never fails fast, reports which passed/failed) |
+| Unsure, or several of the above | `task check:all` (runs all fourteen, never fails fast, reports which passed/failed) |
 
 This is deliberately **not** a pre-push git hook - nothing in this repo
 installs one, and none should be added without the user asking for it. It's
@@ -51,6 +52,7 @@ anyone else sees it.
   `.agents/skills/quality-checks/auditing-pipeline-exceptions/SKILL.md`,
   `.agents/skills/quality-checks/checking-dashes/SKILL.md`,
   `.agents/skills/quality-checks/checking-helm-chart-locks/SKILL.md`,
+  `.agents/skills/quality-checks/checking-helm-chart-pod-contract/SKILL.md`,
   `.agents/skills/quality-checks/checking-helm-chart-version-bumps/SKILL.md`,
   `.agents/skills/quality-checks/checking-markdown-links/SKILL.md`,
   `.agents/skills/quality-checks/checking-pinned-references/SKILL.md`,

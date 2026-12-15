@@ -41,6 +41,7 @@ write_all_passing_fakes() {
     write_fake "$FIXTURE_REPO/scripts/checks/check_pinned_references.bash" "fake pins output" 0
     write_fake "$FIXTURE_REPO/scripts/checks/check_helm_chart_versions.bash" "fake helm output" 0
     write_fake "$FIXTURE_REPO/scripts/checks/check_helm_chart_locks.bash" "fake helm locks output" 0
+    write_fake "$FIXTURE_REPO/scripts/checks/check_chart_pod_contract.bash" "fake pod contract output" 0
     write_fake "$FIXTURE_REPO/scripts/checks/check_pipeline_exceptions.bash" "fake pipeline output" 0
     write_fake "$FIXTURE_REPO/scripts/checks/check_uv_locks.bash" "fake locks output" 0
     write_fake "$FIXTURE_REPO/scripts/checks/check_versions.bash" "fake versions output" 0
@@ -62,6 +63,7 @@ write_all_passing_fakes() {
     [[ "$output" == *"PASS: pins:check"* ]]
     [[ "$output" == *"PASS: helm:check-versions"* ]]
     [[ "$output" == *"PASS: helm:check-locks"* ]]
+    [[ "$output" == *"PASS: helm:check-pod-contract"* ]]
     [[ "$output" == *"PASS: pipeline:check-exceptions"* ]]
     [[ "$output" == *"PASS: locks:check"* ]]
     [[ "$output" == *"PASS: versions:check"* ]]
@@ -96,6 +98,7 @@ write_all_passing_fakes() {
     [[ "$output" == *"PASS: pins:check"* ]]
     [[ "$output" == *"PASS: helm:check-versions"* ]]
     [[ "$output" == *"PASS: helm:check-locks"* ]]
+    [[ "$output" == *"PASS: helm:check-pod-contract"* ]]
     [[ "$output" == *"PASS: pipeline:check-exceptions"* ]]
     [[ "$output" == *"PASS: locks:check"* ]]
     [[ "$output" == *"PASS: versions:check"* ]]
@@ -117,7 +120,7 @@ write_all_passing_fakes() {
     [[ "$output" == *"FAIL: tests:coverage (exit 1)"* ]]
 
     # The checks that didn't fail still ran to completion and still
-    # show PASS - all thirteen checks are accounted for regardless of how
+    # show PASS - all fourteen checks are accounted for regardless of how
     # many of their siblings failed.
     [[ "$output" == *"PASS: shell:lint"* ]]
     [[ "$output" == *"PASS: workflows:lint"* ]]
@@ -125,6 +128,7 @@ write_all_passing_fakes() {
     [[ "$output" == *"PASS: links:check"* ]]
     [[ "$output" == *"PASS: helm:check-versions"* ]]
     [[ "$output" == *"PASS: helm:check-locks"* ]]
+    [[ "$output" == *"PASS: helm:check-pod-contract"* ]]
     [[ "$output" == *"PASS: pipeline:check-exceptions"* ]]
     [[ "$output" == *"PASS: locks:check"* ]]
     [[ "$output" == *"PASS: versions:check"* ]]
