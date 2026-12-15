@@ -19,6 +19,8 @@ config:
   recruiterAgentUrl: ""
   azureApiBase: ""
   azureApiVersion: ""
+  # Address of an optional model proxy (a LiteLLM compatible endpoint); with its key it replaces Azure.
+  litellmProxyBaseUrl: ""
   llmModel: ""
   defaultMessageTransport: ""
   transportServerEndpoint: ""

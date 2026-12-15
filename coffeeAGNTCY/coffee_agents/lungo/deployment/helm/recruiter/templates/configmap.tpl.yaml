@@ -12,6 +12,7 @@ data:
   LLM_MODEL: "{{ .Values.config.llmModel }}"
   AZURE_API_BASE: "{{ .Values.config.azureApiBase }}"
   AZURE_API_VERSION: "{{ .Values.config.azureApiVersion }}"
+  LITELLM_PROXY_BASE_URL: "{{ .Values.config.litellmProxyBaseUrl }}"
   RECRUITER_AGENT_URL: "{{ .Values.config.recruiterAgentUrl }}"
   RECRUITER_DISCOVERED_AGENT_HOST: "{{ .Values.config.discoveredAgentHost }}"
   RECRUITER_DISCOVERED_AGENT_ADDRESSES: "{{ .Values.config.discoveredAgentAddresses }}"
