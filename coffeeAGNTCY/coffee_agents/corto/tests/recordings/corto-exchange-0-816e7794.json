@@ -6384,6 +6384,7 @@
       "text": "Ethiopian coffees, often grown in the highlands and harvested during their November-February season, feature vibrant acidity, floral aromas, and complex notes of stone fruit, such as peach or apricot, with a delicate, tea-like body."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "corto-exchange-0-816e7794",
   "samples": 100
 }

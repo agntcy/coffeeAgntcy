@@ -6384,6 +6384,7 @@
       "text": "Coffee grown in Brazil typically has low acidity, a chocolatey and nutty aroma, medium body, and a smooth finish, showcasing its rich and balanced characteristics."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "corto-exchange-2-5bce3be7",
   "samples": 100
 }

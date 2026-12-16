@@ -6384,6 +6384,7 @@
       "text": "Colombia in the summer produces coffees with bright, citrusy acidity and notes of tropical fruit like guava or passionfruit. The medium body is complemented by a clean, crisp finish and floral aroma."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "corto-exchange-1-9391baf1",
   "samples": 100
 }
