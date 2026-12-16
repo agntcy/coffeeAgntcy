@@ -125,6 +125,10 @@ done
             if [[ "$key" == "vietnam-farm" ]]; then
                 printf '  extraEnv:\n    VIETNAM_FARM_SESSION_PER_REQUEST: "true"\n'
             fi
+            # Each page load of the UI tests is a new conversation.
+            if [[ "$key" == "recruiter-supervisor" ]]; then
+                printf '  extraEnv:\n    RECRUITER_SESSION_WHEN_MISSING: "new"\n'
+            fi
             # The recruiter finds the farms in the Directory that directory.bash
             # installs, and its response cache would hide the model calls.
             if [[ "$key" == "recruiter" && "$role" == "recruiter" ]]; then

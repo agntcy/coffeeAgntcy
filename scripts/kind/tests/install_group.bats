@@ -115,6 +115,14 @@ EOS
     grep -A12 -x "vietnam-farm:" "$f" | grep -q 'VIETNAM_FARM_SESSION_PER_REQUEST: "true"'
 }
 
+@test "the recruiter supervisor gives each prompt without a session its own" {
+    touch "$FIXTURE_REPO/.tools/kind/t1-recruiter.kubeconfig"
+    run "$SCRIPT" --role recruiter
+    [ "$status" -eq 0 ]
+    f="$FIXTURE_REPO/.tools/kind/t1-recruiter.values.yaml"
+    grep -A12 -x "recruiter-supervisor:" "$f" | grep -q 'RECRUITER_SESSION_WHEN_MISSING: "new"'
+}
+
 @test "other roles leave the directory settings alone" {
     run "$SCRIPT" --role auction
     ! grep -q "directoryClientServerAddress" "$VALUES"
