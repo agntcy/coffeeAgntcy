@@ -138,6 +138,61 @@ tasks:
     cmds:
       - scripts/helm/update_chart_locks.bash
 
+  kind:clean:
+    desc: >-
+      Remove every kind cluster resource of this clone's namespace, after a confirmation.
+    summary: |
+      Usage:   task kind:clean -- [--yes] [--namespace N]
+      Example: task kind:clean -- --yes
+      Lists the clusters, networks and containers of the namespace (exact names plus this clone's label), asks, then removes them. Exits 2 without a terminal unless --yes is given; an agent never passes --yes itself. --namespace targets another namespace on purpose. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash clean {{.CLI_ARGS}}
+
+  kind:down:
+    desc: >-
+      Remove the kind cluster of one role, the containers on its network and the network.
+    summary: |
+      Usage:   task kind:down -- [--role R]
+      Example: task kind:down -- --role auction
+      Removes only what carries this clone's name and label, and leaves anything else it finds under those names with an error. Nothing to remove is success. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash down {{.CLI_ARGS}}
+
+  kind:env:
+    desc: >-
+      Print the kubeconfig and the names of the kind cluster of one role.
+    summary: |
+      Usage:   task kind:env -- [--role R]
+      Example: task kind:env -- --role auction
+      Prints KUBECONFIG, KIND_CLUSTER_NAME and KIND_NETWORK as lines to eval (prefix them with export). See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash env {{.CLI_ARGS}}
+
+  kind:list:
+    desc: >-
+      List the kind cluster resources of this clone's namespace.
+    summary: |
+      Usage:   task kind:list
+      Example: task kind:list
+      One line per cluster, container and network, nothing else. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash list {{.CLI_ARGS}}
+
+  kind:up:
+    desc: >-
+      Create the kind cluster of one role on its own network.
+    summary: |
+      Usage:   task kind:up -- [--role R]
+      Example: task kind:up -- --role auction
+      R is one of auction, full, lungo, logistics, observability, recruiter, supply-chain (default lungo). Refuses a name that already exists and rolls back a failed start. The kubeconfig goes to .tools/kind/<cluster>.kubeconfig inside the clone. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash up {{.CLI_ARGS}}
+
   links:check:
     desc: >-
       Check that every relative markdown link in every git-tracked *.md
