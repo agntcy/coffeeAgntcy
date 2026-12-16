@@ -6433,6 +6433,7 @@
       "text": "Order 8dc692b3fb1a4a79a2e67d73e457b207 from Tatooine Farm for 500 units at $3.50 has been successfully delivered."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-logistics-logistics_prompts-0-3f16acfc",
   "samples": 100
 }

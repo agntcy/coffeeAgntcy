@@ -17401,6 +17401,7 @@
       "text": "**Brazil Coffee Farm**:\nYour order for 100 lbs of coffee at $4 per pound has been placed successfully.\n\n- **Order ID**: 98765  \n- **Tracking Number**: XYZ123456  \n\nLet me know if you need anything else!"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-recruiter-recruiter_prompts-2-f40a6aff",
   "samples": 100
 }

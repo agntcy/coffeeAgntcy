@@ -9339,6 +9339,7 @@
       "text": "I found one agent that matches your request:\n\n1. **Brazil Coffee Farm**\n   - **Description**: An AI agent that returns the yield of coffee beans in pounds for the Brazil farm.\n   - **Skills**: Get Coffee Yield\n   - **CID**: Brazil-Coffee-Farm\n\nWould you like to evaluate this agent further or select it for interaction?"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-recruiter-recruiter_prompts-0-f9a10c44",
   "samples": 100
 }

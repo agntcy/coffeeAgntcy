@@ -15372,6 +15372,7 @@
       "text": "You are now connected to **Brazil Coffee Farm**. Feel free to send a message directly to the agent. When you're done, you can simply say \"deselect agent\" to return to me."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-recruiter-recruiter_prompts-1-0af9f514",
   "samples": 100
 }

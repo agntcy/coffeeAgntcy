@@ -13790,6 +13790,7 @@
       "text": "I found two agents in the directory:\n\n1. **Auction Supervisor agent**  \n   - **Description:** Supervises and reports on coffee auctions.  \n   - **Skills:** Get Auction Status  \n   - **CID:** Auction-Supervisor-agent  \n\n2. **Logistics Supervisor agent**  \n   - **Description:** Supervises and tracks coffee logistics and shipments.  \n   - **Skills:** Get Logistics Status  \n   - **CID:** Logistics-Supervisor-agent  \n\nLet me know which agent you want to select or if you would like further assistance!"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-recruiter-recruiter_prompts-5-41f574a7",
   "samples": 100
 }

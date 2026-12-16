@@ -27128,6 +27128,7 @@
       "text": "The current inventory from the Vietnam farm is 61,000 pounds."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-buyer-4-eba1c221",
   "samples": 100
 }

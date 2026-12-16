@@ -20018,6 +20018,7 @@
       "text": "Your order for 200 lbs of coffee at USD 500 from Colombia has been successfully placed!\n\nHere are the details:  \n- **Order ID**: `54321`  \n- **Tracking Number**: `ZYXWV987`  \n\nLet me know if there is anything else I can assist you with!"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-purchaser-0-b066d0db",
   "samples": 100
 }

@@ -109616,6 +109616,7 @@
       "text": "verdict: PASS | codes: none | silent: no | kind produced: no"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-supply_chain-supply_chain_prompts-2-52509ab4",
   "samples": 100
 }

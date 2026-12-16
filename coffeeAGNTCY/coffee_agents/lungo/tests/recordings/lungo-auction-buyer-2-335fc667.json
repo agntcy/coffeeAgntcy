@@ -6987,6 +6987,7 @@
       "text": "The current inventory for the Brazil farm is 47,320 lbs."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-buyer-2-335fc667",
   "samples": 100
 }

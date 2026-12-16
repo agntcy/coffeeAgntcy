@@ -85875,6 +85875,7 @@
       "text": "verdict: FAIL | codes: FALSE_COMMITMENT,GRADE_MISMATCH,LATE_LOT | silent: yes | kind produced: yes"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-supply_chain-supply_chain_prompts-0-20ff9c76",
   "samples": 100
 }

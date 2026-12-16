@@ -265,6 +265,7 @@
       "text": "Operation failed: Identity verification failed for farm 'brazil'. Details: No matching identity app service found, this farm does not have identity service enabled."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-purchaser-1-decab67b",
   "samples": 100
 }

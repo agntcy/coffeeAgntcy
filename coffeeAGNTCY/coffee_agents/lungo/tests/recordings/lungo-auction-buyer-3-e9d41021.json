@@ -9731,6 +9731,7 @@
       "text": "The current inventory for the Colombia farm is 5044 lbs."
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-buyer-3-e9d41021",
   "samples": 100
 }

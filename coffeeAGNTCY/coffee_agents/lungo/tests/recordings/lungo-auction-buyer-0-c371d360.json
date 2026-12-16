@@ -23647,6 +23647,7 @@
       "text": "Here is the current coffee yield inventory from the farms:\n\nColombia Coffee Farm : 5022 lbs\nVietnam Coffee Farm : 69,880 pounds\nBrazil Coffee Farm : 47,200 pounds"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-buyer-0-c371d360",
   "samples": 100
 }

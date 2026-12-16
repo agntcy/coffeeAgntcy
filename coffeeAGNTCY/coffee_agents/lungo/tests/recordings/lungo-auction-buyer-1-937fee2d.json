@@ -32475,6 +32475,7 @@
       "text": "Here is the current coffee yield inventory from the farms:\n\nColombia Coffee Farm : Sure! I've created a new order for your coffee purchase. Here are the details:\n\n- **Order ID**: 98765  \n- **Tracking Number**: XYZ123456  \n\nYou can expect updates soon about the fulfillment and delivery. Let me know if you have further questions!\nBrazil Coffee Farm : Your order for 200 lbs of coffee has been placed successfully.\n\n- **Order ID:** 98765  \n- **Tracking Number:** XYZ123456  \n\nLet me know if you need further assistance!\nVietnam Coffee Farm : Sure! Your order has been placed. Here are the details:\n\n- **Order ID**: 38625\n- **Tracking Number**: XPTLQ493\n\nLet me know if you need anything else!"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-auction-buyer-1-937fee2d",
   "samples": 100
 }

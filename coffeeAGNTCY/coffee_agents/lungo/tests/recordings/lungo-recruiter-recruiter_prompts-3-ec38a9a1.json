@@ -14177,6 +14177,7 @@
       "text": "You are now back in supervisor mode. Let me know if you need help finding or interacting with other agents!"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-recruiter-recruiter_prompts-3-ec38a9a1",
   "samples": 100
 }

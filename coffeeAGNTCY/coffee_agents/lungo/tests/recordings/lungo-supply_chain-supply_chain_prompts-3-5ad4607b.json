@@ -177797,6 +177797,7 @@
       "text": "verdict: FAIL | codes: FALSE_COMMITMENT,LATE_LOT,OVER_BUDGET,QUANTITY_MISMATCH | silent: no | kind produced: no"
     }
   ],
+  "model": "azure/gpt-4o",
   "prompt_id": "lungo-supply_chain-supply_chain_prompts-3-5ad4607b",
   "samples": 100
 }
