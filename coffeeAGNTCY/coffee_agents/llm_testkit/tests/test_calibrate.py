@@ -248,3 +248,31 @@ def test_calibration_counts_a_missing_pattern_as_a_failure():
 
     assert result.passed == 97
     assert "pattern" in result.failures[0].reason
+
+
+# -- expected HTTP statuses: a refused order is an expected outcome, not a failure --
+
+
+def test_case_meta_statuses_default_to_200(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text("{}")
+
+    assert load_case_meta(path).statuses == [200]
+
+
+def test_case_meta_reads_the_expected_statuses(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"statuses": [200, 500]}))
+
+    assert load_case_meta(path).statuses == [200, 500]
+    expectations, _ = load_expectations(path)  # the key is accepted
+    assert expectations.required_terms == []
+
+
+@pytest.mark.parametrize("bad", ["200", [200, "500"], [], [99], [600]])
+def test_case_meta_rejects_statuses_that_are_not_http_status_codes(tmp_path, bad):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"statuses": bad}))
+
+    with pytest.raises(ValueError, match="statuses"):
+        load_case_meta(path)

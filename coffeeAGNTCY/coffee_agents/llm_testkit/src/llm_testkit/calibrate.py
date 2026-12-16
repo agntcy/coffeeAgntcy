@@ -68,13 +68,16 @@ _EXPECTATION_KEYS = {
 }
 # Case metadata, not expectations: which agents the case needs and which
 # prompts to send first (a sequence). See load_case_meta.
-_META_KEYS = {"agents", "after"}
+_META_KEYS = {"agents", "after", "statuses"}
 
 
 @dataclass(frozen=True)
 class CaseMeta:
     agents: list[str] = field(default_factory=list)
     after: list[str] = field(default_factory=list)
+    # HTTP statuses that are expected outcomes: a refused order answers with an
+    # error status, and that answer is what the case checks.
+    statuses: list[int] = field(default_factory=lambda: [200])
 
 
 def load_case_meta(path: Path) -> CaseMeta:
@@ -86,7 +89,14 @@ def load_case_meta(path: Path) -> CaseMeta:
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
             raise ValueError(f"{path}: '{key}' must be a list of names")
         values[key] = value
-    return CaseMeta(agents=values["agents"], after=values["after"])
+    statuses = raw.get("statuses", [200])
+    if (
+        not isinstance(statuses, list)
+        or not statuses
+        or not all(isinstance(s, int) and not isinstance(s, bool) and 100 <= s <= 599 for s in statuses)
+    ):
+        raise ValueError(f"{path}: 'statuses' must be a non-empty list of HTTP status codes")
+    return CaseMeta(agents=values["agents"], after=values["after"], statuses=statuses)
 
 
 def load_expectations(path: Path) -> tuple[Expectations, list[str]]:
