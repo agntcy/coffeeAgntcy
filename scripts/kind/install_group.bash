@@ -120,6 +120,11 @@ done
             if [[ "$key" == "weather-mcp-server" ]]; then
                 printf '  openMeteoBase: http://%s-weather:8080/v1/forecast\n' "$KIND_CLUSTER"
             fi
+            # The replayed requests must look the same whatever was asked
+            # before, so the farm runs every request in a session of its own.
+            if [[ "$key" == "vietnam-farm" ]]; then
+                printf '  extraEnv:\n    VIETNAM_FARM_SESSION_PER_REQUEST: "true"\n'
+            fi
             # The recruiter finds the farms in the Directory that directory.bash
             # installs, and its response cache would hide the model calls.
             if [[ "$key" == "recruiter" && "$role" == "recruiter" ]]; then

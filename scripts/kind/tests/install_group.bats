@@ -108,6 +108,13 @@ EOS
     grep -A12 -x "recruiter:" "$f" | grep -q 'CACHE_ENABLED: "false"'
 }
 
+@test "the Vietnam farm gets one model session per request" {
+    run "$SCRIPT" --role auction
+    [ "$status" -eq 0 ]
+    f="$FIXTURE_REPO/.tools/kind/t1-auction.values.yaml"
+    grep -A12 -x "vietnam-farm:" "$f" | grep -q 'VIETNAM_FARM_SESSION_PER_REQUEST: "true"'
+}
+
 @test "other roles leave the directory settings alone" {
     run "$SCRIPT" --role auction
     ! grep -q "directoryClientServerAddress" "$VALUES"
