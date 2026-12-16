@@ -55,7 +55,19 @@ case "$1 $2" in
         printf '%s\n' "$label" >"$STUB_STATE/containers/$name"
         echo "fakeid"
         ;;
-    "exec "*) exit 0 ;;
+    "build "*)
+        [[ -e "$STUB_STATE/fail-build" ]] && { echo "stub: build failed" >&2; exit 1; }
+        exit 0
+        ;;
+    "info --format") echo "aarch64" ;;
+    "save "*) echo "image-bytes" ;;
+    "image inspect")
+        [[ -e "$STUB_STATE/missing-image" ]] && exit 1
+        exit 0
+        ;;
+    "image ls") cat "$STUB_STATE/images" 2>/dev/null ;;
+    "image rm") echo "$3" >>"$STUB_STATE/removed-images" ;;
+    "exec "*) cat >/dev/null; exit 0 ;;
     *) echo "stub docker: unexpected: $*" >&2; exit 1 ;;
 esac
 EOS

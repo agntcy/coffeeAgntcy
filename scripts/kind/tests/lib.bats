@@ -33,3 +33,14 @@ load '../lib.sh'
     ! kind_valid_role nonsense
     ! kind_valid_role ""
 }
+
+@test "an image reference carries the CI repository and the tag" {
+    [ "$(kind_image_ref brazil-farm kind-t1)" = "ghcr.io/agntcy/coffee-agntcy/brazil-farm:kind-t1" ]
+}
+
+@test "the default tag names the namespace, cut like the other names" {
+    [ "$(kind_image_tag t1)" = "kind-t1" ]
+    run kind_image_tag coffeeagntcy-892-suggested-prompt-e2e
+    [ "${#output}" -le 30 ]
+    [[ "$output" == kind-* ]]
+}

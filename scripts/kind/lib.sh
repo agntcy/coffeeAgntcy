@@ -37,3 +37,16 @@ kind_valid_role() {
     done
     return 1
 }
+
+# kind_image_ref <image> <tag>: the reference the charts use by default
+# (ghcr.io/agntcy/coffee-agntcy/<image>) with the tag of the test run.
+kind_image_ref() {
+    echo "ghcr.io/agntcy/coffee-agntcy/$1:$2"
+}
+
+# kind_image_tag <namespace>: the tag of the images this clone builds. It names
+# the namespace, so two clones that share a docker daemon never overwrite each
+# other's images.
+kind_image_tag() {
+    echo "kind-$(clone_namespace_fit "$1" "$KIND_NAMESPACE_MAX")"
+}
