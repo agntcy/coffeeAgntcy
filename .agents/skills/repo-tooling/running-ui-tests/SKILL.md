@@ -24,9 +24,9 @@ everything when the tests end (or when Node dies).
 ## Workflow
 
 ```
-- [ ] 1. Ask the user first: the tests use the real model (real model calls) unless the fake proxy exists.
-- [ ] 2. task test:ui -- corto --env-file <env file>
-- [ ] 3. task test:ui -- lungo --group <auction|logistics|recruiter|supply_chain> --env-file <env file>
+- [ ] 1. Pick the model: --backend fake replays the recordings (no model, no credentials, the default in CI); --backend real calls the real model, so ask the user first and pass --env-file.
+- [ ] 2. task test:ui -- corto --backend fake
+- [ ] 3. task test:ui -- lungo --group <auction|logistics|recruiter|supply_chain> --backend fake
 - [ ] 4. One test only: append  -- --grep <text>  (Playwright arguments go after the second --)
 - [ ] 5. Afterwards check that nothing is left: pgrep -fl "vite|ui_serve" and docker ps
 ```
