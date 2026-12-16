@@ -45,6 +45,10 @@ spec:
         {{- end }}
         - name: OTLP_HTTP_ENDPOINT
           value: "{{ .Values.otlpHttpEndpoint }}"
+        {{- if .Values.openMeteoBase }}
+        - name: OPEN_METEO_BASE
+          value: {{ .Values.openMeteoBase | quote }}
+        {{- end }}
         {{- if .Values.externalSecrets }}
         envFrom:
           - secretRef:

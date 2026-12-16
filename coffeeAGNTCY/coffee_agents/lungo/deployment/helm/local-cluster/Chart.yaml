@@ -2,7 +2,7 @@ apiVersion: v2
 name: lungo-local-cluster
 description: A Helm chart for deploying Lungo services in a local cluster
 type: application
-version: 0.9.6
+version: 0.9.7
 appVersion: "1.0"
 dependencies:
   - name: slim
@@ -42,7 +42,7 @@ dependencies:
     repository: "file://../colombia-farm"
     condition: colombia-farm.enabled
   - name: weather-mcp-server
-    version: "0.2.1"
+    version: "0.2.2"
     repository: "file://../weather-mcp-server"
     condition: weather-mcp-server.enabled
   - name: logistics-farm

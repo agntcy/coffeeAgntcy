@@ -18,6 +18,9 @@ image:
   pullPolicy: Always
   pullSecret:
 
+# OPEN_METEO_BASE: the forecast address the service asks instead of its own default (api.open-meteo.com); the kind tests point it at a stub.
+openMeteoBase: ""
+
 service:
   port: 8125
 

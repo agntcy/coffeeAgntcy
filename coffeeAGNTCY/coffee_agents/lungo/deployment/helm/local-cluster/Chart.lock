@@ -28,7 +28,7 @@ dependencies:
   version: 0.4.3
 - name: weather-mcp-server
   repository: file://../weather-mcp-server
-  version: 0.2.1
+  version: 0.2.2
 - name: logistics-farm
   repository: file://../logistics-farm
   version: 0.2.2
@@ -74,5 +74,5 @@ dependencies:
 - name: supply-chain-logistics
   repository: file://../supply-chain-logistics
   version: 0.1.4
-digest: sha256:a4581994b6020015d3fd2f6cb5dd0e97823cc7e507127a2b369d5a4f032b4ea8
-generated: "2026-12-16T09:25:01.218819+01:00"
+digest: sha256:728137bfb66eee7db289c21a1e5a7dd644ec3d037b2d5c762e56c1fa632724ee
+generated: "2026-12-16T12:05:41.70836+01:00"
