@@ -17,7 +17,9 @@ The suite validates:
 | `tests/unit/` | Mocks only |
 | `tests/integration/` | Docker-compose session; no live webserver; no LLM |
 | `tests/integration/live/` | Subprocess uvicorn/A2A HTTP; no LLM |
-| `tests/integration/llm/` | Docker + LLM credentials (needs `.env`) |
+| `tests/integration/llm/` | Docker + LLM credentials (needs `.env`), the suggested prompt tests |
+| `tests/prompt_cases/` | Expectations of each suggested prompt, one `<prompt id>.json` per prompt, and `PENDING.txt` |
+| `tests/recordings/` | Recorded real model samples of each suggested prompt, one `<prompt id>.json` per prompt |
 | `tests/integration/helpers/` | Docker/process helpers (not collected as tests) |
 
 <!-- alphabetize-exempt: directories follow the test-tree hierarchy (parent before children) -->
@@ -152,6 +154,23 @@ uv run pytest tests/integration/llm/test_auction_flows.py -k NATS -q
 ## Real-model tests and the `llm` marker
 
 Tests that need real model credentials carry the `llm` marker, and CI runs `-m "not llm"`. The pytest plugin of [`llm_testkit`](../../llm_testkit/README.md) chooses the fake or the real model once per session and prints the choice in the pytest header (`llm backend: ...`). Set `LLM_TEST_BACKEND=fake` or `LLM_TEST_BACKEND=real` to override it. See the rule [`suggested-prompt-tests`](../../../../.agents/rules/quality/suggested-prompt-tests.md).
+
+## Suggested prompt tests
+
+`tests/integration/llm/test_suggested_prompts.py` reads every prompt a supervisor serves (`agents/supervisors/*/suggested_prompts.json`, never a copy) and sends the ones that have a case file through the supervisor and the agents it needs. The harness is `tests/integration/_prompt_support.py`.
+
+A case file `tests/prompt_cases/<prompt id>.json` holds:
+
+| Key | Meaning |
+|-----|---------|
+| `agents` | The agents to start for this prompt, as named in `AGENTS` of `tests/integration/conftest.py` (required) |
+| `after` | Ids of the prompts to send first, in order, for a sequence such as the recruiter's `seq:1..5` |
+| `required_terms`, `forbidden_terms` | Terms every answer must, or must not, contain |
+| `similarity_references`, `min_similarity` | Reference answers and the similarity floor |
+
+<!-- alphabetize-exempt: keys follow the order of a case file: what to run, then what to check -->
+
+Served prompts whose case does not exist yet are listed in `tests/prompt_cases/PENDING.txt`. The coverage test `tests/unit/prompts/test_suggested_prompt_coverage.py` keeps that list exact: a served prompt must have a case and a recording of 100 samples, or be listed there, and the commit that adds a case removes its id. Record and calibrate a prompt with `task llm:record -- lungo <prompt id>` and `task llm:calibrate -- lungo <prompt id>`, and set `min_similarity` to the suggested floor, as described in the corto [tests README](../../corto/tests/README.md). Which model a run uses is decided by [`llm_testkit`](../../llm_testkit/README.md).
 
 ## Version overrides
 

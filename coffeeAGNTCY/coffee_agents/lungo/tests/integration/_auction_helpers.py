@@ -81,6 +81,16 @@ def get_semantic_similarity(text1, text2):
     return cosine_score.item()
 
 
+def best_similarity(text, references):
+    """Highest cosine similarity between a text and any of the references."""
+    global _cached_model
+    if _cached_model is None:
+        _cached_model = _load_sommelier_model()
+    vector = _cached_model.encode(text, convert_to_tensor=True)
+    reference_vectors = _cached_model.encode(references, convert_to_tensor=True)
+    return float(util.cos_sim(vector, reference_vectors).max())
+
+
 def load_auction_prompt_cases():
     """Load auction prompt cases from JSON in ``tests/integration/``."""
     data_file = Path(__file__).resolve().parent / "auction_prompt_cases.json"

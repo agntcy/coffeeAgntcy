@@ -25,7 +25,7 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 4. Lungo backend prompts, real model
 
-- [ ] 4.1 Lungo environment commit: case files and fixtures for the 5 prompt groups, the sequence support for recruiter, and the coverage test over all 18 prompts. Verify that the coverage test lists exactly the prompts without a test.
+- [x] 4.1 Lungo environment: the harness `_prompt_support` (groups, case files with `agents` and `after`, sequences), the generic prompt test, the coverage test over all 18 prompts with `PENDING.txt`, and `llm_testkit` support for entry extras and case metadata. Verified: the coverage test failed naming exactly the 18 prompts before `PENDING.txt` existed, and a throwaway real case (Brazil inventory, 3 samples) ran through the harness and the recorder, then was removed. The recruiter and supply chain runners come with their own prompts (4.4, 4.5), because they need the directory stack and NDJSON parsing.
 - [ ] 4.2 One commit per auction prompt (5 buyer, 2 purchaser, 7 in all): test, recording, calibration. Verify as in 3.1 for each.
 - [ ] 4.3 One commit for the logistics prompt. Verify as in 3.1.
 - [ ] 4.4 One commit per recruiter prompt (6 in all, `seq:1..5` in order and the untagged one last). Verify as in 3.1 for each.
