@@ -7,11 +7,17 @@ forwards to the services of the cluster."""
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from llm_testkit.manifest import build_manifest
 
 from tests.integration import _prompt_support as support
+
+
+def in_cluster_mode() -> bool:
+    """Whether the services run in a kind cluster that ``serve.bash`` forwards."""
+    return bool(os.environ.get("UI_CLUSTER_URLS"))
 
 
 def cluster_payload(

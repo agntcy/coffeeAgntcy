@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.integration._cluster_serve import cluster_payload
+from tests.integration._cluster_serve import cluster_payload, in_cluster_mode
 
 URLS = {"agentic_workflows": "http://127.0.0.1:41000", "auction": "http://127.0.0.1:41001"}
 
@@ -28,3 +28,10 @@ def test_the_replay_control_is_only_present_when_there_is_one():
 def test_an_unknown_group_is_an_error():
     with pytest.raises(KeyError):
         cluster_payload("nonsense", URLS, "k", None, [])
+
+
+def test_the_cluster_mode_is_on_when_the_services_are_forwarded(monkeypatch):
+    monkeypatch.delenv("UI_CLUSTER_URLS", raising=False)
+    assert not in_cluster_mode()
+    monkeypatch.setenv("UI_CLUSTER_URLS", "{}")
+    assert in_cluster_mode()
