@@ -66,8 +66,10 @@ Each task is one commit unless it says otherwise. A prompt fix for flakiness or 
 
 ## 9. Recruiter component
 
-- [ ] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
-- [ ] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
+- [x] 9.1 Investigate the recruiter (`recruiter/tests/integration/llm/`: `test_a2a.py`, `test_agent_evaluator_llm.py`, `test_caching.py`, and its own LLM configuration) for what the same quality control would take: an `llm` marker, a fake-proxy run in CI, recorded responses. Verify by writing the findings into `design.md` (what is worth doing, what is not and why).
+- [x] 9.2 For each worthwhile item from 9.1, one commit (marker registration, proxy wiring, recordings, CI). If 9.1 finds nothing worth doing, skip this task and note it in `design.md`. Verify each commit with the recruiter suite in fake and real mode.
+- [x] 9.3 Investigate the recruiter test environment findings of 9.1 and agree the fix with the user before changing anything: (a) the `dir-mcp` embedded daemon starts on `localhost:8888` and clashes with the dir-apiserver of the test session, so the registry search agent runs without its MCP tools and the test still passes; (b) a missing `dir-mcp` binary or a server that exits at start shows only "failed to start within 30 s"; (c) whether a test should fail when the registry search toolset did not load. Verify by writing the options, a recommendation and the user's decision into `design.md`.
+- [x] 9.4 Implement the decision of 9.3 (test first), one commit per concern. Verify with `test_a2a.py::test_recruiter_a2a_server` in real mode: the registry search agent loads its tools and the log shows no "failed to load" line.
 
 ## 10. Explicit expected outcomes on selectable prompts (last task)
 
@@ -81,15 +83,6 @@ What exists today, found by reading the code:
 
 - [x] 10.1 Design the expected outcome tag. Decided by the user: implement such a tag, and use an expectation for every prompt whose outcome is not intuitive (an error or a refusal on a regular looking prompt, an ask-back, a designed failure). It is shown on the selectable prompt and is not sent to the agent as part of the input. Still to settle: the form (a separate optional field of a served entry such as `expected_outcome`, shown as a label or chip next to the selected prompt, is the candidate), whether the supply chain closing tag moves into it (the request already accepts explicit `case` and `configuration` fields, which outrank the tag), and what the UI tests of group 6 assert for it. List which served prompts need it (the Brazil order, the four supply chain prompts and the auction prompt "I'd like to buy 200 lbs quantity of coffee and who can fulfill it?", depending on its decision, at least). Verify by writing the form, the prompts that get an expectation and the effect on the existing tests into `design.md`, and have the user confirm it before any change. Measured by the recordings: the designed outcome of the four supply chain prompts is produced in only 54 to 83 percent of runs, and the Brazil order is refused deterministically, so the expectation names the designed outcome and a rate, not a guarantee.
 - [x] 10.2 Implement the decided option in its own commits: the served prompt files, the supervisors' `/suggested-prompts` responses, the frontend display, the OpenAPI schema if it describes the entry, and the prompt tests and UI tests that check it. Verify with the frontend checks (`npm run check`), the backend unit tests and the UI tests of group 6.
-
-## 11. Kind cluster tests of the Helm charts (last task of the test queue)
-
-Requested by the user after groups 1 to 10 were planned: kind cluster based tests of the Helm chart package that run locally and in CI, and, if possible, the prompt and UI tests connected to that cluster so the Kubernetes deployment prompts and UI are tested too.
-
-- [ ] 11.1 Investigate and write down in `design.md`: which charts exist and what installing them needs (images, secrets, the model proxy, the directory stack), how kind fits locally and on GitHub runners (time, memory, image loading), and how the fake proxy of group 7 is reachable from inside the cluster (the proxy already supports a bind host and a container URL). Have the user confirm the design before implementation.
-- [ ] 11.2 Add the cluster environment: a kind config, scripts and `task` entries to create, install the charts into and delete a cluster named from the clone namespace (parallel-clone isolation), with a test per script, plus helm install smoke tests that wait for readiness.
-- [ ] 11.3 Connect the prompt tests and the UI tests to the cluster: a backend choice that points them at the in-cluster services (port-forward or ingress) instead of locally started agents, so the deployed prompts and UI are covered. Where this is not feasible, record why in `design.md`.
-- [ ] 11.4 Run it in CI on pull requests, pushes to main and tag pushes with the fake proxy, document it, and run `task check:all`.
 
 ## 12. WebMCP ideation for the UI tests (ideation only, after group 11)
 
