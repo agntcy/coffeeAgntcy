@@ -112,3 +112,16 @@ EOS
     run "$SCRIPT" --role auction
     ! grep -q "directoryClientServerAddress" "$VALUES"
 }
+
+@test "the weather service is pointed at the stub of the cluster" {
+    run "$SCRIPT" --role auction
+    [ "$status" -eq 0 ]
+    grep -A8 -x "weather-mcp-server:" "$VALUES" | grep -q "openMeteoBase: http://t1-auction-weather:8080/v1/forecast"
+    [ "$(grep -c -x "weather-mcp-server:" "$VALUES")" -eq 1 ]
+}
+
+@test "roles without the weather service render no stub address" {
+    touch "$FIXTURE_REPO/.tools/kind/t1-logistics.kubeconfig"
+    run "$SCRIPT" --role logistics
+    ! grep -q "openMeteoBase" "$FIXTURE_REPO/.tools/kind/t1-logistics.values.yaml"
+}

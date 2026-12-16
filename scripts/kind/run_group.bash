@@ -62,6 +62,11 @@ if [[ "$skip_build" -ne 1 ]]; then
 fi
 step "$SCRIPT_DIR/load_images.bash" --role "$role" || exit $?
 step "$SCRIPT_DIR/proxy.bash" --role "$role" || exit $?
+# shellcheck source=scripts/kind/groups.sh
+source "$SCRIPT_DIR/groups.sh"
+if [[ " $(kind_role_images "$role" 2>/dev/null) " == *" weather-mcp-server "* ]]; then
+    step "$SCRIPT_DIR/weather_stub.bash" --role "$role" || exit $?
+fi
 if [[ "$role" == "recruiter" ]]; then
     step "$SCRIPT_DIR/directory.bash" --role "$role" || exit $?
 fi

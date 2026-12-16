@@ -4,8 +4,8 @@
 setup() {
     FIXTURE="$BATS_TEST_TMPDIR/kind"
     mkdir -p "$FIXTURE"
-    cp "$BATS_TEST_DIRNAME/../run_group.bash" "$FIXTURE/"
-    for name in cluster directory build_images load_images proxy install_group wait_ready smoke; do
+    cp "$BATS_TEST_DIRNAME/../run_group.bash" "$BATS_TEST_DIRNAME/../groups.sh" "$FIXTURE/"
+    for name in cluster weather_stub directory build_images load_images proxy install_group wait_ready smoke; do
         cat >"$FIXTURE/$name.bash" <<'EOS'
 #!/usr/bin/env bash
 name="$(basename "$0" .bash)"
@@ -22,7 +22,7 @@ EOS
 @test "runs the steps in order for the role and removes the cluster at the end" {
     run "$SCRIPT" --role auction
     [ "$status" -eq 0 ]
-    [ "$(cut -d' ' -f1-3 "$STUB_LOG" | paste -sd'|' -)" = "cluster up --role|build_images --role auction|load_images --role auction|proxy --role auction|install_group --role auction|wait_ready --role auction|smoke --role auction|cluster down --role" ]
+    [ "$(cut -d' ' -f1-3 "$STUB_LOG" | paste -sd'|' -)" = "cluster up --role|build_images --role auction|load_images --role auction|proxy --role auction|weather_stub --role auction|install_group --role auction|wait_ready --role auction|smoke --role auction|cluster down --role" ]
 }
 
 @test "--keep leaves the cluster up" {
@@ -60,10 +60,18 @@ EOS
 @test "the recruiter role installs the directory before the services" {
     run "$SCRIPT" --role recruiter
     [ "$status" -eq 0 ]
-    [ "$(cut -d' ' -f1 "$STUB_LOG" | paste -sd'|' -)" = "cluster|build_images|load_images|proxy|directory|install_group|wait_ready|smoke|cluster" ]
+    [ "$(cut -d' ' -f1 "$STUB_LOG" | paste -sd'|' -)" = "cluster|build_images|load_images|proxy|weather_stub|directory|install_group|wait_ready|smoke|cluster" ]
 }
 
 @test "no other role installs the directory" {
     run "$SCRIPT" --role auction
     ! grep -q "^directory" "$STUB_LOG"
+}
+
+@test "the roles with the weather service start the weather stub, the others do not" {
+    run "$SCRIPT" --role auction
+    grep -q "^weather_stub --role auction" "$STUB_LOG"
+    : >"$STUB_LOG"
+    run "$SCRIPT" --role logistics
+    ! grep -q "^weather_stub" "$STUB_LOG"
 }

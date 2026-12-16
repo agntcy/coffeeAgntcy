@@ -281,6 +281,17 @@ tasks:
     cmds:
       - scripts/kind/wait_ready.bash {{.CLI_ARGS}}
 
+  kind:weather:
+    desc: >-
+      Start the Open-Meteo stub container on the network of one kind cluster.
+    summary: |
+      Usage:   task kind:weather -- [--role R]
+      Example: task kind:weather -- --role auction
+      Serves the stub of the host tests at http://<cluster>-weather:8080/v1/forecast so that the Colombia farm sees the forecast its recordings hold. See scripts/kind/weather_stub.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/weather_stub.bash {{.CLI_ARGS}}
+
   links:check:
     desc: >-
       Check that every relative markdown link in every git-tracked *.md
