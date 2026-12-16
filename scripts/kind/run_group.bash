@@ -79,4 +79,8 @@ fi
 step "$SCRIPT_DIR/install_group.bash" --role "$role" || exit $?
 step "$SCRIPT_DIR/wait_ready.bash" --role "$role" || exit $?
 step "$SCRIPT_DIR/smoke.bash" --role "$role" || exit $?
+# The prompt of the smoke test leaves spans for the stack to hold.
+if [[ " $(kind_role_infra "$role" 2>/dev/null) " == *" clickhouse "* ]]; then
+    step "$SCRIPT_DIR/observability_check.bash" --role "$role" || exit $?
+fi
 echo "role $role passed"

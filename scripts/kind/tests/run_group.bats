@@ -5,7 +5,7 @@ setup() {
     FIXTURE="$BATS_TEST_TMPDIR/kind"
     mkdir -p "$FIXTURE"
     cp "$BATS_TEST_DIRNAME/../run_group.bash" "$BATS_TEST_DIRNAME/../groups.sh" "$FIXTURE/"
-    for name in cluster weather_stub directory build_images load_images proxy install_group wait_ready smoke; do
+    for name in cluster weather_stub directory build_images load_images proxy install_group wait_ready smoke observability_check; do
         cat >"$FIXTURE/$name.bash" <<'EOS'
 #!/usr/bin/env bash
 name="$(basename "$0" .bash)"
@@ -23,6 +23,17 @@ EOS
     run "$SCRIPT" --role auction
     [ "$status" -eq 0 ]
     [ "$(cut -d' ' -f1-3 "$STUB_LOG" | paste -sd'|' -)" = "cluster up --role|build_images --role auction|load_images --role auction|proxy --role auction|weather_stub --role auction|install_group --role auction|wait_ready --role auction|smoke --role auction|cluster down --role" ]
+}
+
+@test "a role with ClickHouse and Grafana checks the observability stack after the smoke test" {
+    run "$SCRIPT" --role observability
+    [ "$status" -eq 0 ]
+    [ "$(cut -d' ' -f1-2 "$STUB_LOG" | tail -3 | paste -sd'|' -)" = "smoke --role|observability_check --role|cluster down" ]
+}
+
+@test "a role without them does not" {
+    run "$SCRIPT" --role auction
+    ! grep -q "^observability_check" "$STUB_LOG"
 }
 
 @test "--keep leaves the cluster up" {

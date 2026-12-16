@@ -3,7 +3,7 @@ name: testing-charts-on-kind
 description: >-
   Creates and removes the local kind cluster that the Helm chart tests of the
   lungo services run on (task kind:up, kind:build, kind:load, kind:proxy,
-  kind:weather, kind:directory, kind:install, kind:wait, kind:smoke, kind:test, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
+  kind:weather, kind:directory, kind:install, kind:wait, kind:smoke, kind:observability, kind:test, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
   an earlier run is left behind, or when listing or cleaning what this clone
   created on the docker daemon.
 ---
@@ -46,6 +46,7 @@ The namespace part is cut to 20 characters with a hash when longer.
 - [ ] 6. task kind:install -- --role auction (helmfile sync of the local-cluster chart, only the parts of the role)
 - [ ] 7. task kind:wait -- --role auction   (names the workloads that are not ready)
 - [ ] 8. task kind:smoke -- --role auction  (port-forwards the supervisor, asks it its first suggested prompt, needs 200 and a response)
+- [ ] 8a. roles with ClickHouse and Grafana: task kind:observability -- --role observability (spans in otel_traces, healthy datasource, provisioned dashboard)
 - [ ] 9. UI tests on the cluster: task test:ui -- lungo --cluster auction (needs the cluster up and installed, e.g. left by task kind:test -- --role auction --keep; scripts/kind/serve.bash forwards the services and writes the ready file)
 - [ ] 9a. or work with kubectl against that cluster
 - [ ] 10. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig, generated values and helmfile)
@@ -54,7 +55,7 @@ The namespace part is cut to 20 characters with a hash when longer.
 
 ## One command
 
-`task kind:test -- --role auction` runs steps 1 to 8 and then step 10, also
+`task kind:test -- --role auction` runs steps 1 to 8a and then step 10, also
 after a failure; `--keep` leaves the cluster up, `--skip-build` reuses the
 images and `--remove-images` removes the host copies once they are loaded (the
 disk of the Docker VM holds only a few roles at once). CI runs this per role.

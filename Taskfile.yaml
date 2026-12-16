@@ -237,6 +237,17 @@ tasks:
     cmds:
       - scripts/kind/proxy.bash {{.CLI_ARGS}}
 
+  kind:observability:
+    desc: >-
+      Check the observability stack of one kind role (spans, datasource, dashboard).
+    summary: |
+      Usage:   task kind:observability -- [--role R] [--timeout S]
+      Example: task kind:observability -- --role observability
+      After kind:smoke: requires spans of the lungo services in the otel_traces table of ClickHouse, a healthy ClickHouse datasource in Grafana and the
+      provisioned dashboard. See scripts/kind/observability_check.bash and .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/observability_check.bash {{.CLI_ARGS}}
+
   kind:smoke:
     desc: >-
       Ask the supervisor of one kind role its first suggested prompt.
@@ -254,7 +265,7 @@ tasks:
     summary: |
       Usage:   task kind:test -- [--role R] [--keep] [--skip-build]
       Example: task kind:test -- --role logistics
-      Up, build, load, proxy, install, wait, smoke, then down (also after a failure unless --keep). See scripts/kind/run_group.bash and
+      Up, build, load, proxy, install, wait, smoke (and the observability check of a role with ClickHouse and Grafana), then down (also after a failure unless --keep). See scripts/kind/run_group.bash and
       .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
     cmds:
       - scripts/kind/run_group.bash {{.CLI_ARGS}}
