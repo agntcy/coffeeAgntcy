@@ -138,6 +138,17 @@ tasks:
     cmds:
       - scripts/helm/update_chart_locks.bash
 
+  kind:build:
+    desc: >-
+      Build the images of one kind role with the CI build matrix.
+    summary: |
+      Usage:   task kind:build -- [--role R] [--images a,b] [--tag T]
+      Example: task kind:build -- --role auction
+      Sequential docker builds for the platform of the daemon, tagged kind-<namespace> and labelled with the clone namespace. See scripts/kind/build_images.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/build_images.bash {{.CLI_ARGS}}
+
   kind:clean:
     desc: >-
       Remove every kind cluster resource of this clone's namespace, after a confirmation.
@@ -171,6 +182,17 @@ tasks:
     cmds:
       - scripts/kind/cluster.bash env {{.CLI_ARGS}}
 
+  kind:install:
+    desc: >-
+      Install the parts of one kind role into its cluster with helmfile.
+    summary: |
+      Usage:   task kind:install -- [--role R] [--tag T] [--proxy-url U] [--proxy-key K] [--model M]
+      Example: task kind:install -- --role auction
+      Disables every chart outside the role, pins the loaded images and uses the fake model proxy. See scripts/kind/install_group.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/install_group.bash {{.CLI_ARGS}}
+
   kind:list:
     desc: >-
       List the kind cluster resources of this clone's namespace.
@@ -182,6 +204,28 @@ tasks:
     cmds:
       - scripts/kind/cluster.bash list {{.CLI_ARGS}}
 
+  kind:load:
+    desc: >-
+      Load the built images of one kind role into the nodes of its cluster.
+    summary: |
+      Usage:   task kind:load -- [--role R] [--images a,b] [--tag T]
+      Example: task kind:load -- --role auction
+      No registry: docker save piped into ctr import in every node. See scripts/kind/load_images.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/load_images.bash {{.CLI_ARGS}}
+
+  kind:proxy:
+    desc: >-
+      Start the fake model proxy container on the network of one kind cluster.
+    summary: |
+      Usage:   task kind:proxy -- [--role R] [--token KEY]
+      Example: task kind:proxy -- --role auction
+      Serves the lungo recordings at http://<cluster>-proxy:4000 and prints the settings for the services. See scripts/kind/proxy.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/proxy.bash {{.CLI_ARGS}}
+
   kind:up:
     desc: >-
       Create the kind cluster of one role on its own network.
@@ -192,6 +236,17 @@ tasks:
       .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
     cmds:
       - scripts/kind/cluster.bash up {{.CLI_ARGS}}
+
+  kind:wait:
+    desc: >-
+      Wait until every workload of one kind cluster has rolled out.
+    summary: |
+      Usage:   task kind:wait -- [--role R] [--timeout SECONDS]
+      Example: task kind:wait -- --role auction --timeout 600
+      Names the workloads that are not ready and prints the pods on failure. See scripts/kind/wait_ready.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/wait_ready.bash {{.CLI_ARGS}}
 
   links:check:
     desc: >-

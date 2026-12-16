@@ -2,8 +2,8 @@
 name: testing-charts-on-kind
 description: >-
   Creates and removes the local kind cluster that the Helm chart tests of the
-  lungo services run on (task kind:up, kind:down, kind:env, kind:list,
-  kind:clean). Use when a chart test needs a real cluster, when a cluster of
+  lungo services run on (task kind:up, kind:build, kind:load, kind:proxy,
+  kind:install, kind:wait, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
   an earlier run is left behind, or when listing or cleaning what this clone
   created on the docker daemon.
 ---
@@ -37,12 +37,26 @@ The namespace part is cut to 20 characters with a hash when longer.
 ```
 - [ ] 1. task kind:up -- --role auction     (about 35 s; refuses a name that exists, rolls back a failed start)
 - [ ] 2. eval "$(task kind:env -- --role auction | sed 's/^/export /')"   (KUBECONFIG, KIND_CLUSTER_NAME, KIND_NETWORK)
-- [ ] 3. work with kubectl against that cluster
-- [ ] 4. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig)
-- [ ] 5. task kind:list shows what of this namespace is left; the user runs task kind:clean to remove it all
+- [ ] 3. task kind:build -- --role auction  (the images of the role, tagged kind-<namespace>; minutes, cached after the first run)
+- [ ] 4. task kind:load -- --role auction   (docker save | ctr import into every node)
+- [ ] 5. task kind:proxy -- --role auction  (fake model container <cluster>-proxy on the cluster network, prints the settings)
+- [ ] 6. task kind:install -- --role auction (helmfile sync of the local-cluster chart, only the parts of the role)
+- [ ] 7. task kind:wait -- --role auction   (names the workloads that are not ready)
+- [ ] 8. work with kubectl against that cluster
+- [ ] 9. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig)
+- [ ] 10. task kind:list shows what of this namespace is left; the user runs task kind:clean to remove it all
 ```
 
 ## Notes
+
+- `kind:install` generates `.tools/kind/<cluster>.values.yaml` and a copy of the
+  helmfile with absolute paths there, so the chart stays untouched. The roles
+  and their images and parts live in
+  [scripts/kind/groups.sh](../../../../scripts/kind/groups.sh). Azure settings
+  of the caller are removed from the environment of helmfile on purpose.
+- The proxy is `astral/uv` (pinned in `scripts/lib/uv-image.txt`) running
+  `llm_testkit.proxy_cli` on the recordings of `lungo/tests/recordings`, both
+  mounted read-only.
 
 - `down` removes only resources whose name and label agree with this clone, and
   leaves (with an error) a network or container of the same name that carries
