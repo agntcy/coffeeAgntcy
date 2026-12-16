@@ -61,3 +61,10 @@ setup() {
     run "$SCRIPT" --role nonsense
     [ "$status" -eq 2 ]
 }
+
+@test "publishes the port on the loopback only and prints the address for the host" {
+    run "$SCRIPT" --role auction
+    [ "$status" -eq 0 ]
+    grep '^docker run -d' "$STUB_STATE/calls.log" | grep -q -- " -p 127.0.0.1::4000 "
+    [[ "$output" == *"export LITELLM_PROXY_HOST_URL=http://127.0.0.1:5999"* ]]
+}

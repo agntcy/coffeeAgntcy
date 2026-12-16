@@ -9,7 +9,9 @@
 # Usage: proxy.bash [--role R] [--token KEY]
 #   --role   the role of the cluster (default lungo)
 #   --token  the API key it accepts (default kind-test)
-# Prints LITELLM_PROXY_BASE_URL, LITELLM_PROXY_API_KEY and LLM_MODEL.
+# Prints LITELLM_PROXY_BASE_URL, LITELLM_PROXY_API_KEY and LLM_MODEL for the
+# services, and LITELLM_PROXY_HOST_URL (the port published on 127.0.0.1) for
+# a client on the host.
 # Exit codes: 0 serving, 1 failed, 2 usage error.
 set -uo pipefail
 
@@ -75,6 +77,7 @@ fi
 
 if ! "$DOCKER" run -d --name "$PROXY_CONTAINER" --network "$KIND_NETWORK" \
     "--label=$KIND_LABEL_KEY=$NAMESPACE" \
+    -p "127.0.0.1::$PROXY_PORT" \
     -v "$AGENTS_DIR/lungo/tests/recordings:/recordings:ro" \
     -v "$AGENTS_DIR/llm_testkit/src:/testkit:ro" \
     -e PYTHONPATH=/testkit --entrypoint python \
@@ -102,3 +105,6 @@ model="$(cat "$AGENTS_DIR"/lungo/tests/recordings/*.json | grep -o -m1 '"model":
 echo "export LITELLM_PROXY_BASE_URL=http://$PROXY_CONTAINER:$PROXY_PORT"
 echo "export LITELLM_PROXY_API_KEY=$token"
 echo "export LLM_MODEL=$model"
+# The same proxy for a client on the host (the browser tests scope its recordings).
+host_address="$("$DOCKER" container port "$PROXY_CONTAINER" "$PROXY_PORT/tcp" | head -n1)"
+echo "export LITELLM_PROXY_HOST_URL=http://$host_address"
