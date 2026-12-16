@@ -23,6 +23,21 @@ setup() {
     [ "$(grep -c '^docker exec -i --privileged t1-auction-control-plane ctr --namespace=k8s.io images import --digests --snapshotter=overlayfs -' "$STUB_STATE/calls.log")" -eq 7 ]
 }
 
+@test "--remove-images removes the images from the host after they are loaded" {
+    run "$SCRIPT" --role auction --remove-images
+    [ "$status" -eq 0 ]
+    [ "$(grep -c '^docker image rm ghcr.io/agntcy/coffee-agntcy/' "$STUB_STATE/calls.log")" -eq 7 ]
+    last_load="$(grep -n '^docker exec -i --privileged' "$STUB_STATE/calls.log" | tail -1 | cut -d: -f1)"
+    first_remove="$(grep -n '^docker image rm' "$STUB_STATE/calls.log" | head -1 | cut -d: -f1)"
+    [ "$first_remove" -gt "$last_load" ]
+}
+
+@test "the images stay on the host without --remove-images" {
+    run "$SCRIPT" --role auction
+    [ "$status" -eq 0 ]
+    ! grep -q '^docker image rm' "$STUB_STATE/calls.log"
+}
+
 @test "--images loads only those, with the tag given" {
     run "$SCRIPT" --role auction --images brazil-farm --tag mytag
     [ "$status" -eq 0 ]

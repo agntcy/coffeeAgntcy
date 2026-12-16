@@ -51,6 +51,12 @@ EOS
     grep -q "^load_images" "$STUB_LOG"
 }
 
+@test "--remove-images is passed on to the load" {
+    run "$SCRIPT" --role auction --remove-images
+    [ "$status" -eq 0 ]
+    grep -q "^load_images.*--remove-images" "$STUB_LOG"
+}
+
 @test "an unknown option is a usage error before anything runs" {
     run "$SCRIPT" --bogus
     [ "$status" -eq 2 ]

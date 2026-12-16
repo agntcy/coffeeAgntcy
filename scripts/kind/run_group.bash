@@ -4,10 +4,11 @@
 # ready and smoke tests it. The cluster is removed at the end, also after a
 # failure, unless --keep is given. This is what CI runs for each role.
 #
-# Usage: run_group.bash [--role R] [--keep] [--skip-build]
-#   --role        the role to test (default lungo)
-#   --keep        leave the cluster up, for debugging
-#   --skip-build  reuse the images of an earlier build_images.bash run
+# Usage: run_group.bash [--role R] [--keep] [--skip-build] [--remove-images]
+#   --role           the role to test (default lungo)
+#   --keep           leave the cluster up, for debugging
+#   --skip-build     reuse the images of an earlier build_images.bash run
+#   --remove-images  remove the images from the host once they are loaded
 # Exit codes: 0 passed, the exit code of the first failing step, 2 usage error.
 set -uo pipefail
 
@@ -20,6 +21,7 @@ usage() {
 role="lungo"
 keep=0
 skip_build=0
+remove_images=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --role)
@@ -32,6 +34,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-build)
             skip_build=1
+            shift
+            ;;
+        --remove-images)
+            remove_images=(--remove-images)
             shift
             ;;
         *)
@@ -60,7 +66,7 @@ cluster_up=1
 if [[ "$skip_build" -ne 1 ]]; then
     step "$SCRIPT_DIR/build_images.bash" --role "$role" || exit $?
 fi
-step "$SCRIPT_DIR/load_images.bash" --role "$role" || exit $?
+step "$SCRIPT_DIR/load_images.bash" --role "$role" ${remove_images[@]+"${remove_images[@]}"} || exit $?
 step "$SCRIPT_DIR/proxy.bash" --role "$role" || exit $?
 # shellcheck source=scripts/kind/groups.sh
 source "$SCRIPT_DIR/groups.sh"

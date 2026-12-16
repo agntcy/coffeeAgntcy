@@ -6,10 +6,13 @@
 # indexes that the containerd image store of Docker holds, and a registry on
 # the host cannot be reached by the daemon of Docker Desktop.)
 #
-# Usage: load_images.bash [--role R] [--images a,b] [--tag T]
-#   --role    the role of the cluster and of the images (default lungo)
-#   --images  load these images instead of the images of the role
-#   --tag     the tag (default kind-<namespace>)
+# Usage: load_images.bash [--role R] [--images a,b] [--tag T] [--remove-images]
+#   --role           the role of the cluster and of the images (default lungo)
+#   --images         load these images instead of the images of the role
+#   --tag            the tag (default kind-<namespace>)
+#   --remove-images  remove the images from the host once they are loaded: the
+#                    node holds its own copy, and the disk of the Docker VM
+#                    (and of a CI runner) holds only a few roles at once
 # Exit codes: 0 loaded, 1 an image is missing, the cluster does not exist or a
 # load failed, 2 usage error.
 set -uo pipefail
@@ -30,6 +33,7 @@ usage() {
 role="lungo"
 image_list=""
 tag=""
+remove_images=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --role)
@@ -43,6 +47,10 @@ while [[ $# -gt 0 ]]; do
         --tag)
             tag="${2:-}"
             shift 2 || true
+            ;;
+        --remove-images)
+            remove_images=1
+            shift
             ;;
         *)
             echo "error: unknown option '$1'" >&2
@@ -109,4 +117,10 @@ for image in $images; do
         fi
     done
 done
+if [[ "$remove_images" -eq 1 ]]; then
+    for image in $images; do
+        "$DOCKER" image rm "$(kind_image_ref "$image" "$tag")" >/dev/null ||
+            echo "warning: could not remove $(kind_image_ref "$image" "$tag") from the host" >&2
+    done
+fi
 echo "loaded: $images (tag $tag)"
