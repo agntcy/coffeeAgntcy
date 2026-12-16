@@ -25,7 +25,7 @@ A copied prompt drifts from the product: the test keeps passing for text nobody 
 
 - Add or change a prompt in the served file, then add its case. The coverage test names any served prompt without one.
 - See [`llm_testkit/README.md`](../../../coffeeAGNTCY/coffee_agents/llm_testkit/README.md) for the choice rules and the plugin.
-- Design and task list: [`openspec/changes/suggested-prompt-e2e-tests/`](../../../openspec/changes/suggested-prompt-e2e-tests/design.md).
+- Design and task list: [`openspec/changes/archive/2026-12-16-suggested-prompt-e2e-tests/`](../../../openspec/changes/archive/2026-12-16-suggested-prompt-e2e-tests/design.md).
 
 ## Recording
 

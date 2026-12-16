@@ -2,7 +2,7 @@
 
 Shared test tooling for the suggested prompt tests of corto and lungo. Corto and lungo import it through pytest's `pythonpath` and load its plugin from `tests/conftest.py`. It is deliberately not a locked dependency: the Docker images build from the project directory alone, and a path dependency on a sibling directory breaks `uv sync --locked` there. It holds code only. Recordings live in each project under `tests/recordings/`.
 
-Design: [`openspec/changes/suggested-prompt-e2e-tests/design.md`](../../../openspec/changes/suggested-prompt-e2e-tests/design.md).
+Design: [`openspec/changes/archive/2026-12-16-suggested-prompt-e2e-tests/design.md`](../../../openspec/changes/archive/2026-12-16-suggested-prompt-e2e-tests/design.md).
 
 ## What is in it
 
