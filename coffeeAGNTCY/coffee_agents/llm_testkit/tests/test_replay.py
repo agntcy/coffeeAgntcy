@@ -200,10 +200,10 @@ def test_the_order_of_the_agents_does_not_matter():
 def test_a_session_resets_when_nothing_recorded_fits():
     replay = ReplaySet([tagged_recording()])
     session = ReplaySession()
-    session.remaining = frozenset({42})  # a sample that has no response here
+    session.remaining = frozenset({("p", 42)})  # a sample that has no response here
 
     assert serve(replay, session, farm("a")) == ["1"]
-    assert session.remaining == frozenset({0, 1, 2})
+    assert session.remaining == frozenset(("p", n) for n in (0, 1, 2))
 
 
 def test_reset_starts_a_new_conversation():
@@ -344,3 +344,22 @@ def test_without_a_scope_the_recordings_are_merged():
     second.add(farm("a"), answer("y"), 1)
 
     assert serve(ReplaySet([first, second]), ReplaySession(), farm("a")) == ["y"]
+
+
+def test_without_a_scope_the_samples_of_two_recordings_stay_apart():
+    """A UI run names no prompt. Sample 0 of one recording and sample 0 of
+    another are still two samples, so the answers served together come from one."""
+    shared, follow = farm("shared"), request("decide")
+    first, second = Recording("first"), Recording("second")
+    first.add(shared, answer("x"), 0)
+    first.add(follow, answer("first decision"), 0)
+    second.add(shared, answer("y"), 0)
+    second.add(shared, answer("y"), 1)
+    second.add(follow, answer("second decision"), 0)
+    replay = ReplaySet([first, second])
+
+    for _ in range(2):
+        session = ReplaySession()
+        got = serve(replay, session, shared, follow)
+        assert got in (["x", "first decision"], ["y", "second decision"])
+        assert got[0] == "y"  # the answer given in more samples wins

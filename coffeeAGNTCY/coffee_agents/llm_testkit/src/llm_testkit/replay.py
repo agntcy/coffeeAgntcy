@@ -39,7 +39,7 @@ class ReplaySession:
     """The recorded samples that the answers served so far could belong to."""
 
     def __init__(self) -> None:
-        self.remaining: frozenset[int] | None = None  # None: every sample
+        self.remaining: frozenset | None = None  # None: every sample
         # The recording the test is replaying (its prompt id). Sample numbers
         # only mean something inside one recording, so while a scope is set
         # the answers come from that recording whenever it has them.
@@ -55,10 +55,13 @@ class ReplaySession:
     def view(self, samples):
         """The sample numbers of a response that count: those of the recording
         in scope when it has any, else all of them (a recording of another prompt
-        that shares the request)."""
+        that shares the request). With no scope they stay (recording, number)
+        pairs, so the samples of two recordings are never taken for each other."""
         if samples is None:
             return None
-        mine = frozenset(n for r, n in samples if r == self.scope) if self.scope else None
+        if not self.scope:
+            return samples  # (recording, number) pairs: no recording is preferred
+        mine = frozenset(n for r, n in samples if r == self.scope)
         return mine or frozenset(n for _, n in samples)
 
 
