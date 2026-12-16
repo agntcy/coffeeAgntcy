@@ -18,6 +18,10 @@ After changing `SLIM_SHARED_SECRET` on an existing cluster, restart the SLIM pee
 
 Transport-related **non-secret** settings are passed through each subchart’s `config` (for example `slimServer`, `natsServer`, `defaultMessageTransport`, `transportServerEndpoint`) from the same gotmpl merge.
 
+## Installing a part of the cluster
+
+Every dependency has a condition `<name>.enabled` (the alias for the three `supply-chain-supplier-*` releases), which a missing value leaves true. Install a part by turning the others off, for example `--set brazil-farm.enabled=false` or `grafana.enabled=false` in a values file. The kind cluster tests install one group of services this way (see `.agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md`).
+
 ## Supply Chain Commitment
 
 The umbrella chart deploys the Supply Chain Commitment agents (see [Supply Chain Commitment](../../../docs/supply_chain_commitment.md)):

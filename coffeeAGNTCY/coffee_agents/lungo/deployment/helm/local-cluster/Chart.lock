@@ -74,5 +74,5 @@ dependencies:
 - name: supply-chain-logistics
   repository: file://../supply-chain-logistics
   version: 0.1.4
-digest: sha256:116f6b2f5400d810504b888cd9b41191be0b40ac5dbe6e500385f09bdeb5f4e2
-generated: "2026-12-15T12:16:42.663278+01:00"
+digest: sha256:a4581994b6020015d3fd2f6cb5dd0e97823cc7e507127a2b369d5a4f032b4ea8
+generated: "2026-12-16T09:25:01.218819+01:00"
