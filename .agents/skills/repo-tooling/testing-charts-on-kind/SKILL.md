@@ -3,7 +3,7 @@ name: testing-charts-on-kind
 description: >-
   Creates and removes the local kind cluster that the Helm chart tests of the
   lungo services run on (task kind:up, kind:build, kind:load, kind:proxy,
-  kind:install, kind:wait, kind:smoke, kind:test, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
+  kind:directory, kind:install, kind:wait, kind:smoke, kind:test, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
   an earlier run is left behind, or when listing or cleaning what this clone
   created on the docker daemon.
 ---
@@ -41,6 +41,7 @@ The namespace part is cut to 20 characters with a hash when longer.
 - [ ] 3. task kind:build -- --role auction  (the images of the role, tagged kind-<namespace>; minutes, cached after the first run)
 - [ ] 4. task kind:load -- --role auction   (docker save | ctr import into every node)
 - [ ] 5. task kind:proxy -- --role auction  (fake model container <cluster>-proxy on the cluster network, prints the settings)
+- [ ] 5b. recruiter role only: task kind:directory -- --role recruiter (postgres, zot and the directory API server, then the OASF records; needs dirctl and jq on the PATH)
 - [ ] 6. task kind:install -- --role auction (helmfile sync of the local-cluster chart, only the parts of the role)
 - [ ] 7. task kind:wait -- --role auction   (names the workloads that are not ready)
 - [ ] 8. task kind:smoke -- --role auction  (port-forwards the supervisor, asks it its first suggested prompt, needs 200 and a response)

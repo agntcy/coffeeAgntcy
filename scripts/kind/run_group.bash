@@ -62,6 +62,9 @@ if [[ "$skip_build" -ne 1 ]]; then
 fi
 step "$SCRIPT_DIR/load_images.bash" --role "$role" || exit $?
 step "$SCRIPT_DIR/proxy.bash" --role "$role" || exit $?
+if [[ "$role" == "recruiter" ]]; then
+    step "$SCRIPT_DIR/directory.bash" --role "$role" || exit $?
+fi
 step "$SCRIPT_DIR/install_group.bash" --role "$role" || exit $?
 step "$SCRIPT_DIR/wait_ready.bash" --role "$role" || exit $?
 step "$SCRIPT_DIR/smoke.bash" --role "$role" || exit $?

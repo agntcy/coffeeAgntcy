@@ -116,6 +116,11 @@ done
         for key in $(kind_image_releases "$image"); do
             printf '%s:\n  image:\n    repository: %s\n    tag: %s\n    pullPolicy: IfNotPresent\n' \
                 "$key" "$(kind_image_ref "$image" "$tag" | sed 's/:[^:/]*$//')" "$tag"
+            # The recruiter finds the farms in the Directory that directory.bash
+            # installs, and its response cache would hide the model calls.
+            if [[ "$key" == "recruiter" && "$role" == "recruiter" ]]; then
+                printf '  config:\n    directoryClientServerAddress: dir-api-server:8888\n  extraEnv:\n    CACHE_ENABLED: "false"\n'
+            fi
         done
     done
     # The services need a collector to export to, but only the observability

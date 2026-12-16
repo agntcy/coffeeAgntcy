@@ -160,6 +160,17 @@ tasks:
     cmds:
       - scripts/kind/cluster.bash clean {{.CLI_ARGS}}
 
+  kind:directory:
+    desc: >-
+      Install the AGNTCY Directory into a kind cluster and publish the OASF records.
+    summary: |
+      Usage:   task kind:directory -- [--role R]
+      Example: task kind:directory -- --role recruiter
+      Postgres, zot and the directory API server of the compose recruiter profile as Deployments, then push_oasf_records.sh through a port-forward (needs dirctl and jq on the PATH). See scripts/kind/directory.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/directory.bash {{.CLI_ARGS}}
+
   kind:down:
     desc: >-
       Remove the kind cluster of one role, the containers on its network and the network.

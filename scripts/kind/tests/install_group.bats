@@ -97,3 +97,18 @@ EOS
     run "$SCRIPT" --role nonsense
     [ "$status" -eq 2 ]
 }
+
+@test "the recruiter role points the recruiter at the directory in the block of its image" {
+    touch "$FIXTURE_REPO/.tools/kind/t1-recruiter.kubeconfig"
+    run "$SCRIPT" --role recruiter
+    [ "$status" -eq 0 ]
+    f="$FIXTURE_REPO/.tools/kind/t1-recruiter.values.yaml"
+    [ "$(grep -c -x "recruiter:" "$f")" -eq 1 ]
+    grep -A12 -x "recruiter:" "$f" | grep -q "directoryClientServerAddress: dir-api-server:8888"
+    grep -A12 -x "recruiter:" "$f" | grep -q 'CACHE_ENABLED: "false"'
+}
+
+@test "other roles leave the directory settings alone" {
+    run "$SCRIPT" --role auction
+    ! grep -q "directoryClientServerAddress" "$VALUES"
+}

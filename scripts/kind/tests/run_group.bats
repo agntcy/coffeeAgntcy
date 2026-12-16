@@ -5,7 +5,7 @@ setup() {
     FIXTURE="$BATS_TEST_TMPDIR/kind"
     mkdir -p "$FIXTURE"
     cp "$BATS_TEST_DIRNAME/../run_group.bash" "$FIXTURE/"
-    for name in cluster build_images load_images proxy install_group wait_ready smoke; do
+    for name in cluster directory build_images load_images proxy install_group wait_ready smoke; do
         cat >"$FIXTURE/$name.bash" <<'EOS'
 #!/usr/bin/env bash
 name="$(basename "$0" .bash)"
@@ -55,4 +55,15 @@ EOS
     run "$SCRIPT" --bogus
     [ "$status" -eq 2 ]
     [ ! -e "$STUB_LOG" ]
+}
+
+@test "the recruiter role installs the directory before the services" {
+    run "$SCRIPT" --role recruiter
+    [ "$status" -eq 0 ]
+    [ "$(cut -d' ' -f1 "$STUB_LOG" | paste -sd'|' -)" = "cluster|build_images|load_images|proxy|directory|install_group|wait_ready|smoke|cluster" ]
+}
+
+@test "no other role installs the directory" {
+    run "$SCRIPT" --role auction
+    ! grep -q "^directory" "$STUB_LOG"
 }
