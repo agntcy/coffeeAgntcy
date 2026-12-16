@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from llm_testkit.normalize import normalize_request, request_key, scrub_text
+from llm_testkit.normalize import normalize_request, request_key, scrub_text, shape_key
 
 REDACTED = "<redacted>"
 
@@ -87,11 +87,17 @@ def summarize(request: dict) -> str:
 class _Response:
     body: dict
     count: int = 0
+    # The samples (0 based, as the test numbers them) in which this response
+    # was given, or None for a recording made before samples were tagged. It is
+    # what lets a replay stay inside one recorded sample: a later request
+    # contains the earlier answers of the same sample.
+    samples: set[int] | None = None
 
 
 @dataclass
 class _Entry:
     summary: str
+    shape: str | None = None  # None: recorded before shapes existed
     responses: dict[str, _Response] = field(default_factory=dict)
 
 
@@ -105,7 +111,7 @@ class Recording:
         self.model: str | None = None
         self._entries: dict[str, _Entry] = {}
 
-    def add(self, request: dict, response: dict) -> None:
+    def add(self, request: dict, response: dict, sample: int | None = None) -> None:
         model = request.get("model")
         if self.model is not None and model != self.model:
             raise ValueError(
@@ -114,13 +120,17 @@ class Recording:
         self.model = model
         key = request_key(request)
         entry = self._entries.setdefault(
-            key, _Entry(summarize(normalize_request(request)))
+            key, _Entry(summarize(normalize_request(request)), shape_key(request))
         )
         signature = response_signature(response)
         recorded = entry.responses.setdefault(
             signature, _Response(_stable_response(response))
         )
         recorded.count += 1
+        if sample is not None:
+            if recorded.samples is None:
+                recorded.samples = set()
+            recorded.samples.add(sample)
 
     def add_final(self, text: str) -> None:
         """The final answer of one sample, used to score the sample."""
@@ -148,12 +158,25 @@ class Recording:
         chosen = rng.choices(responses, weights=[r.count for r in responses])[0]
         return chosen.body
 
-    def items(self) -> list[tuple[str, str, list[tuple[dict, int]]]]:
-        """Every entry as (request key, request summary, [(response body, count)])."""
+    def items(
+        self,
+    ) -> list[tuple[str, str, list[tuple[dict, int, frozenset[int] | None]]]]:
+        """Every entry as (request key, request summary, [(body, count, samples)])."""
         return [
-            (key, entry.summary, [(r.body, r.count) for r in entry.responses.values()])
+            (
+                key,
+                entry.summary,
+                [
+                    (r.body, r.count, None if r.samples is None else frozenset(r.samples))
+                    for r in entry.responses.values()
+                ],
+            )
             for key, entry in self._entries.items()
         ]
+
+    def shapes(self) -> dict[str, str]:
+        """Request key -> shape key, of the entries that have one."""
+        return {k: e.shape for k, e in self._entries.items() if e.shape}
 
     def to_dict(self) -> dict:
         entries = []
@@ -164,11 +187,13 @@ class Recording:
                 {
                     "request_key": key,
                     "request_summary": entry.summary,
+                    **({} if entry.shape is None else {"shape_key": entry.shape}),
                     "responses": [
                         {
                             "body": r.body,
                             "count": r.count,
                             "probability": r.count / total,
+                            **({} if r.samples is None else {"samples": sorted(r.samples)}),
                         }
                         for r in entry.responses.values()
                     ],
@@ -199,10 +224,13 @@ class Recording:
         for final in data.get("finals", []):
             rec.finals += [final["text"]] * final["count"]
         for entry in data["entries"]:
-            loaded = _Entry(entry["request_summary"])
+            loaded = _Entry(entry["request_summary"], entry.get("shape_key"))
             for response in entry["responses"]:
+                tagged = response.get("samples")
                 loaded.responses[response_signature(response["body"])] = _Response(
-                    response["body"], response["count"]
+                    response["body"],
+                    response["count"],
+                    None if tagged is None else set(tagged),
                 )
             rec._entries[entry["request_key"]] = loaded
         return rec

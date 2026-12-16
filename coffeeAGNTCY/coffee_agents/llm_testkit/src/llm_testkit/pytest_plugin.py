@@ -165,6 +165,13 @@ def _start_replay(config: pytest.Config) -> None:
     config.stash[_REPLAY_SIZE_KEY] = (len(replay), mode)
 
 
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """A test is a new conversation: replay starts over from every sample."""
+    proxy = item.config.stash.get(_PROXY_KEY, None)
+    if isinstance(proxy, ReplayProxy):
+        proxy.reset()
+
+
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     proxy = session.config.stash.get(_PROXY_KEY, None)
     unknown = getattr(proxy, "unknown", None)

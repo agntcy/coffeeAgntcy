@@ -4,7 +4,19 @@ A ``ReplaySet`` merges the recordings it is given (a whole recordings
 directory, so the chain of a sequence is found without knowing which prompt
 asks) and answers a request with the response recorded for the same
 normalized request: the most probable one (``modal``), or one drawn by
-probability from a seeded generator (``sample``). A request that was never
+probability from a seeded generator (``sample``).
+
+Answers are chosen to belong together. A later request of an agent run
+contains the earlier answers of the same run (a broadcast to three farms that
+each invent a yield, then an aggregator that reads all three), and a recording
+of 100 samples holds only the combinations that occurred. A ``ReplaySession``
+therefore remembers which recorded samples are still possible, and picks each
+answer, most probable first, among those given in them. It starts over when
+nothing is left, and on ``reset()`` (the plugin calls it before every test).
+Recordings made before the samples were tagged have no such link and fall back
+to the most probable answer of each request on its own. A request whose
+earlier agent answers arrived in another order than recorded is answered from
+the recorded requests of the same shape (``shape_key``). A request that was never
 recorded is an error that names the nearest recorded request, because
 normally it is a recorded request that changed a little (a system prompt, a
 tool schema, the model name).
@@ -17,10 +29,20 @@ import random
 from collections.abc import Iterable
 from pathlib import Path
 
-from llm_testkit.normalize import normalize_request, request_key
+from llm_testkit.normalize import normalize_request, request_key, shape_key
 from llm_testkit.recording import Recording, response_signature, summarize
 
 MODES = ("modal", "sample")
+
+
+class ReplaySession:
+    """The recorded samples that the answers served so far could belong to."""
+
+    def __init__(self) -> None:
+        self.remaining: frozenset[int] | None = None  # None: every sample
+
+    def reset(self) -> None:
+        self.remaining = None
 
 
 class UnknownRequest(Exception):
@@ -29,8 +51,9 @@ class UnknownRequest(Exception):
 
 class ReplaySet:
     def __init__(self, recordings: Iterable[Recording] = ()) -> None:
-        # key -> (summary, {response signature -> [body, count]})
+        # key -> (summary, {response signature -> [body, count, samples or None]})
         self._entries: dict[str, tuple[str, dict[str, list]]] = {}
+        self._by_shape: dict[str, list[str]] = {}  # shape key -> request keys
         self.models: set[str] = set()
         for recording in recordings:
             self.add(recording)
@@ -43,34 +66,84 @@ class ReplaySet:
     def add(self, recording: Recording) -> None:
         if recording.model:
             self.models.add(recording.model)
+        for key, shape in recording.shapes().items():
+            keys = self._by_shape.setdefault(shape, [])
+            if key not in keys:
+                keys.append(key)
         for key, summary, responses in recording.items():
             _, merged = self._entries.setdefault(key, (summary, {}))
-            for body, count in responses:
+            for body, count, samples in responses:
                 # Same key in two recordings: the same response adds up.
                 signature = response_signature(body)
-                slot = merged.setdefault(signature, [body, 0])
+                known = signature in merged
+                slot = merged.setdefault(signature, [body, 0, samples])
                 slot[1] += count
+                if known:
+                    # Sample numbers of two recordings only belong together when
+                    # both are tagged; an untagged one makes the response untagged.
+                    slot[2] = None if (slot[2] is None or samples is None) else slot[2] | samples
 
     def __len__(self) -> int:
         return len(self._entries)
 
     def respond(
-        self, request: dict, mode: str = "modal", rng: random.Random | None = None
+        self,
+        request: dict,
+        mode: str = "modal",
+        rng: random.Random | None = None,
+        session: ReplaySession | None = None,
     ) -> dict:
         """The recorded response, or UnknownRequest."""
         key = request_key(request)
         found = self._entries.get(key)
-        if found is None:
-            raise UnknownRequest(self._explain(request, key))
-        responses = list(found[1].values())
+        if found is not None:
+            responses = list(found[1].values())  # [body, count, samples]
+        else:
+            responses = self._same_shape(request)
+            if not responses:
+                raise UnknownRequest(self._explain(request, key))
+        session = session or ReplaySession()
+
+        # Weight of each response: how many of the still possible samples it
+        # was given in. Untagged recordings keep their own count.
+        def weight(response: list) -> int:
+            samples = response[2]
+            if samples is None or session.remaining is None:
+                return len(samples) if samples is not None else response[1]
+            return len(samples & session.remaining)
+
+        weights = [weight(r) for r in responses]
+        if not any(weights):
+            session.reset()  # nothing fits what was served: start over
+            weights = [weight(r) for r in responses]
         if mode == "sample":
             rng = rng or random.Random()
-            return rng.choices(responses, weights=[r[1] for r in responses])[0][0]
-        best = responses[0]
-        for candidate in responses[1:]:
-            if candidate[1] > best[1]:
-                best = candidate
-        return best[0]
+            best = rng.choices(range(len(responses)), weights=weights)[0]
+        else:
+            best = 0
+            for index in range(1, len(responses)):
+                if weights[index] > weights[best]:
+                    best = index
+        samples = responses[best][2]
+        if samples is not None:
+            session.remaining = (
+                samples if session.remaining is None else samples & session.remaining
+            )
+        return responses[best][0]
+
+    def _same_shape(self, request: dict) -> list[list]:
+        """The responses given to the requests that differ from this one only
+        in what the agents produced (see ``shape_key``), merged."""
+        merged: dict[str, list] = {}
+        for other in self._by_shape.get(shape_key(request), []):
+            for signature, (body, count, samples) in self._entries[other][1].items():
+                slot = merged.setdefault(signature, [body, 0, samples])
+                if slot[2] is not samples:
+                    slot[2] = (
+                        None if (slot[2] is None or samples is None) else slot[2] | samples
+                    )
+                slot[1] += count
+        return list(merged.values())
 
     def _explain(self, request: dict, key: str) -> str:
         summary = summarize(normalize_request(request))

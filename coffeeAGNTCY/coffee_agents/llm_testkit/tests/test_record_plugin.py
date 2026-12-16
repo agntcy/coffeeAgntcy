@@ -25,7 +25,8 @@ import pytest
 @pytest.mark.prompt_e2e
 def test_prompt(llm_recorder, llm_samples):
     llm_recorder.begin("corto-exchange-0-abc12345")
-    for _ in range(llm_samples):
+    for sample in range(llm_samples):
+        llm_recorder.set_sample(sample)
         call_model(llm_recorder)
 
 
@@ -291,3 +292,13 @@ def test_the_container_url_is_removed_after_the_run(pytester, monkeypatch, env_f
         pytester.runpytest_inprocess("--llm-record=1", "-p", "no:cacheprovider")
 
     assert "LLM_PROXY_CONTAINER_URL" not in os.environ
+
+
+def test_every_response_is_tagged_with_the_samples_it_was_given_in(pytester, monkeypatch, env_file):
+    with Upstream() as up:
+        project(pytester, monkeypatch, env_file(up.url))
+
+        pytester.runpytest("--llm-record=3", "-p", "no:cacheprovider")
+
+    (entry,) = saved(pytester)["entries"]
+    assert entry["responses"][0]["samples"] == [0, 1, 2]

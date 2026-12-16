@@ -72,3 +72,22 @@ def request_key(body: dict) -> str:
         normalize_request(body), sort_keys=True, separators=(",", ":")
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def shape_key(body: dict) -> str:
+    """Identity of a request without what the agents themselves produced.
+
+    Same model, system and user messages, tools and output format, but of the
+    other messages only their roles. An agent that waits for several answers
+    puts them into its next request in the order they arrived, which varies
+    from run to run, so such a request has no exact recording in a replay that
+    answers faster or slower than the real model did. The shape is the
+    fallback that finds the requests it could have been.
+    """
+    normalized = normalize_request(body)
+    normalized["messages"] = [
+        m if m.get("role") in ("system", "user") else {"role": m.get("role")}
+        for m in normalized["messages"]
+    ]
+    canonical = json.dumps(normalized, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from llm_testkit.normalize import normalize_request, request_key
-from llm_testkit.replay import MODES, ReplaySet, UnknownRequest
+from llm_testkit.replay import MODES, ReplaySession, ReplaySet, UnknownRequest
 
 DUMP_DIR_VARIABLE = "LLM_PROXY_DUMP_DIR"
 PATHS = ("/chat/completions", "/v1/chat/completions")
@@ -256,13 +256,21 @@ class ReplayProxy(_Proxy):
         self._replay = replay
         self._mode = mode
         self._rng = random.Random(seed)
+        self._session = ReplaySession()
         self._lock = threading.Lock()
         self.unknown: list[str] = []
+
+    def reset(self) -> None:
+        """Start a new conversation: forget which recorded samples were followed."""
+        with self._lock:
+            self._session.reset()
 
     def _respond(self, request: dict) -> tuple[int, dict]:
         try:
             with self._lock:
-                return 200, self._replay.respond(request, self._mode, self._rng)
+                return 200, self._replay.respond(
+                    request, self._mode, self._rng, self._session
+                )
         except UnknownRequest as error:
             with self._lock:
                 self.unknown.append(str(error))
