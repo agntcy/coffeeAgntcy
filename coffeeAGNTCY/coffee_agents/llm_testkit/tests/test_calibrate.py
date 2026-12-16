@@ -200,3 +200,51 @@ def test_case_meta_rejects_agents_that_are_not_a_list_of_names(tmp_path):
 
     with pytest.raises(ValueError, match="agents"):
         load_case_meta(path)
+
+
+# -- required patterns: an amount with a unit, an order id, things terms cannot say --
+
+AMOUNT = r"\b[\d,]+(?:\.\d+)?\s*(pounds|lbs\.?|kg)\b"
+
+
+def test_a_required_pattern_must_match_somewhere_in_the_answer():
+    expectations = Expectations(required_patterns=[AMOUNT])
+
+    assert check_answer("inventory is 47,320 pounds", expectations) is None
+    assert check_answer("inventory is 47,320 lbs.", expectations) is None
+    assert "pattern" in check_answer("inventory is large", expectations)
+
+
+def test_patterns_match_case_insensitively():
+    assert check_answer("47,320 POUNDS", Expectations(required_patterns=[AMOUNT])) is None
+
+
+def test_every_required_pattern_must_match():
+    expectations = Expectations(required_patterns=[AMOUNT, r"vietnam"])
+
+    assert check_answer("47 lbs in Vietnam", expectations) is None
+    assert "vietnam" in check_answer("47 lbs in Brazil", expectations)
+
+
+def test_an_invalid_pattern_is_reported_when_the_case_is_loaded(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"required_patterns": ["(unclosed"]}))
+
+    with pytest.raises(ValueError, match="required_patterns"):
+        load_expectations(path)
+
+
+def test_required_patterns_are_read_from_the_case_file(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"required_patterns": [AMOUNT]}))
+
+    expectations, _ = load_expectations(path)
+
+    assert expectations.required_patterns == [AMOUNT]
+
+
+def test_calibration_counts_a_missing_pattern_as_a_failure():
+    result = calibrate(["47 lbs"] * 97 + ["a lot"] * 3, Expectations(required_patterns=[AMOUNT]))
+
+    assert result.passed == 97
+    assert "pattern" in result.failures[0].reason

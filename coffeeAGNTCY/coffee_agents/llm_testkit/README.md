@@ -56,7 +56,7 @@ The loop is inside one test run so the agents start once, not once per sample. W
 
 ## Case files
 
-A case file holds the expectations of one prompt (`required_terms`, `forbidden_terms`, `similarity_references`, `min_similarity`) and, for projects whose prompts need more than one agent, case metadata: `agents` (what to start) and `after` (ids of the prompts to send first, a sequence). `load_expectations` and `load_case_meta` read them, and both reject unknown keys, so a typo is an error. A prompt entry's other fields (the supply chain `case` and `configuration`) are kept in `SuggestedPrompt.extra`.
+A case file holds the expectations of one prompt (`required_terms`, `required_patterns`, `forbidden_terms`, `similarity_references`, `min_similarity`). A required pattern is a case-insensitive regular expression that must match somewhere in the answer, for what terms cannot say, such as an amount with a unit when the unit varies (`pounds` or `lbs`); an invalid pattern is an error when the case is loaded. and, for projects whose prompts need more than one agent, case metadata: `agents` (what to start) and `after` (ids of the prompts to send first, a sequence). `load_expectations` and `load_case_meta` read them, and both reject unknown keys, so a typo is an error. A prompt entry's other fields (the supply chain `case` and `configuration`) are kept in `SuggestedPrompt.extra`.
 
 ## Enabling it in a project
 

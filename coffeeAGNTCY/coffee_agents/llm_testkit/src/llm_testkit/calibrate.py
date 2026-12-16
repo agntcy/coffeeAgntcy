@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +22,9 @@ class Expectations:
     required_terms: list[str] = field(default_factory=list)
     forbidden_terms: list[str] = field(default_factory=list)
     min_similarity: float | None = None
+    # Regular expressions that must each match somewhere in the answer, for
+    # what terms cannot say (an amount with a unit).
+    required_patterns: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,7 @@ class Calibration:
 
 _EXPECTATION_KEYS = {
     "required_terms",
+    "required_patterns",
     "forbidden_terms",
     "min_similarity",
     "similarity_references",
@@ -94,8 +99,17 @@ def load_expectations(path: Path) -> tuple[Expectations, list[str]]:
             f"{path}: unknown key(s) {', '.join(unknown)}; "
             f"expected only {', '.join(sorted(allowed))}"
         )
+    patterns = raw.get("required_patterns", [])
+    for pattern in patterns:
+        try:
+            re.compile(pattern)
+        except re.error as error:
+            raise ValueError(
+                f"{path}: required_patterns has an invalid pattern {pattern!r}: {error}"
+            ) from error
     expectations = Expectations(
         required_terms=raw.get("required_terms", []),
+        required_patterns=patterns,
         forbidden_terms=raw.get("forbidden_terms", []),
         min_similarity=raw.get("min_similarity"),
     )
@@ -110,6 +124,9 @@ def check_answer(
     for term in expectations.required_terms:
         if term.lower() not in lowered:
             return f"missing required term {term!r}"
+    for pattern in expectations.required_patterns:
+        if not re.search(pattern, text, re.IGNORECASE):
+            return f"no match for required pattern {pattern!r}"
     for term in expectations.forbidden_terms:
         if term.lower() in lowered:
             return f"contains forbidden term {term!r}"
