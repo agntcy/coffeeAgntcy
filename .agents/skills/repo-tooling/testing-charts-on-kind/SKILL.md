@@ -28,6 +28,7 @@ branch with a hash), so two clones run side by side:
 | kind cluster | `<namespace>-<role>` |
 | docker network | `<namespace>-<role>`, labelled `io.agntcy.coffeeagntcy.clone=<namespace>` |
 | containers on that network | `<namespace>-<role>-<name>`, same label |
+| images | `ghcr.io/agntcy/coffee-agntcy/<image>:kind-<namespace>`, labelled with the namespace |
 | kubeconfig | `.tools/kind/<namespace>-<role>.kubeconfig` in the clone (never `~/.kube/config`) |
 
 The namespace part is cut to 20 characters with a hash when longer.
@@ -43,7 +44,7 @@ The namespace part is cut to 20 characters with a hash when longer.
 - [ ] 6. task kind:install -- --role auction (helmfile sync of the local-cluster chart, only the parts of the role)
 - [ ] 7. task kind:wait -- --role auction   (names the workloads that are not ready)
 - [ ] 8. work with kubectl against that cluster
-- [ ] 9. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig)
+- [ ] 9. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig, generated values and helmfile)
 - [ ] 10. task kind:list shows what of this namespace is left; the user runs task kind:clean to remove it all
 ```
 
@@ -61,7 +62,7 @@ The namespace part is cut to 20 characters with a hash when longer.
 - `down` removes only resources whose name and label agree with this clone, and
   leaves (with an error) a network or container of the same name that carries
   another label.
-- `kind:clean` asks for confirmation and exits 2 without a terminal; only the
+- `kind:clean` also removes the images (they outlive `kind:down` so that the next role reuses them); it asks for confirmation and exits 2 without a terminal; only the
   user passes `--yes`. `--namespace N` cleans another namespace on purpose.
 - Images are loaded into the nodes without a registry: a registry on the host
   cannot be reached by the daemon of Docker Desktop, which does the pushing.

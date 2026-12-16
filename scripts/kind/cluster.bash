@@ -153,7 +153,7 @@ remove_owned() {
             failed=1
         fi
     fi
-    rm -f "$KUBECONFIG_FILE"
+    rm -f "$KUBECONFIG_FILE" "$STATE_DIR/$KIND_CLUSTER.values.yaml" "$STATE_DIR/$KIND_CLUSTER.helmfile.yaml"
     return "$failed"
 }
 
@@ -208,6 +208,19 @@ cmd_env() {
     echo "KIND_NETWORK=$KIND_NETWORK"
 }
 
+# Prints the images that build_images.bash built for this clone: labelled with
+# the namespace and tagged kind-<fitted namespace>, one reference per line.
+# Fails when the list cannot be read.
+owned_images() {
+    local fitted images ref
+    fitted="$(clone_namespace_fit "$NAMESPACE" "$KIND_NAMESPACE_MAX")"
+    images="$("$DOCKER" image ls --filter "label=$KIND_LABEL_KEY=$NAMESPACE" --format '{{.Repository}}:{{.Tag}}')" || return 1
+    while read -r ref; do
+        [[ "$ref" == *":$(kind_image_tag "$NAMESPACE")" ]] && echo "$ref"
+    done <<<"$images"
+    return 0
+}
+
 # Prints "<kind> <name>" for each resource of the namespace: the clusters and
 # the labelled containers and networks whose names carry the namespace.
 # Reads each list in full first and fails when a list cannot be read.
@@ -217,7 +230,8 @@ list_resources() {
     clusters="$("$KIND" get clusters 2>/dev/null)" || return 1
     containers="$("$DOCKER" container ls -a --format "{{.Names}} {{.Label \"$KIND_LABEL_KEY\"}}")" || return 1
     networks="$("$DOCKER" network ls --format "{{.Name}} {{.Label \"$KIND_LABEL_KEY\"}}")" || return 1
-    local known_role
+    local known_role images ref
+    images="$(owned_images)" || return 1
     for known_role in $KIND_ROLES; do
         if grep -qx "$fitted-$known_role" <<<"$clusters"; then
             echo "cluster $fitted-$known_role"
@@ -229,6 +243,9 @@ list_resources() {
     while read -r name label; do
         [[ -n "$name" && "$label" == "$NAMESPACE" && "$name" == "$fitted"-* ]] && echo "network $name"
     done <<<"$networks"
+    while read -r ref; do
+        [[ -n "$ref" ]] && echo "image $ref"
+    done <<<"$images"
     return 0
 }
 
@@ -267,6 +284,12 @@ cmd_clean() {
             remove_owned || failed=1
         fi
     done
+    local ref
+    while read -r ref; do
+        [[ -n "$ref" ]] || continue
+        echo "removing image $ref"
+        "$DOCKER" image rm "$ref" >/dev/null || failed=1
+    done < <(grep '^image ' <<<"$resources" | cut -d' ' -f2)
     return "$failed"
 }
 

@@ -160,3 +160,33 @@ setup() {
     run "$SCRIPT"
     [ "$status" -eq 2 ]
 }
+
+@test "down removes the generated values and helmfile of the cluster" {
+    "$SCRIPT" up --role auction
+    echo x >"$FIXTURE_REPO/.tools/kind/t1-auction.values.yaml"
+    echo x >"$FIXTURE_REPO/.tools/kind/t1-auction.helmfile.yaml"
+    echo x >"$FIXTURE_REPO/.tools/kind/t1-recruiter.values.yaml"
+
+    run "$SCRIPT" down --role auction
+    [ "$status" -eq 0 ]
+    [ ! -e "$FIXTURE_REPO/.tools/kind/t1-auction.values.yaml" ]
+    [ ! -e "$FIXTURE_REPO/.tools/kind/t1-auction.helmfile.yaml" ]
+    [ -e "$FIXTURE_REPO/.tools/kind/t1-recruiter.values.yaml" ]
+}
+
+@test "list shows the images of this namespace by their tag and no others" {
+    printf '%s\n' "ghcr.io/x/brazil-farm:kind-t1" "ghcr.io/x/brazil-farm:kind-t1-b" "ghcr.io/x/brazil-farm:latest" >"$STUB_STATE/images"
+
+    run "$SCRIPT" list
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"image ghcr.io/x/brazil-farm:kind-t1"* ]]
+    [ "$(grep -c '^image ' <<<"$output")" -eq 1 ]
+}
+
+@test "clean --yes removes the images of the namespace and nothing else" {
+    printf '%s\n' "ghcr.io/x/brazil-farm:kind-t1" "ghcr.io/x/brazil-farm:latest" >"$STUB_STATE/images"
+
+    run "$SCRIPT" clean --yes
+    [ "$status" -eq 0 ]
+    [ "$(cat "$STUB_STATE/removed-images")" = "ghcr.io/x/brazil-farm:kind-t1" ]
+}

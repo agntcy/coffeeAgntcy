@@ -65,7 +65,7 @@ case "$1 $2" in
         [[ -e "$STUB_STATE/missing-image" ]] && exit 1
         exit 0
         ;;
-    "image ls") cat "$STUB_STATE/images" 2>/dev/null ;;
+    "image ls") cat "$STUB_STATE/images" 2>/dev/null || true ;;
     "image rm") echo "$3" >>"$STUB_STATE/removed-images" ;;
     "logs "*)
         [[ -e "$STUB_STATE/fail-proxy" ]] && { echo "Traceback: stub proxy crashed"; exit 0; }
