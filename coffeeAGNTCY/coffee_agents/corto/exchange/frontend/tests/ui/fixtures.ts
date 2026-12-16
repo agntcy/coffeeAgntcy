@@ -2,6 +2,7 @@ import { test as base, expect } from "@playwright/test"
 
 import { collectPageProblems } from "../../../../../ui_testkit/src/problems.mjs"
 import { loadManifest } from "../../../../../ui_testkit/src/manifest.mjs"
+import { scopeReplay } from "../../../../../ui_testkit/src/replay.mjs"
 
 // The global setup puts the URL of the frontend and the manifest file in the
 // environment, so both are read when a test runs and not when a file loads.
@@ -11,6 +12,8 @@ type Fixtures = {
   manifest: ReturnType<typeof loadManifest>
   pageProblems: string[]
   allowedStatuses: number[]
+  replayScope: (promptId: string) => Promise<void>
+  replayReset: void
 }
 
 export const test = base.extend<Fixtures>({
@@ -30,6 +33,20 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
+
+  // A test is a new conversation: replay starts from every recorded sample.
+  replayReset: [
+    async ({ manifest }, provide) => {
+      await scopeReplay(manifest, null, true)
+      await provide()
+    },
+    { auto: true },
+  ],
+  // Before a prompt is sent: its recording is the one to replay (a no-op when
+  // the run uses the real model).
+  replayScope: async ({ manifest }, provide) => {
+    await provide((promptId: string) => scopeReplay(manifest, promptId))
+  },
 
   // eslint-disable-next-line no-empty-pattern
   baseURL: async ({}, provide) => {

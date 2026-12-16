@@ -26,11 +26,15 @@ for (const entry of pages) {
           allowedStatuses: steps.flatMap((step) => step.statuses ?? []),
         })
 
-        test("gives answers that satisfy their cases", async ({ page }) => {
+        test("gives answers that satisfy their cases", async ({
+          page,
+          replayScope,
+        }) => {
           const chat = new ChatPage(page)
           await chat.openWorkflow(entry.workflow, entry.transport)
 
           for (const prompt of steps) {
+            await replayScope(prompt.id)
             await chat.selectPrompt(prompt.text)
             await chat.send()
             // The page shows the new prompt before it waits for the answer.

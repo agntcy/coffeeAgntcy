@@ -4,11 +4,13 @@ import { ChatPage } from "./pages/ChatPage"
 test("selecting a suggested prompt sends it as is and an answer arrives", async ({
   page,
   manifest,
+  replayScope,
 }) => {
   const chat = new ChatPage(page)
   await chat.open()
 
   const [prompt] = manifest.prompts
+  await replayScope(prompt.id)
   await chat.selectPrompt(prompt.text)
 
   expect((await chat.answer()).length).toBeGreaterThan(0)

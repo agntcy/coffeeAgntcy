@@ -47,7 +47,7 @@ def _group_services(request):
 )
 @pytest.mark.agents(support.agents_to_serve(GROUP))
 @pytest.mark.usefixtures("agents_up")
-def test_serve(ui_servers):
+def test_serve(ui_servers, llm_replay_control):
     prompts = [
         p for p in discover_prompts("lungo", support.AGENTS_ROOT) if p.group == GROUP
     ]
@@ -58,6 +58,8 @@ def test_serve(ui_servers):
             "group": GROUP,
             "urls": ui_servers["urls"],
             "frontend_env": ui_servers["frontend_env"],
+            # Where a browser test puts a recording in scope (a replay only).
+            **({"replay_proxy": llm_replay_control} if llm_replay_control else {}),
             "prompts": build_manifest(prompts, support.CASE_DIR),
         },
     )

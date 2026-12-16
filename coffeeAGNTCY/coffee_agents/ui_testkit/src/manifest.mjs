@@ -24,6 +24,7 @@ import { readFileSync } from "node:fs"
  * @property {Record<string, string>} urls URLs of the backends the serve run started
  * @property {Record<string, string>} frontend_env VITE_* variables with which the frontend finds the backends
  * @property {ManifestPrompt[]} prompts
+ * @property {{ url: string, key: string }} [replay_proxy] where a test puts a recording in scope (only when the run replays)
  */
 
 /**

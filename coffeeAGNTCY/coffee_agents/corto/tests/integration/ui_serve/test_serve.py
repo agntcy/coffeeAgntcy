@@ -32,7 +32,7 @@ SLIM = {"DEFAULT_MESSAGE_TRANSPORT": "SLIM", "SLIM_SERVER": "127.0.0.1:46357"}
 @pytest.mark.parametrize("transport_config", [pytest.param(SLIM, id="SLIM")], indirect=True)
 @pytest.mark.agents(["farm"])
 @pytest.mark.usefixtures("agents_up")
-def test_serve(exchange_server):
+def test_serve(exchange_server, llm_replay_control):
     prompts = discover_prompts("corto", AGENTS_ROOT)
     write_ready(
         REQUEST.ready_file,
@@ -41,6 +41,8 @@ def test_serve(exchange_server):
             "urls": {"exchange": exchange_server},
             # How the frontend finds the backend: the Node side passes it on as is.
             "frontend_env": {"VITE_EXCHANGE_APP_API_URL": exchange_server},
+            # Where a browser test puts a recording in scope (a replay only).
+            **({"replay_proxy": llm_replay_control} if llm_replay_control else {}),
             "prompts": build_manifest(prompts, CASE_DIR),
         },
     )
