@@ -35,13 +35,14 @@ def main(argv: list[str] | None = None, wait: Callable[[], None] = _wait_for_int
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--mode", choices=MODES, default="modal")
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--token", help="the API key to accept (default: a random one)")
     args = parser.parse_args(argv)
 
     if not args.recordings.is_dir() or not any(args.recordings.glob("*.json")):
         print(f"error: no recordings in {args.recordings}", file=sys.stderr)
         return 2
     replay = ReplaySet.from_directory(args.recordings)
-    token = secrets.token_hex(8)
+    token = args.token or secrets.token_hex(8)
     with ReplayProxy(
         replay, mode=args.mode, seed=args.seed, host=args.host, port=args.port, token=token
     ) as proxy:
