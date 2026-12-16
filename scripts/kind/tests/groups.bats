@@ -80,3 +80,17 @@ CHARTS="$BATS_TEST_DIRNAME/../../../coffeeAGNTCY/coffee_agents/lungo/deployment/
     run kind_role_infra nonsense
     [ "$status" -eq 1 ]
 }
+
+@test "every role has a smoke target of a supervisor that has suggested prompts" {
+    for role in auction logistics observability recruiter supply-chain full lungo; do
+        read -r service port dir <<<"$(kind_role_smoke "$role")"
+        [ -n "$service" ]
+        [[ "$port" =~ ^[0-9]+$ ]]
+        [ -f "$BATS_TEST_DIRNAME/../../../coffeeAGNTCY/coffee_agents/lungo/agents/supervisors/$dir/suggested_prompts.json" ]
+    done
+}
+
+@test "an unknown role has no smoke target" {
+    run kind_role_smoke nonsense
+    [ "$status" -eq 1 ]
+}

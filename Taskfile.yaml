@@ -226,6 +226,28 @@ tasks:
     cmds:
       - scripts/kind/proxy.bash {{.CLI_ARGS}}
 
+  kind:smoke:
+    desc: >-
+      Ask the supervisor of one kind role its first suggested prompt.
+    summary: |
+      Usage:   task kind:smoke -- [--role R] [--health-timeout S] [--prompt-timeout S]
+      Example: task kind:smoke -- --role logistics
+      Forwards the supervisor service, waits for /health and requires a 200 with a non-empty response from the fake model. See scripts/kind/smoke.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/smoke.bash {{.CLI_ARGS}}
+
+  kind:test:
+    desc: >-
+      Run the whole kind test of one role and remove its cluster.
+    summary: |
+      Usage:   task kind:test -- [--role R] [--keep] [--skip-build]
+      Example: task kind:test -- --role logistics
+      Up, build, load, proxy, install, wait, smoke, then down (also after a failure unless --keep). See scripts/kind/run_group.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/run_group.bash {{.CLI_ARGS}}
+
   kind:up:
     desc: >-
       Create the kind cluster of one role on its own network.

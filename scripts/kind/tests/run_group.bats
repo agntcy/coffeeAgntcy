@@ -1,0 +1,58 @@
+#!/usr/bin/env bats
+# Tests of scripts/kind/run_group.bash with stubs for the scripts it runs.
+
+setup() {
+    FIXTURE="$BATS_TEST_TMPDIR/kind"
+    mkdir -p "$FIXTURE"
+    cp "$BATS_TEST_DIRNAME/../run_group.bash" "$FIXTURE/"
+    for name in cluster build_images load_images proxy install_group wait_ready smoke; do
+        cat >"$FIXTURE/$name.bash" <<'EOS'
+#!/usr/bin/env bash
+name="$(basename "$0" .bash)"
+echo "$name $*" >>"$STUB_LOG"
+[[ "$name $*" == "$STUB_FAIL"* ]] && exit 1
+exit 0
+EOS
+        chmod +x "$FIXTURE/$name.bash"
+    done
+    export STUB_LOG="$BATS_TEST_TMPDIR/log" STUB_FAIL="none"
+    SCRIPT="$FIXTURE/run_group.bash"
+}
+
+@test "runs the steps in order for the role and removes the cluster at the end" {
+    run "$SCRIPT" --role auction
+    [ "$status" -eq 0 ]
+    [ "$(cut -d' ' -f1-3 "$STUB_LOG" | paste -sd'|' -)" = "cluster up --role|build_images --role auction|load_images --role auction|proxy --role auction|install_group --role auction|wait_ready --role auction|smoke --role auction|cluster down --role" ]
+}
+
+@test "--keep leaves the cluster up" {
+    run "$SCRIPT" --role auction --keep
+    [ "$status" -eq 0 ]
+    ! grep -q "^cluster down" "$STUB_LOG"
+}
+
+@test "a failing step stops the run, removes the cluster and is the exit code" {
+    STUB_FAIL="install_group" run "$SCRIPT" --role auction
+    [ "$status" -eq 1 ]
+    ! grep -q "^wait_ready" "$STUB_LOG"
+    grep -q "^cluster down --role auction" "$STUB_LOG"
+}
+
+@test "--keep also leaves the cluster after a failure" {
+    STUB_FAIL="smoke" run "$SCRIPT" --role auction --keep
+    [ "$status" -eq 1 ]
+    ! grep -q "^cluster down" "$STUB_LOG"
+}
+
+@test "--skip-build reuses the images that exist" {
+    run "$SCRIPT" --role auction --skip-build
+    [ "$status" -eq 0 ]
+    ! grep -q "^build_images" "$STUB_LOG"
+    grep -q "^load_images" "$STUB_LOG"
+}
+
+@test "an unknown option is a usage error before anything runs" {
+    run "$SCRIPT" --bogus
+    [ "$status" -eq 2 ]
+    [ ! -e "$STUB_LOG" ]
+}

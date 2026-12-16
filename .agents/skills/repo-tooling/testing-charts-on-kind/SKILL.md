@@ -3,7 +3,7 @@ name: testing-charts-on-kind
 description: >-
   Creates and removes the local kind cluster that the Helm chart tests of the
   lungo services run on (task kind:up, kind:build, kind:load, kind:proxy,
-  kind:install, kind:wait, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
+  kind:install, kind:wait, kind:smoke, kind:test, kind:down, kind:env, kind:list, kind:clean). Use when a chart test needs a real cluster, when a cluster of
   an earlier run is left behind, or when listing or cleaning what this clone
   created on the docker daemon.
 ---
@@ -43,10 +43,17 @@ The namespace part is cut to 20 characters with a hash when longer.
 - [ ] 5. task kind:proxy -- --role auction  (fake model container <cluster>-proxy on the cluster network, prints the settings)
 - [ ] 6. task kind:install -- --role auction (helmfile sync of the local-cluster chart, only the parts of the role)
 - [ ] 7. task kind:wait -- --role auction   (names the workloads that are not ready)
-- [ ] 8. work with kubectl against that cluster
-- [ ] 9. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig, generated values and helmfile)
-- [ ] 10. task kind:list shows what of this namespace is left; the user runs task kind:clean to remove it all
+- [ ] 8. task kind:smoke -- --role auction  (port-forwards the supervisor, asks it its first suggested prompt, needs 200 and a response)
+- [ ] 9. work with kubectl against that cluster
+- [ ] 10. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig, generated values and helmfile)
+- [ ] 11. task kind:list shows what of this namespace is left; the user runs task kind:clean to remove it all
 ```
+
+## One command
+
+`task kind:test -- --role auction` runs steps 1 to 8 and then step 10, also
+after a failure; `--keep` leaves the cluster up and `--skip-build` reuses the
+images. CI runs this per role.
 
 ## Notes
 
