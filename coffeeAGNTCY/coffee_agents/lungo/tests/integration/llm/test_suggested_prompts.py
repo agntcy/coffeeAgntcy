@@ -69,6 +69,7 @@ class TestSuggestedPrompts:
         transport = transport_config["DEFAULT_MESSAGE_TRANSPORT"]
         expectations, references = load_expectations(support.case_file(prompt))
         earlier = support.sequence_before(prompt)
+        statuses = support.statuses_for(prompt)
         client = request.getfixturevalue(group.client_fixture)
         logger.info(
             "prompt %s over %s, after %d prompt(s)",
@@ -82,7 +83,7 @@ class TestSuggestedPrompts:
         for sample in range(llm_samples):
             for before in earlier:
                 support.GROUPS[before.group].run(client, before)
-            answer = group.run(client, prompt)
+            answer = group.run(client, prompt, statuses)
             if answer.problems:
                 problems += [f"sample {sample}: {p}" for p in answer.problems]
                 continue

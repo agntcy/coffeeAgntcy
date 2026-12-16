@@ -165,6 +165,7 @@ A case file `tests/prompt_cases/<prompt id>.json` holds:
 |-----|---------|
 | `agents` | The agents to start for this prompt, as named in `AGENTS` of `tests/integration/conftest.py` (required) |
 | `after` | Ids of the prompts to send first, in order, for a sequence such as the recruiter's `seq:1..5` |
+| `statuses` | HTTP statuses that are expected outcomes, default `[200]`; a refused order answers 500 and its `detail` is the answer the case checks |
 | `required_terms`, `forbidden_terms` | Terms every answer must, or must not, contain |
 | `required_patterns` | Regular expressions that must each match, for example an amount with a unit |
 | `similarity_references`, `min_similarity` | Reference answers and the similarity floor |

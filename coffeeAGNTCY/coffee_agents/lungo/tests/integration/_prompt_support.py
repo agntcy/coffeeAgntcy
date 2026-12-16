@@ -48,11 +48,17 @@ class Group:
     transports: list  # pytest.param entries
     record_transport: str  # transport used while recording, the others skip
 
-    def run(self, client, prompt: SuggestedPrompt) -> Answer:
+    def run(
+        self, client, prompt: SuggestedPrompt, statuses: tuple[int, ...] = (200,)
+    ) -> Answer:
         response = client.post("/agent/prompt", json={"prompt": prompt.text})
-        if response.status_code != 200:
+        if response.status_code not in statuses:
             return Answer("", [f"HTTP {response.status_code}: {response.text[:200]}"])
         body = response.json()
+        if response.status_code != 200:
+            # An expected refusal: its detail is the answer the case checks.
+            detail = body.get("detail") if isinstance(body, dict) else None
+            return Answer(detail if isinstance(detail, str) else response.text)
         if "response" not in body:
             return Answer("", [f"no 'response' in the body: {response.text[:200]}"])
         return Answer(body["response"])
@@ -101,6 +107,10 @@ def covered_prompts() -> list[SuggestedPrompt]:
 
 def agents_for(prompt: SuggestedPrompt) -> list[str]:
     return load_case_meta(case_file(prompt)).agents
+
+
+def statuses_for(prompt: SuggestedPrompt) -> tuple[int, ...]:
+    return tuple(load_case_meta(case_file(prompt)).statuses)
 
 
 def sequence_before(prompt: SuggestedPrompt) -> list[SuggestedPrompt]:

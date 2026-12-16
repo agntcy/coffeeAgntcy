@@ -209,3 +209,42 @@ def test_the_fake_backend_skips_until_replay_exists():
     )
 
     assert "fake proxy" in reason
+
+
+# -- expected statuses: a refused order answers with an error status ---------------
+
+
+def test_an_expected_error_status_gives_its_detail_as_the_answer():
+    client = FakeClient(
+        status=500, body={"detail": "Identity verification failed for Brazil"}
+    )
+
+    answer = support.GROUPS["auction"].run(client, prompt(), statuses=(200, 500))
+
+    assert answer.text == "Identity verification failed for Brazil"
+    assert answer.problems == []
+
+
+def test_an_expected_status_without_a_detail_gives_the_body_text():
+    client = FakeClient(status=500, body={"message": "refused"})
+
+    answer = support.GROUPS["auction"].run(client, prompt(), statuses=(200, 500))
+
+    assert "refused" in answer.text
+    assert answer.problems == []
+
+
+def test_a_status_that_is_not_expected_is_still_a_problem():
+    answer = support.GROUPS["auction"].run(
+        FakeClient(status=502), prompt(), statuses=(200, 500)
+    )
+
+    assert any("502" in p for p in answer.problems)
+
+
+def test_the_expected_statuses_of_a_case_come_from_its_case_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    p = prompt()
+    (tmp_path / f"{p.prompt_id}.json").write_text(json.dumps({"statuses": [200, 500]}))
+
+    assert support.statuses_for(p) == (200, 500)
