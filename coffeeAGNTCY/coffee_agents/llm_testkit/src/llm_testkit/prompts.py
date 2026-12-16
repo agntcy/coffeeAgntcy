@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,8 @@ class SuggestedPrompt:
     index: int
     text: str
     description: str | None
+    # Other fields of the entry (supply chain prompts carry case and configuration).
+    extra: dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
 
     @property
     def prompt_id(self) -> str:
@@ -44,12 +47,17 @@ def prompt_id(
     return "-".join(parts)
 
 
-def _entry(raw: object, source: Path) -> tuple[str, str | None]:
+def _entry(raw: object, source: Path) -> tuple[str, str | None, dict[str, Any]]:
     if isinstance(raw, str):
-        return raw, None
+        return raw, None, {}
     if isinstance(raw, dict) and isinstance(raw.get("prompt"), str):
         description = raw.get("description")
-        return raw["prompt"], description if isinstance(description, str) else None
+        extra = {k: v for k, v in raw.items() if k not in ("prompt", "description")}
+        return (
+            raw["prompt"],
+            description if isinstance(description, str) else None,
+            extra,
+        )
     raise ValueError(f"{source}: entry without a 'prompt' text: {raw!r}")
 
 
@@ -72,9 +80,11 @@ def load_prompt_file(path: Path, project: str, group: str) -> list[SuggestedProm
         if not isinstance(items, list):
             raise ValueError(f"{path}: '{category}' is not a list")
         for index, raw in enumerate(items):
-            text, description = _entry(raw, Path(path))
+            text, description, extra = _entry(raw, Path(path))
             prompts.append(
-                SuggestedPrompt(project, group, category, index, text, description)
+                SuggestedPrompt(
+                    project, group, category, index, text, description, extra
+                )
             )
     return prompts
 

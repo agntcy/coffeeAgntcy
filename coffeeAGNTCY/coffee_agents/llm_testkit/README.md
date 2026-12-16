@@ -54,6 +54,10 @@ def test_prompt(llm_recorder, llm_samples):
 
 The loop is inside one test run so the agents start once, not once per sample. Without `--llm-record` the recorder does nothing and `llm_samples` is 1.
 
+## Case files
+
+A case file holds the expectations of one prompt (`required_terms`, `forbidden_terms`, `similarity_references`, `min_similarity`) and, for projects whose prompts need more than one agent, case metadata: `agents` (what to start) and `after` (ids of the prompts to send first, a sequence). `load_expectations` and `load_case_meta` read them, and both reject unknown keys, so a typo is an error. A prompt entry's other fields (the supply chain `case` and `configuration`) are kept in `SuggestedPrompt.extra`.
+
 ## Enabling it in a project
 
 Put the package on the pythonpath and register the `llm` marker in the project's `pyproject.toml`:

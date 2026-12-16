@@ -103,3 +103,32 @@ def test_discover_lungo_reads_every_supervisor_file():
 def test_discover_unknown_project_is_an_error():
     with pytest.raises(ValueError, match="project"):
         discover_prompts("nope", AGENTS_ROOT)
+
+
+# -- extra fields of an entry (supply chain prompts carry case and configuration) --
+
+
+def test_extra_fields_of_an_entry_are_kept(tmp_path):
+    path = write_json(tmp_path / "p.json", {"supply_chain_prompts": [
+        {"goal": "DR-1", "case": "ambiguous", "configuration": "baseline",
+         "prompt": "Deliver?", "description": "d"}]})
+
+    (prompt,) = load_prompt_file(path, project="lungo", group="supply_chain")
+
+    assert prompt.extra == {"goal": "DR-1", "case": "ambiguous", "configuration": "baseline"}
+    assert prompt.text == "Deliver?" and prompt.description == "d"
+
+
+def test_a_plain_string_entry_has_no_extra_fields(tmp_path):
+    path = write_json(tmp_path / "p.json", ["Q"])
+
+    (prompt,) = load_prompt_file(path, project="corto", group="exchange")
+
+    assert prompt.extra == {}
+
+
+def test_extra_fields_do_not_change_the_prompt_id():
+    a = SuggestedPrompt("lungo", "g", None, 0, "Q", None, {"case": "x"})
+    b = SuggestedPrompt("lungo", "g", None, 0, "Q", None, {"case": "y"})
+
+    assert a.prompt_id == b.prompt_id

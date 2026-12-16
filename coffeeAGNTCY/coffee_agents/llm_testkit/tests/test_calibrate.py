@@ -158,3 +158,45 @@ def test_the_suggested_floor_leaves_a_margin_below_the_lowest_similarity(lowest,
 
 def test_no_suggested_floor_without_a_scorer():
     assert calibrate(["a"], Expectations()).suggested_floor is None
+
+
+# -- case metadata: the agents a case needs and the prompts to run before it --
+
+from llm_testkit.calibrate import load_case_meta  # noqa: E402
+
+
+def test_case_meta_reads_agents_and_the_prompts_to_run_first(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"agents": ["brazil-farm"], "after": ["lungo-x-0-abc12345"],
+                                "required_terms": ["a"]}))
+
+    meta = load_case_meta(path)
+
+    assert meta.agents == ["brazil-farm"]
+    assert meta.after == ["lungo-x-0-abc12345"]
+
+
+def test_case_meta_defaults_to_nothing(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text("{}")
+
+    meta = load_case_meta(path)
+
+    assert meta.agents == [] and meta.after == []
+
+
+def test_expectations_loading_accepts_the_case_metadata_keys(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"agents": ["a"], "after": [], "required_terms": ["t"]}))
+
+    expectations, _ = load_expectations(path)
+
+    assert expectations.required_terms == ["t"]
+
+
+def test_case_meta_rejects_agents_that_are_not_a_list_of_names(tmp_path):
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"agents": "brazil-farm"}))
+
+    with pytest.raises(ValueError, match="agents"):
+        load_case_meta(path)

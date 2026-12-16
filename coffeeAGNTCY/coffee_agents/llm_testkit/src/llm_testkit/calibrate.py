@@ -61,16 +61,38 @@ _EXPECTATION_KEYS = {
     "min_similarity",
     "similarity_references",
 }
+# Case metadata, not expectations: which agents the case needs and which
+# prompts to send first (a sequence). See load_case_meta.
+_META_KEYS = {"agents", "after"}
+
+
+@dataclass(frozen=True)
+class CaseMeta:
+    agents: list[str] = field(default_factory=list)
+    after: list[str] = field(default_factory=list)
+
+
+def load_case_meta(path: Path) -> CaseMeta:
+    """The agents a case needs and the prompt ids to send before it."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    values = {}
+    for key in ("agents", "after"):
+        value = raw.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise ValueError(f"{path}: '{key}' must be a list of names")
+        values[key] = value
+    return CaseMeta(agents=values["agents"], after=values["after"])
 
 
 def load_expectations(path: Path) -> tuple[Expectations, list[str]]:
     """Read a case file: the expectations and the similarity references."""
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
-    unknown = sorted(set(raw) - _EXPECTATION_KEYS)
+    allowed = _EXPECTATION_KEYS | _META_KEYS
+    unknown = sorted(set(raw) - allowed)
     if unknown:
         raise ValueError(
             f"{path}: unknown key(s) {', '.join(unknown)}; "
-            f"expected only {', '.join(sorted(_EXPECTATION_KEYS))}"
+            f"expected only {', '.join(sorted(allowed))}"
         )
     expectations = Expectations(
         required_terms=raw.get("required_terms", []),
