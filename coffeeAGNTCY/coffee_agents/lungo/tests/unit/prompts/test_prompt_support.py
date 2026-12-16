@@ -683,6 +683,8 @@ def test_every_server_app_is_an_importable_module_path_of_a_supervisor():
     import importlib
 
     for group in support.GROUPS.values():
+        if not group.server_app:
+            continue  # not served to a browser (the pattern chat)
         module, _, attribute = group.server_app.partition(":")
         assert attribute == "app"
         assert importlib.util.find_spec(module) is not None, module
@@ -727,10 +729,19 @@ def test_serving_an_unknown_group_is_an_error():
 
 @pytest.mark.parametrize(
     ("group", "ready_path"),
-    [("auction", "/ready"), ("logistics", "/v1/health"), ("recruiter", "/v1/ready"), ("supply_chain", "/v1/health")],
+    [
+        ("auction", "/ready"),
+        ("logistics", "/v1/health"),
+        ("recruiter", "/v1/ready"),
+        ("supply_chain", "/v1/health"),
+    ],
 )
-def test_every_group_names_the_path_that_says_its_supervisor_is_ready(group, ready_path):
+def test_every_group_names_the_path_that_says_its_supervisor_is_ready(
+    group, ready_path
+):
     assert support.GROUPS[group].ready_path == ready_path
+
+
 # -- cases that own their prompt, streams and the pattern chat ----------------------
 
 
