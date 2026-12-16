@@ -118,6 +118,14 @@ done
                 "$key" "$(kind_image_ref "$image" "$tag" | sed 's/:[^:/]*$//')" "$tag"
         done
     done
+    # The services need a collector to export to, but only the observability
+    # roles have ClickHouse behind it: elsewhere the collector discards.
+    if [[ " $infra " != *" clickhouse "* ]]; then
+        printf 'opentelemetry-collector:\n  config:\n    exporters:\n      nop: {}\n    service:\n      pipelines:\n'
+        for signal in logs metrics traces; do
+            printf '        %s:\n          exporters: [nop]\n' "$signal"
+        done
+    fi
 } >"$VALUES_FILE"
 
 sed -e "s#^\( *- \)\./#\1$CHART_DIR/#" -e "s#chart: \.\$#chart: $CHART_DIR#" \

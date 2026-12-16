@@ -35,6 +35,21 @@ EOS
     ! grep -A1 -x "brazil-farm:" "$VALUES" | grep -q "enabled: false"
 }
 
+@test "without ClickHouse the collector discards what it receives" {
+    run "$SCRIPT" --role auction
+    [ "$status" -eq 0 ]
+    grep -q "^opentelemetry-collector:" "$VALUES"
+    [ "$(grep -c "exporters: \[nop\]" "$VALUES")" -eq 3 ]
+    ! grep -A1 -x "opentelemetry-collector:" "$VALUES" | grep -q "enabled: false"
+}
+
+@test "with ClickHouse the collector keeps its exporter" {
+    touch "$FIXTURE_REPO/.tools/kind/t1-observability.kubeconfig"
+    run "$SCRIPT" --role observability
+    [ "$status" -eq 0 ]
+    ! grep -q "nop" "$FIXTURE_REPO/.tools/kind/t1-observability.values.yaml"
+}
+
 @test "pins the images of the role to the loaded tag" {
     run "$SCRIPT" --role auction
     [ "$status" -eq 0 ]

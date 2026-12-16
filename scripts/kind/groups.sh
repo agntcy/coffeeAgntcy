@@ -34,12 +34,26 @@ kind_image_releases() {
 }
 
 # kind_role_infra <role>: the dependency keys of the umbrella chart that the
-# role installs besides the services: the transports, and for observability
-# and full the telemetry stack.
+# role installs besides the services: the transports and the OpenTelemetry
+# collector (a service without a collector to export to crashes at startup or
+# stalls for tens of seconds on every span flush, found on the logistics
+# role), and for observability and full also ClickHouse and Grafana.
 kind_role_infra() {
     case "$1" in
-        auction | logistics | recruiter | supply-chain) echo "slim nats" ;;
-        observability | full | lungo) echo "slim nats clickhouse opentelemetry-collector grafana" ;;
+        auction | logistics | recruiter | supply-chain) echo "slim nats opentelemetry-collector" ;;
+        observability | full | lungo) echo "slim nats opentelemetry-collector clickhouse grafana" ;;
+        *) return 1 ;;
+    esac
+}
+
+# kind_role_smoke <role>: "<service> <port> <supervisor directory>" of the
+# supervisor that the smoke test of the role asks one suggested prompt.
+kind_role_smoke() {
+    case "$1" in
+        auction | observability | full | lungo) echo "auction-supervisor 8000 auction" ;;
+        logistics) echo "logistics-supervisor 9090 logistics" ;;
+        recruiter) echo "recruiter-supervisor 8882 recruiter" ;;
+        supply-chain) echo "supply-chain-buyer 9095 supply_chain" ;;
         *) return 1 ;;
     esac
 }

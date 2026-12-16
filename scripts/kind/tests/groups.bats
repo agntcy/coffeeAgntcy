@@ -64,15 +64,15 @@ CHARTS="$BATS_TEST_DIRNAME/../../../coffeeAGNTCY/coffee_agents/lungo/deployment/
     [ "$status" -eq 1 ]
 }
 
-@test "the transports are the infrastructure of every service role" {
+@test "the transports and the collector are the infrastructure of every service role" {
     for role in auction logistics recruiter supply-chain; do
-        [ "$(kind_role_infra "$role")" = "slim nats" ]
+        [ "$(kind_role_infra "$role")" = "slim nats opentelemetry-collector" ]
     done
 }
 
 @test "observability and full add the telemetry stack" {
     for role in observability full lungo; do
-        [[ "$(kind_role_infra "$role")" == "slim nats clickhouse opentelemetry-collector grafana" ]]
+        [[ "$(kind_role_infra "$role")" == "slim nats opentelemetry-collector clickhouse grafana" ]]
     done
 }
 
