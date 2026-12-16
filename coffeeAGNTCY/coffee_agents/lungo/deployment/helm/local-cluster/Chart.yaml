@@ -2,7 +2,7 @@ apiVersion: v2
 name: lungo-local-cluster
 description: A Helm chart for deploying Lungo services in a local cluster
 type: application
-version: 0.9.7
+version: 0.9.8
 appVersion: "1.0"
 dependencies:
   - name: slim
@@ -26,7 +26,7 @@ dependencies:
     repository: "oci://ghcr.io/grafana/helm-charts"
     condition: grafana.enabled
   - name: auction-supervisor
-    version: "0.2.3"
+    version: "0.2.4"
     repository: "file://../auction-supervisor"
     condition: auction-supervisor.enabled
   - name: brazil-farm
@@ -34,11 +34,11 @@ dependencies:
     repository: "file://../brazil-farm"
     condition: brazil-farm.enabled
   - name: vietnam-farm
-    version: "0.3.3"
+    version: "0.3.4"
     repository: "file://../vietnam-farm"
     condition: vietnam-farm.enabled
   - name: colombia-farm
-    version: "0.4.3"
+    version: "0.4.4"
     repository: "file://../colombia-farm"
     condition: colombia-farm.enabled
   - name: weather-mcp-server
@@ -70,7 +70,7 @@ dependencies:
     repository: "file://../recruiter"
     condition: recruiter.enabled
   - name: recruiter-supervisor
-    version: "0.2.3"
+    version: "0.2.4"
     repository: "file://../recruiter-supervisor"
     condition: recruiter-supervisor.enabled
   - name: lungo-ui
