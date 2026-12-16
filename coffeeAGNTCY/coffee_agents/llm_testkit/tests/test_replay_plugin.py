@@ -121,3 +121,37 @@ def test_an_unknown_replay_mode_is_a_usage_error(pytester, monkeypatch):
 
     assert result.ret != 0
     assert "LLM_REPLAY_MODE" in result.stderr.str() + result.stdout.str()
+
+
+CONTROL_TEST = """
+import os
+
+def test_control(llm_replay_control):
+    assert llm_replay_control is not None
+    assert llm_replay_control["url"] == os.environ["LITELLM_PROXY_BASE_URL"]
+    assert llm_replay_control["key"] == os.environ["LITELLM_PROXY_API_KEY"]
+"""
+
+
+def test_a_fake_run_hands_the_proxy_control_to_a_serve_run(pytester, monkeypatch):
+    project(pytester, monkeypatch)
+    pytester.makepyfile(test_control=CONTROL_TEST)
+
+    result = pytester.runpytest("-k", "test_control", "-p", "no:cacheprovider")
+
+    result.assert_outcomes(passed=1)
+
+
+def test_a_real_run_has_no_replay_control(pytester, monkeypatch):
+    project(
+        pytester, monkeypatch,
+        LLM_TEST_BACKEND="real", LITELLM_PROXY_BASE_URL="http://real.invalid",
+        LITELLM_PROXY_API_KEY="k", LLM_MODEL="m",
+    )
+    pytester.makepyfile(
+        test_control="def test_control(llm_replay_control):\n    assert llm_replay_control is None\n"
+    )
+
+    result = pytester.runpytest("-k", "test_control", "-p", "no:cacheprovider")
+
+    result.assert_outcomes(passed=1)

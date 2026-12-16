@@ -284,5 +284,16 @@ def llm_recorder(pytestconfig: pytest.Config) -> Recorder | NullRecorder:
 
 
 @pytest.fixture(scope="session")
+def llm_replay_control(pytestconfig: pytest.Config) -> dict[str, str] | None:
+    """Where a client outside pytest (a browser test) can put a recording in
+    scope and start a new conversation: the replay proxy and its session key,
+    or None when the run does not replay."""
+    proxy = pytestconfig.stash.get(_PROXY_KEY, None)
+    if not isinstance(proxy, ReplayProxy):
+        return None
+    return {"url": proxy.url, "key": os.environ["LITELLM_PROXY_API_KEY"]}
+
+
+@pytest.fixture(scope="session")
 def llm_backend(pytestconfig: pytest.Config) -> BackendChoice:
     return pytestconfig.stash[_CHOICE_KEY]

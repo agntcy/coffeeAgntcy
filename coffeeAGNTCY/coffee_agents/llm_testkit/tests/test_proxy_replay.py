@@ -116,3 +116,52 @@ def test_sample_mode_is_seeded():
 def test_an_unknown_mode_is_refused(replay_set):
     with pytest.raises(ValueError):
         ReplayProxy(replay_set, mode="nearest")
+
+
+def two_prompt_set():
+    """Two prompts share a request but decide differently afterwards."""
+    shared = {"model": "m", "messages": [{"role": "user", "content": "shared"}]}
+    follow = {"model": "m", "messages": [{"role": "user", "content": "decide"}]}
+
+    def answer(text):
+        return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
+
+    first, second = Recording("first"), Recording("second")
+    for sample in range(3):
+        first.add(shared, answer("x"), sample)
+    first.add(follow, answer("first decision"), 0)
+    second.add(shared, answer("y"), 0)
+    second.add(follow, answer("second decision"), 0)
+    return ReplaySet([first, second]), shared, follow
+
+
+def content(text):
+    return json.loads(text)["choices"][0]["message"]["content"]
+
+
+def test_a_client_can_put_a_recording_in_scope_over_http():
+    """A browser test cannot call the recorder, so it asks the proxy itself."""
+    replay, shared, follow = two_prompt_set()
+    with ReplayProxy(replay, token="k") as proxy:
+        assert post(proxy.url, "/llm_testkit/scope", {"prompt": "second", "reset": True})[0] == 200
+
+        assert content(post(proxy.url, "/chat/completions", shared)[1]) == "y"
+        assert content(post(proxy.url, "/chat/completions", follow)[1]) == "second decision"
+
+
+def test_the_scope_is_not_forgotten_by_a_request_and_reset_starts_over():
+    replay, shared, follow = two_prompt_set()
+    with ReplayProxy(replay, token="k") as proxy:
+        post(proxy.url, "/llm_testkit/scope", {"prompt": "first", "reset": True})
+        assert content(post(proxy.url, "/chat/completions", shared)[1]) == "x"
+        post(proxy.url, "/llm_testkit/scope", {"prompt": "second", "reset": True})
+
+        assert content(post(proxy.url, "/chat/completions", shared)[1]) == "y"
+
+
+def test_the_scope_route_needs_the_session_key():
+    replay, _, _ = two_prompt_set()
+    with ReplayProxy(replay, token="k") as proxy:
+        status, _ = post(proxy.url, "/llm_testkit/scope", {"prompt": "first"}, key="wrong")
+
+        assert status == 401

@@ -32,6 +32,9 @@ from llm_testkit.replay import MODES, ReplaySession, ReplaySet, UnknownRequest
 
 DUMP_DIR_VARIABLE = "LLM_PROXY_DUMP_DIR"
 PATHS = ("/chat/completions", "/v1/chat/completions")
+# A client that cannot call the recorder (a browser test) puts a recording in
+# scope, and starts a new conversation, with a POST of {"prompt", "reset"}.
+SCOPE_PATH = "/llm_testkit/scope"
 CONTENT_CHUNK_SIZE = 24
 UPSTREAM_TIMEOUT_SECONDS = 300
 
@@ -122,7 +125,7 @@ class _Proxy:
     # -- request handling ---------------------------------------------------
 
     def _handle(self, handler: BaseHTTPRequestHandler) -> None:
-        if handler.path not in PATHS:
+        if handler.path not in PATHS + (SCOPE_PATH,):
             self._reply(handler, 404, {"error": {"message": f"no route {handler.path}"}})
             return
         length = int(handler.headers.get("content-length", 0))
@@ -133,6 +136,10 @@ class _Proxy:
             self._reply(handler, 401, {"error": {"message": "invalid proxy key"}})
             return
         request = json.loads(body or b"{}")
+        if handler.path == SCOPE_PATH:
+            self._scope(request.get("prompt"), bool(request.get("reset")))
+            self._reply(handler, 200, {})
+            return
         self._dump(request)
         status, payload = self._respond(request)
         if status != 200:
@@ -157,6 +164,9 @@ class _Proxy:
 
     def _respond(self, request: dict) -> tuple[int, dict]:
         raise NotImplementedError
+
+    def _scope(self, prompt: str | None, reset: bool) -> None:
+        """Only a replay has a scope: a recording proxy ignores the call."""
 
     @staticmethod
     def _reply(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
@@ -269,6 +279,12 @@ class ReplayProxy(_Proxy):
         """Prefer the recording of this prompt when answering."""
         with self._lock:
             self._session.scope = prompt_id
+
+    def _scope(self, prompt: str | None, reset: bool) -> None:
+        with self._lock:
+            if reset:
+                self._session.reset()
+            self._session.scope = prompt
 
     def _respond(self, request: dict) -> tuple[int, dict]:
         try:
