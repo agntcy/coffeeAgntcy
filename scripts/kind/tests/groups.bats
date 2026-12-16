@@ -63,3 +63,20 @@ CHARTS="$BATS_TEST_DIRNAME/../../../coffeeAGNTCY/coffee_agents/lungo/deployment/
     run kind_role_images nonsense
     [ "$status" -eq 1 ]
 }
+
+@test "the transports are the infrastructure of every service role" {
+    for role in auction logistics recruiter supply-chain; do
+        [ "$(kind_role_infra "$role")" = "slim nats" ]
+    done
+}
+
+@test "observability and full add the telemetry stack" {
+    for role in observability full lungo; do
+        [[ "$(kind_role_infra "$role")" == "slim nats clickhouse opentelemetry-collector grafana" ]]
+    done
+}
+
+@test "an unknown role has no infrastructure" {
+    run kind_role_infra nonsense
+    [ "$status" -eq 1 ]
+}

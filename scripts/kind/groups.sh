@@ -32,3 +32,14 @@ kind_image_releases() {
         *) echo "$1" ;;
     esac
 }
+
+# kind_role_infra <role>: the dependency keys of the umbrella chart that the
+# role installs besides the services: the transports, and for observability
+# and full the telemetry stack.
+kind_role_infra() {
+    case "$1" in
+        auction | logistics | recruiter | supply-chain) echo "slim nats" ;;
+        observability | full | lungo) echo "slim nats clickhouse opentelemetry-collector grafana" ;;
+        *) return 1 ;;
+    esac
+}
