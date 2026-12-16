@@ -263,7 +263,7 @@ tasks:
     desc: >-
       Run the whole kind test of one role and remove its cluster.
     summary: |
-      Usage:   task kind:test -- [--role R] [--keep] [--skip-build]
+      Usage:   task kind:test -- [--role R] [--keep] [--skip-build] [--remove-images]
       Example: task kind:test -- --role logistics
       Up, build, load, proxy, install, wait, smoke (and the observability check of a role with ClickHouse and Grafana), then down (also after a failure unless --keep). See scripts/kind/run_group.bash and
       .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.

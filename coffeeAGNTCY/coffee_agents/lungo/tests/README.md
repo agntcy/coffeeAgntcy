@@ -160,6 +160,10 @@ The browser (Playwright) tests of the page live in [`frontend/tests/ui`](../fron
 
 CI runs everything that needs no secret: the unit and integration tests and the prompt tests of this project against the fake proxy (`-m "not llm"`, `LLM_TEST_BACKEND=fake`, workflow `test.yaml`), the `llm_testkit` unit tests, and the UI tests of each page against the fake proxy (workflow `fe-ci.yaml`), on pull requests, on pushes to main and on tag pushes. Only the real-model runs and the recording (`task llm:record`) stay out of CI.
 
+## Chart tests on kind
+
+The Helm charts of the services are tested in a real [kind](https://kind.sigs.k8s.io) cluster, one cluster per group of services (`auction`, `logistics`, `observability`, `recruiter`, `supply-chain`, and `full` for all of them), with the replay proxy of `llm_testkit` as the model. `task kind:test -- --role auction` builds the images of the group, installs its charts, waits and asks the supervisor its first suggested prompt; `--keep` leaves the cluster up and `--remove-images` frees the host disk. `task test:ui -- lungo --cluster auction` then runs the Playwright suite of that page against the services in the cluster. The scripts, the roles and the findings behind them are in the skill [`testing-charts-on-kind`](../../../../.agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md); CI runs one job per group (workflow `kind-tests.yaml`).
+
 ## Suggested prompt tests
 
 `tests/integration/llm/test_suggested_prompts.py` reads every prompt a supervisor serves (`agents/supervisors/*/suggested_prompts.json`, never a copy) and sends the ones that have a case file through the supervisor and the agents it needs. The harness is `tests/integration/_prompt_support.py`.
