@@ -46,7 +46,8 @@ The namespace part is cut to 20 characters with a hash when longer.
 - [ ] 6. task kind:install -- --role auction (helmfile sync of the local-cluster chart, only the parts of the role)
 - [ ] 7. task kind:wait -- --role auction   (names the workloads that are not ready)
 - [ ] 8. task kind:smoke -- --role auction  (port-forwards the supervisor, asks it its first suggested prompt, needs 200 and a response)
-- [ ] 9. work with kubectl against that cluster
+- [ ] 9. UI tests on the cluster: task test:ui -- lungo --cluster auction (needs the cluster up and installed, e.g. left by task kind:test -- --role auction --keep; scripts/kind/serve.bash forwards the services and writes the ready file)
+- [ ] 9a. or work with kubectl against that cluster
 - [ ] 10. task kind:down -- --role auction   (cluster, labelled containers, network, kubeconfig, generated values and helmfile)
 - [ ] 11. task kind:list shows what of this namespace is left; the user runs task kind:clean to remove it all
 ```
@@ -54,8 +55,9 @@ The namespace part is cut to 20 characters with a hash when longer.
 ## One command
 
 `task kind:test -- --role auction` runs steps 1 to 8 and then step 10, also
-after a failure; `--keep` leaves the cluster up and `--skip-build` reuses the
-images. CI runs this per role.
+after a failure; `--keep` leaves the cluster up, `--skip-build` reuses the
+images and `--remove-images` removes the host copies once they are loaded (the
+disk of the Docker VM holds only a few roles at once). CI runs this per role.
 
 ## Notes
 
@@ -73,5 +75,8 @@ images. CI runs this per role.
   another label.
 - `kind:clean` also removes the images (they outlive `kind:down` so that the next role reuses them); it asks for confirmation and exits 2 without a terminal; only the
   user passes `--yes`. `--namespace N` cleans another namespace on purpose.
+- `kind:install` on a cluster that is up does not restart pods whose configmap
+  changed (helm does not): restart the deployments with `kubectl rollout
+  restart`, or take a new cluster.
 - Images are loaded into the nodes without a registry: a registry on the host
   cannot be reached by the daemon of Docker Desktop, which does the pushing.
