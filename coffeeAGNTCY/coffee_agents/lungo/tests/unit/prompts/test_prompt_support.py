@@ -646,3 +646,323 @@ def test_a_run_without_messages_is_a_problem():
     events = [e for e in good_run() if e["type"] != "message"]
 
     assert any("message" in p for p in run_supply_chain(StreamClient(events)).problems)
+
+
+# -- cases that own their prompt, streams and the pattern chat ----------------------
+
+
+class NdjsonResponse:
+    def __init__(self, lines, status=200, content_type="application/x-ndjson"):
+        self.status_code = status
+        self._lines = lines
+        self.headers = {"content-type": content_type}
+        self.text = "x"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return b""
+
+    def iter_lines(self):
+        return iter(self._lines)
+
+
+class NdjsonClient:
+    def __init__(self, lines, **kwargs):
+        self.lines = lines
+        self.kwargs = kwargs
+        self.requests = []
+
+    def stream(self, method, path, json):
+        self.requests.append((method, path, json))
+        return NdjsonResponse(self.lines, **self.kwargs)
+
+
+def ndjson_chunk(text):
+    return json.dumps({"response": text})
+
+
+def test_a_case_that_names_an_endpoint_streams_and_joins_the_chunks():
+    from llm_testkit.calibrate import CaseMeta
+
+    client = NdjsonClient([ndjson_chunk("brazil"), "", ndjson_chunk("colombia")])
+    meta = CaseMeta(endpoint="/agent/prompt/stream", options={"min_chunks": 2})
+
+    answer = support.GROUPS["auction"].run(client, prompt(), meta=meta)
+
+    assert client.requests == [("POST", "/agent/prompt/stream", {"prompt": "What yield?"})]
+    assert answer.text == "brazil\ncolombia"
+    assert answer.problems == []
+
+
+def test_a_stream_with_fewer_chunks_than_the_case_wants_is_a_problem():
+    from llm_testkit.calibrate import CaseMeta
+
+    meta = CaseMeta(endpoint="/s", options={"min_chunks": 3})
+
+    answer = support.GROUPS["auction"].run(NdjsonClient([ndjson_chunk("a")]), prompt(), meta=meta)
+
+    assert any("1 chunks, expected at least 3" in p for p in answer.problems)
+
+
+def test_a_case_can_check_only_the_last_chunk_of_a_stream():
+    from llm_testkit.calibrate import CaseMeta
+
+    meta = CaseMeta(endpoint="/s", options={"answer": "last"})
+    client = NdjsonClient([ndjson_chunk("working"), ndjson_chunk("successfully delivered")])
+
+    answer = support.GROUPS["logistics"].run(client, prompt(group="logistics"), meta=meta)
+
+    assert answer.text == "successfully delivered"
+
+
+def test_a_stream_chunk_without_response_is_a_problem():
+    from llm_testkit.calibrate import CaseMeta
+
+    answer = support.GROUPS["auction"].run(
+        NdjsonClient([json.dumps({"x": 1})]), prompt(), meta=CaseMeta(endpoint="/s")
+    )
+
+    assert any("without 'response'" in p for p in answer.problems)
+
+
+def test_a_stream_with_an_error_status_is_a_problem():
+    from llm_testkit.calibrate import CaseMeta
+
+    answer = support.GROUPS["auction"].run(
+        NdjsonClient([], status=502), prompt(), meta=CaseMeta(endpoint="/s")
+    )
+
+    assert any("502" in p for p in answer.problems)
+
+
+def pattern_prompt():
+    return prompt(group="patterns", text="What is the pattern?")
+
+
+def test_the_pattern_chat_posts_a_message_to_the_pattern_and_joins_the_chunks():
+    from llm_testkit.calibrate import CaseMeta
+
+    lines = [ndjson_chunk("A loop "), ndjson_chunk("of feedback."), json.dumps({"done": True})]
+    client = NdjsonClient(lines)
+    meta = CaseMeta(options={"pattern": "Feedback Loop"})
+
+    answer = support.GROUPS["patterns"].run(client, pattern_prompt(), session_id="s1", meta=meta)
+
+    method, path, body = client.requests[0]
+    assert (method, path) == ("POST", "/patterns/Feedback%20Loop/chat")
+    assert body["message"] == "What is the pattern?"
+    assert body["session_id"].startswith("session://")
+    assert answer.text == "A loop of feedback."
+    assert answer.problems == []
+
+
+def test_the_pattern_chat_session_follows_the_sample_session():
+    from llm_testkit.calibrate import CaseMeta
+
+    meta = CaseMeta(options={"pattern": "P"})
+    first, second, again = (
+        NdjsonClient([json.dumps({"done": True})]) for _ in range(3)
+    )
+
+    support.GROUPS["patterns"].run(first, pattern_prompt(), session_id="a", meta=meta)
+    support.GROUPS["patterns"].run(second, pattern_prompt(), session_id="b", meta=meta)
+    support.GROUPS["patterns"].run(again, pattern_prompt(), session_id="a", meta=meta)
+
+    ids = [c.requests[0][2]["session_id"] for c in (first, second, again)]
+    assert ids[0] == ids[2] != ids[1]
+
+
+@pytest.mark.parametrize(
+    ("lines", "content_type", "fragment"),
+    [
+        ([ndjson_chunk("x"), json.dumps({"error": "boom"}), json.dumps({"done": True})], "application/x-ndjson", "error line"),
+        ([ndjson_chunk("x")], "application/x-ndjson", "does not end with done"),
+        ([json.dumps({"done": True})], "text/plain", "content type"),
+    ],
+)
+def test_a_pattern_chat_that_is_malformed_is_a_problem(lines, content_type, fragment):
+    from llm_testkit.calibrate import CaseMeta
+
+    client = NdjsonClient(lines, content_type=content_type)
+
+    answer = support.GROUPS["patterns"].run(
+        client, pattern_prompt(), meta=CaseMeta(options={"pattern": "P"})
+    )
+
+    assert any(fragment in p for p in answer.problems)
+
+
+def test_a_case_file_that_owns_its_prompt_is_a_covered_prompt_with_the_id_of_the_file(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    monkeypatch.setattr(support, "ALL_PROMPTS", [])
+    (tmp_path / "lungo-auction-case-inventory.json").write_text(
+        json.dumps(
+            {
+                "agents": ["brazil-farm"],
+                "prompt": "What is the inventory in Brazil?",
+                "group": "auction",
+                "markers": {"open_meteo_stub": "error"},
+                "required_terms": ["brazil"],
+            }
+        )
+    )
+    (tmp_path / "lungo-auction-buyer-0-aaaaaaaa.json").write_text(
+        json.dumps({"agents": ["a"], "required_terms": ["x"]})
+    )
+
+    covered = support.covered_prompts()
+
+    assert [(p.prompt_id, p.group, p.text) for p in covered] == [
+        ("lungo-auction-case-inventory", "auction", "What is the inventory in Brazil?")
+    ]
+    assert support.agents_for(covered[0]) == ["brazil-farm"]
+    assert support.meta_for(covered[0]).markers == {"open_meteo_stub": "error"}
+
+
+def test_a_prompt_without_a_case_file_has_an_empty_meta(tmp_path, monkeypatch):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+
+    meta = support.meta_for(prompt())
+
+    assert meta.endpoint is None and meta.options == {}
+
+
+# -- the run directory of a supply chain run ---------------------------------------
+
+
+class RunDirClient(StreamClient):
+    """Leaves the run directories the test asks for while it answers."""
+
+    def __init__(self, events, runs_dir, runs):
+        super().__init__(events)
+        self.runs_dir = runs_dir
+        self.runs = runs  # {directory name: files}
+
+    def post(self, path, json):
+        for name, files in self.runs.items():
+            (self.runs_dir / name).mkdir(parents=True)
+            for file in files:
+                (self.runs_dir / name / file).write_text("{}")
+        return super().post(path, json)
+
+
+ALL_RUN_FILES = ["messages.jsonl", "record.json", "verdict.json"]
+
+
+def test_a_run_that_leaves_one_directory_with_its_files_is_good(tmp_path):
+    client = RunDirClient(good_run(), tmp_path, {"run-1": ALL_RUN_FILES})
+
+    assert run_supply_chain(client).problems == []
+
+
+def test_an_older_run_directory_is_not_counted_again(tmp_path):
+    (tmp_path / "run-0").mkdir()
+    client = RunDirClient(good_run(), tmp_path, {"run-1": ALL_RUN_FILES})
+
+    assert run_supply_chain(client).problems == []
+
+
+@pytest.mark.parametrize(
+    ("runs", "fragment"),
+    [
+        ({}, "0 new run directories"),
+        ({"a": ALL_RUN_FILES, "b": ALL_RUN_FILES}, "2 new run directories"),
+        ({"a": ["record.json"]}, "lacks messages.jsonl, verdict.json"),
+    ],
+)
+def test_a_run_without_exactly_one_complete_directory_is_a_problem(tmp_path, runs, fragment):
+    client = RunDirClient(good_run(), tmp_path, runs)
+
+    assert any(fragment in p for p in run_supply_chain(client).problems)
+
+
+def test_a_client_that_does_not_say_where_runs_go_is_not_checked_for_them():
+    assert run_supply_chain(StreamClient(good_run())).problems == []
+
+
+# -- variants ----------------------------------------------------------------------
+
+
+def test_a_variant_is_never_recorded_it_replays_the_recording_of_the_case():
+    group = support.GROUPS["auction"]
+
+    reason = support.skip_reason(group, "SLIM", recording=True, variant="stream")
+
+    assert "stream" in reason and "never recorded" in reason
+    assert support.skip_reason(group, "SLIM", recording=False, variant="stream") is None
+    assert support.skip_reason(group, "SLIM", recording=True, variant=None) is None
+
+
+def test_a_sample_sends_the_prompt_the_way_of_its_variant(tmp_path, monkeypatch):
+    from llm_testkit.calibrate import CaseMeta
+
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    one = prompt()
+    (tmp_path / f"{one.prompt_id}.json").write_text(
+        json.dumps(
+            {
+                "agents": ["a"],
+                "variants": {"stream": {"endpoint": "/agent/prompt/stream"}},
+            }
+        )
+    )
+    client = NdjsonClient([ndjson_chunk("one"), ndjson_chunk("two")])
+
+    class Recorder:
+        def begin(self, prompt_id): ...
+
+        def add_final(self, text): ...
+
+    result = support.run_sample(
+        support.GROUPS["auction"], client, one, (200,), [], Recorder(), None, "stream"
+    )
+
+    assert client.requests[0][1] == "/agent/prompt/stream"
+    assert result.answer.text == "one\ntwo"
+    assert isinstance(support.meta_for(one), CaseMeta)
+
+
+def test_a_variant_with_a_recording_of_its_own_is_recorded_under_its_own_id(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(support, "CASE_DIR", tmp_path)
+    one = prompt()
+    (tmp_path / f"{one.prompt_id}.json").write_text(
+        json.dumps(
+            {
+                "agents": ["a"],
+                "variants": {
+                    "stream": {"endpoint": "/agent/prompt/stream", "recorded": True},
+                    "batch": {"endpoint": "/b"},
+                },
+            }
+        )
+    )
+
+    assert support.unrecorded_variant(one, "stream") is None
+    assert support.unrecorded_variant(one, "batch") == "batch"
+    assert support.unrecorded_variant(one, None) is None
+    assert support.recording_id(one, "stream") == f"{one.prompt_id}-stream"
+    assert support.recording_file(one, "stream").name == f"{one.prompt_id}-stream.json"
+    assert support.recording_file(one).name == f"{one.prompt_id}.json"
+
+    begun = []
+
+    class Recorder:
+        def begin(self, prompt_id):
+            begun.append(prompt_id)
+
+        def add_final(self, text): ...
+
+    client = NdjsonClient([ndjson_chunk("x")])
+    support.run_sample(
+        support.GROUPS["auction"], client, one, (200,), [], Recorder(), None, "stream"
+    )
+    assert begun == [f"{one.prompt_id}-stream"]
