@@ -67,6 +67,10 @@ case "$1 $2" in
         ;;
     "image ls") cat "$STUB_STATE/images" 2>/dev/null ;;
     "image rm") echo "$3" >>"$STUB_STATE/removed-images" ;;
+    "logs "*)
+        [[ -e "$STUB_STATE/fail-proxy" ]] && { echo "Traceback: stub proxy crashed"; exit 0; }
+        echo "replaying 3 recorded requests (modal)"
+        ;;
     "exec "*) cat >/dev/null; exit 0 ;;
     *) echo "stub docker: unexpected: $*" >&2; exit 1 ;;
 esac

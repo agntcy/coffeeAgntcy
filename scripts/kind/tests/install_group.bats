@@ -13,7 +13,7 @@ setup() {
     cat >"$FIXTURE_REPO/.tools/bin/helmfile" <<'EOS'
 #!/usr/bin/env bash
 echo "helmfile $*" >>"$STUB_LOG"
-echo "KUBECONFIG=$KUBECONFIG LITELLM_PROXY_BASE_URL=$LITELLM_PROXY_BASE_URL LITELLM_PROXY_API_KEY=$LITELLM_PROXY_API_KEY AZURE_API_KEY=${AZURE_API_KEY-unset}" >>"$STUB_LOG"
+echo "KUBECONFIG=$KUBECONFIG LITELLM_PROXY_BASE_URL=$LITELLM_PROXY_BASE_URL LITELLM_PROXY_API_KEY=$LITELLM_PROXY_API_KEY LLM_MODEL=$LLM_MODEL AZURE_API_KEY=${AZURE_API_KEY-unset}" >>"$STUB_LOG"
 [[ -e "$STUB_FAIL" ]] && exit 1
 exit 0
 EOS
@@ -44,10 +44,10 @@ EOS
 }
 
 @test "runs helmfile with the generated helmfile, the cluster and the proxy settings" {
-    run "$SCRIPT" --role auction
+    run "$SCRIPT" --role auction --model m1
     [ "$status" -eq 0 ]
     grep -q "^helmfile --file $FIXTURE_REPO/.tools/kind/t1-auction.helmfile.yaml --kube-context kind-t1-auction sync" "$STUB_LOG"
-    grep -q "KUBECONFIG=$FIXTURE_REPO/.tools/kind/t1-auction.kubeconfig LITELLM_PROXY_BASE_URL=http://t1-auction-proxy:4000 LITELLM_PROXY_API_KEY=kind-test AZURE_API_KEY=unset" "$STUB_LOG"
+    grep -q "KUBECONFIG=$FIXTURE_REPO/.tools/kind/t1-auction.kubeconfig LITELLM_PROXY_BASE_URL=http://t1-auction-proxy:4000 LITELLM_PROXY_API_KEY=kind-test LLM_MODEL=m1 AZURE_API_KEY=unset" "$STUB_LOG"
 }
 
 @test "the generated helmfile uses absolute paths and lists the values file last" {

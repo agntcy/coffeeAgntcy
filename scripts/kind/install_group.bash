@@ -3,11 +3,12 @@
 # needs into the kind cluster of the role, with the images that
 # load_images.bash loaded and the fake model proxy as the model.
 #
-# Usage: install_group.bash [--role R] [--tag T] [--proxy-url U] [--proxy-key K]
+# Usage: install_group.bash [--role R] [--tag T] [--proxy-url U] [--proxy-key K] [--model M]
 #   --role       the role of the cluster (default lungo)
 #   --tag        the tag of the loaded images (default kind-<namespace>)
 #   --proxy-url  LITELLM_PROXY_BASE_URL of the services (default http://<cluster>-proxy:4000)
 #   --proxy-key  LITELLM_PROXY_API_KEY of the services (default kind-test)
+#   --model      LLM_MODEL of the services (default: the model of the lungo recordings)
 #
 # A values file is generated at .tools/kind/<cluster>.values.yaml: every
 # dependency of the chart that is not part of the role is disabled, and every
@@ -36,6 +37,7 @@ role="lungo"
 tag=""
 proxy_url=""
 proxy_key="kind-test"
+model=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --role)
@@ -52,6 +54,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --proxy-key)
             proxy_key="${2:-}"
+            shift 2 || true
+            ;;
+        --model)
+            model="${2:-}"
             shift 2 || true
             ;;
         *)
@@ -71,6 +77,7 @@ fi
 NAMESPACE="$(cd "$REPO_ROOT" && clone_namespace)" || exit 2
 [[ -n "$tag" ]] || tag="$(kind_image_tag "$NAMESPACE")"
 kind_names "$NAMESPACE" "$role"
+[[ -n "$model" ]] || model="$(cat "$REPO_ROOT"/coffeeAGNTCY/coffee_agents/lungo/tests/recordings/*.json 2>/dev/null | grep -o -m1 '"model": *"[^"]*"' | head -n1 | sed 's/.*: *"\(.*\)"/\1/')"
 [[ -n "$proxy_url" ]] || proxy_url="http://$KIND_CLUSTER-proxy:4000"
 
 if [[ -x "$REPO_ROOT/.tools/bin/helmfile" ]]; then
@@ -120,6 +127,7 @@ printf '      - %s\n' "$VALUES_FILE" >>"$HELMFILE_FILE"
 export KUBECONFIG="$KUBECONFIG_FILE"
 export LITELLM_PROXY_BASE_URL="$proxy_url"
 export LITELLM_PROXY_API_KEY="$proxy_key"
+export LLM_MODEL="$model"
 # The services must find no Azure settings, so that the proxy is the model.
 unset AZURE_API_BASE AZURE_API_KEY AZURE_API_VERSION
 
