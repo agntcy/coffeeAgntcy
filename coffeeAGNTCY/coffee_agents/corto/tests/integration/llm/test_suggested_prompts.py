@@ -59,6 +59,7 @@ class TestSuggestedPrompts:
         llm_recorder.begin(prompt.prompt_id)
         problems = []
         for sample in range(llm_samples):
+            llm_recorder.set_sample(sample)
             response = supervisor_client.post(
                 "/agent/prompt", json={"prompt": prompt.text}
             )
