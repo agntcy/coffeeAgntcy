@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None, wait: Callable[[], None] = _wait_for_int
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--mode", choices=MODES, default="modal")
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--log-requests", action="store_true", help="print each request with its status")
     parser.add_argument("--token", help="the API key to accept (default: a random one)")
     args = parser.parse_args(argv)
 
@@ -46,6 +47,8 @@ def main(argv: list[str] | None = None, wait: Callable[[], None] = _wait_for_int
     with ReplayProxy(
         replay, mode=args.mode, seed=args.seed, host=args.host, port=args.port, token=token
     ) as proxy:
+        if args.log_requests:
+            proxy.access_log = lambda line: print(line, flush=True)
         print(f"replaying {len(replay)} recorded requests ({args.mode})", flush=True)
         print(f"export LITELLM_PROXY_BASE_URL={proxy.url}", flush=True)
         print(f"export LITELLM_PROXY_API_KEY={token}", flush=True)

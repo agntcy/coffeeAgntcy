@@ -90,6 +90,7 @@ class _Proxy:
         so a proxy that is reachable from outside the loopback never answers
         (or forwards, in record mode) for a stranger."""
         self._token = token
+        self.access_log: Callable[[str], None] | None = None
         self.bound_host = host
         proxy = self
 
@@ -97,8 +98,9 @@ class _Proxy:
             def do_POST(self) -> None:  # noqa: N802 - http.server API
                 proxy._handle(self)
 
-            def log_message(self, *args) -> None:
-                pass
+            def log_message(self, format: str, *args) -> None:  # noqa: A002
+                if proxy.access_log is not None:
+                    proxy.access_log(f"{self.address_string()} {format % args}")
 
         self._server = ThreadingHTTPServer((host, port), Handler)
         self._server.daemon_threads = True
