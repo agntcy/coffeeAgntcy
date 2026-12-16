@@ -32,7 +32,7 @@ setup() {
     [[ "$line" == *"$FIXTURE_REPO/coffeeAGNTCY/coffee_agents/lungo/tests/recordings:/recordings:ro"* ]]
     [[ "$line" == *"$FIXTURE_REPO/coffeeAGNTCY/coffee_agents/llm_testkit/src:/testkit:ro"* ]]
     [[ "$line" == *"astral/uv:0.12.23-python3.13-trixie-slim@sha256:a6aeb5c1"* ]]
-    [[ "$line" == *"--host 0.0.0.0 --port 4000 --token abc"* ]]
+    [[ "$line" == *"--host 0.0.0.0 --port 4000 --token abc --log-requests"* ]]
 }
 
 @test "prints the settings the services need" {

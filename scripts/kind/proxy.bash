@@ -78,7 +78,7 @@ if ! "$DOCKER" run -d --name "$PROXY_CONTAINER" --network "$KIND_NETWORK" \
     -v "$AGENTS_DIR/lungo/tests/recordings:/recordings:ro" \
     -v "$AGENTS_DIR/llm_testkit/src:/testkit:ro" \
     -e PYTHONPATH=/testkit --entrypoint python \
-    "$image" -m llm_testkit.proxy_cli /recordings --host 0.0.0.0 --port "$PROXY_PORT" --token "$token" >/dev/null; then
+    "$image" -m llm_testkit.proxy_cli /recordings --host 0.0.0.0 --port "$PROXY_PORT" --token "$token" --log-requests >/dev/null; then
     echo "error: starting $PROXY_CONTAINER failed" >&2
     exit 1
 fi
