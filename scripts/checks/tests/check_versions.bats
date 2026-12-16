@@ -107,6 +107,7 @@ build_passing() {
     cat >"$REPO/scripts/lib/versions.sh" <<EOF
 NODE_VERSION="$PIN"
 UV_VERSION="8.8.8"
+DIRCTL_VERSION="v1.8.0"
 HELM_VERSION="v4.3.0"
 HELMFILE_VERSION="1.9.0"
 KIND_VERSION="v0.33.0"

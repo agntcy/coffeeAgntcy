@@ -78,7 +78,7 @@ The dir-mcp image works the same way for `DIR_MCP_VERSION`. The same sync writes
 
 ## Cluster tools
 
-`KIND_VERSION`, `KUBECTL_VERSION` (both with their leading `v`, as in the download URLs) and `HELMFILE_VERSION` pin the tools of the kind cluster tests of the Helm charts. Only the full setup installs them, each with a stamp in `.tools/stamps/`. No other file carries a copy of them.
+`DIRCTL_VERSION`, `KIND_VERSION`, `KUBECTL_VERSION` (all with their leading `v`, as in the download URLs) and `HELMFILE_VERSION` pin the tools of the kind cluster tests of the Helm charts. Only the full setup installs them, each with a stamp in `.tools/stamps/`. No other file carries a copy of them.
 
 ## Helm CI
 

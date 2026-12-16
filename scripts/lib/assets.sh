@@ -16,7 +16,7 @@
 SUPPORTED_PLATFORMS=(darwin-amd64 darwin-arm64 linux-amd64 linux-arm64)
 
 # Tools with a directly downloaded archive, alphabetical.
-ASSET_TOOLS=(actionlint bats dir-mcp helm helmfile kind kubectl node shellcheck shfmt task uv)
+ASSET_TOOLS=(actionlint bats dir-mcp dirctl helm helmfile kind kubectl node shellcheck shfmt task uv)
 
 # asset_url <tool> <os> <arch>
 asset_url() {
@@ -50,6 +50,7 @@ asset_url() {
         actionlint) echo "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_${os}_${arch}.tar.gz" ;;
         bats) echo "https://github.com/bats-core/bats-core/archive/refs/tags/v${BATS_VERSION}.tar.gz" ;;
         dir-mcp) echo "https://github.com/agntcy/dir-mcp/releases/download/v${DIR_MCP_VERSION}/mcp-server-${os}-${arch}" ;;
+        dirctl) echo "https://github.com/agntcy/dir/releases/download/${DIRCTL_VERSION}/dirctl-${os}-${arch}" ;;
         helm) echo "https://get.helm.sh/helm-${HELM_VERSION}-${os}-${arch}.tar.gz" ;;
         helmfile) echo "https://github.com/helmfile/helmfile/releases/download/v${HELMFILE_VERSION}/helmfile_${HELMFILE_VERSION}_${os}_${arch}.tar.gz" ;;
         kind) echo "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-${os}-${arch}" ;;

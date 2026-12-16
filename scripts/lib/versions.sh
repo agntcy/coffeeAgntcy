@@ -15,6 +15,8 @@
 ACTIONLINT_VERSION="1.7.12"
 # renovate: datasource=github-releases depName=bats-core/bats-core extractVersion=^v(?<version>.*)$
 BATS_VERSION="1.14.0" # bats-core git tag, installed from its own source tarball - not the npm "bats" package version
+# renovate: datasource=github-releases depName=agntcy/dir
+DIRCTL_VERSION="v1.8.0"
 # renovate: datasource=github-releases depName=agntcy/dir-mcp versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.*)$
 DIR_MCP_VERSION="1.3.9"
 # renovate: datasource=github-releases depName=helm/helm

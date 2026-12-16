@@ -80,7 +80,8 @@ build_fixture_assets() {
     # setup records the installed version, there is nothing to compare).
     printf '#!/usr/bin/env bash\necho "kind fixture"\n' >"$ASSETS/kind"
     printf '#!/usr/bin/env bash\necho "kubectl fixture"\n' >"$ASSETS/kubectl"
-    chmod +x "$ASSETS/kind" "$ASSETS/kubectl"
+    printf '#!/usr/bin/env bash\necho "dirctl fixture"\n' >"$ASSETS/dirctl"
+    chmod +x "$ASSETS/kind" "$ASSETS/kubectl" "$ASSETS/dirctl"
     # helmfile: tar.gz with the helmfile binary at its root.
     mkdir -p "$ASSETS/helmfile-src"
     printf '#!/usr/bin/env bash\necho "helmfile fixture"\n' >"$ASSETS/helmfile-src/helmfile"
@@ -168,10 +169,10 @@ write_fixture_checksums() {
     arch="$(detect_arch_gnu)"
     local file tool
     : >"$FIXTURE_ROOT/scripts/lib/checksums.txt"
-    for tool in actionlint bats dir-mcp helm helmfile kind kubectl node shellcheck shfmt task uv; do
+    for tool in actionlint bats dir-mcp dirctl helm helmfile kind kubectl node shellcheck shfmt task uv; do
         case "$tool" in
             bats) file="$ASSETS/bats-core.tar.gz" ;;
-            dir-mcp | kind | kubectl) file="$ASSETS/$tool" ;;
+            dir-mcp | dirctl | kind | kubectl) file="$ASSETS/$tool" ;;
             shfmt) file="$ASSETS/shfmt" ;;
             *) file="$ASSETS/$tool.tar.gz" ;;
         esac
@@ -197,6 +198,7 @@ case \"\$url\" in
     *actionlint*) cat '$ASSETS/actionlint.tar.gz' ;;
     *shellcheck*) cat '$ASSETS/shellcheck.tar.gz' ;;
     *agntcy/dir-mcp*) cat '$ASSETS/dir-mcp' ;;
+    *agntcy/dir/releases*) cat '$ASSETS/dirctl' ;;
     *mvdan/sh*) cat '$ASSETS/shfmt' ;;
     *astral-sh/uv*) cat '$ASSETS/uv.tar.gz' ;;
     *get.helm.sh*) cat '$ASSETS/helm.tar.gz' ;;
@@ -238,8 +240,9 @@ seed_all_installed_except() {
     [[ "$skip" == *" cluster-tools "* ]] || {
         mkdir -p "$FIXTURE_ROOT/.tools/stamps"
         local cluster_tool version
-        for cluster_tool in helmfile kind kubectl; do
+        for cluster_tool in dirctl helmfile kind kubectl; do
             case "$cluster_tool" in
+                dirctl) version="$DIRCTL_VERSION" ;;
                 helmfile) version="$HELMFILE_VERSION" ;;
                 kind) version="$KIND_VERSION" ;;
                 kubectl) version="$KUBECTL_VERSION" ;;
@@ -317,6 +320,9 @@ seed_all_installed_except() {
     cmp "$ASSETS/dir-mcp" "$FIXTURE_ROOT/.tools/bin/dir-mcp"
     [ "$(cat "$FIXTURE_ROOT/.tools/stamps/dir-mcp")" = "$DIR_MCP_VERSION" ]
 
+    [ -x "$FIXTURE_ROOT/.tools/bin/dirctl" ]
+    cmp "$ASSETS/dirctl" "$FIXTURE_ROOT/.tools/bin/dirctl"
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/dirctl")" = "$DIRCTL_VERSION" ]
     [ -x "$FIXTURE_ROOT/.tools/bin/kind" ]
     [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kind")" = "$KIND_VERSION" ]
     [ -x "$FIXTURE_ROOT/.tools/bin/kubectl" ]
@@ -501,14 +507,16 @@ seed_all_installed_except() {
     run "$FIXTURE_ROOT/scripts/setup.sh"
     [ "$status" -eq 0 ]
 
+    [[ "$output" == *"dirctl: already installed"* ]]
     [[ "$output" == *"kind: already installed"* ]]
     [[ "$output" == *"kubectl: already installed"* ]]
     [[ "$output" == *"helmfile: already installed"* ]]
-    ! grep -qE "kubernetes-sigs/kind|dl.k8s.io|helmfile/helmfile" "$CURL_LOG"
+    ! grep -qE "agntcy/dir/releases|kubernetes-sigs/kind|dl.k8s.io|helmfile/helmfile" "$CURL_LOG"
 }
 
 @test "a stamp naming another version reinstalls the cluster tools" {
     seed_all_installed_except
+    printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/dirctl"
     printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/kind"
     printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/kubectl"
     printf '0.0.1\n' >"$FIXTURE_ROOT/.tools/stamps/helmfile"
@@ -516,9 +524,11 @@ seed_all_installed_except() {
     run "$FIXTURE_ROOT/scripts/setup.sh"
     [ "$status" -eq 0 ]
 
+    [[ "$output" == *"dirctl: installing $DIRCTL_VERSION"* ]]
     [[ "$output" == *"kind: installing $KIND_VERSION"* ]]
     [[ "$output" == *"kubectl: installing $KUBECTL_VERSION"* ]]
     [[ "$output" == *"helmfile: installing $HELMFILE_VERSION"* ]]
+    [ "$(cat "$FIXTURE_ROOT/.tools/stamps/dirctl")" = "$DIRCTL_VERSION" ]
     [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kind")" = "$KIND_VERSION" ]
     [ "$(cat "$FIXTURE_ROOT/.tools/stamps/kubectl")" = "$KUBECTL_VERSION" ]
     [ "$(cat "$FIXTURE_ROOT/.tools/stamps/helmfile")" = "$HELMFILE_VERSION" ]
@@ -539,7 +549,7 @@ seed_all_installed_except() {
     run "$FIXTURE_ROOT/scripts/setup.sh" --lint-only
     [ "$status" -eq 0 ]
 
-    [[ "$output" == *"kind/kubectl/helmfile: skipped (--lint-only)"* ]]
+    [[ "$output" == *"dirctl/helmfile/kind/kubectl: skipped (--lint-only)"* ]]
     [ ! -e "$FIXTURE_ROOT/.tools/bin/kind" ]
-    ! grep -qE "kubernetes-sigs/kind|dl.k8s.io|helmfile/helmfile" "$CURL_LOG"
+    ! grep -qE "agntcy/dir/releases|kubernetes-sigs/kind|dl.k8s.io|helmfile/helmfile" "$CURL_LOG"
 }

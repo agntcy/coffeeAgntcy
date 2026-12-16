@@ -164,16 +164,18 @@ else
     echo "dir-mcp: skipped (--lint-only)"
 fi
 
-# kind, kubectl and helmfile run the kind cluster tests of the Helm charts
+# dirctl, kind, kubectl and helmfile run the kind cluster tests of the Helm charts
 # (see .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md), which no
-# lint-only CI job needs, so only the full setup installs them. kind and
-# kubectl are single raw binaries, helmfile is a tar.gz with the binary at
+# lint-only CI job needs, so only the full setup installs them. dirctl (it
+# publishes the records of the Directory), kind and kubectl are single raw
+# binaries, helmfile is a tar.gz with the binary at
 # its root. Their version output differs per tool and release, so, like
 # dir-mcp, a stamp (.tools/stamps/<tool>, written only after a successful
 # install) records the installed version instead of comparing output.
 if [ "$LINT_ONLY" -eq 0 ]; then
-    for cluster_tool in helmfile kind kubectl; do
+    for cluster_tool in dirctl helmfile kind kubectl; do
         case "$cluster_tool" in
+            dirctl) cluster_tool_version="$DIRCTL_VERSION" ;;
             helmfile) cluster_tool_version="$HELMFILE_VERSION" ;;
             kind) cluster_tool_version="$KIND_VERSION" ;;
             kubectl) cluster_tool_version="$KUBECTL_VERSION" ;;
@@ -197,7 +199,7 @@ if [ "$LINT_ONLY" -eq 0 ]; then
         fi
     done
 else
-    echo "kind/kubectl/helmfile: skipped (--lint-only)"
+    echo "dirctl/helmfile/kind/kubectl: skipped (--lint-only)"
 fi
 
 # uv ships as a tar.gz holding uv-<triple>/uv (plus uvx). Installed
