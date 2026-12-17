@@ -56,6 +56,10 @@ jobs:
       # The prompt tests replay their recordings through the fake model proxy:
       # no model, no credentials, never the real model in CI.
       LLM_TEST_BACKEND: fake
+      # A prompt test that runs a service in Docker (the lungo recruiter) has
+      # the container reach the proxy at host.docker.internal, so the proxy
+      # must listen beyond loopback. It still requires a per-session key.
+      LLM_PROXY_BIND_HOST: 0.0.0.0
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
