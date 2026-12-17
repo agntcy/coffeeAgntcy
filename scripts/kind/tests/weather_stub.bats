@@ -27,7 +27,8 @@ setup() {
     run "$SCRIPT" --role auction
     line="$(grep '^docker run -d' "$STUB_STATE/calls.log")"
     [[ "$line" == *"$HELPERS/open_meteo_stub.py:/stub/open_meteo_stub.py:ro"* ]]
-    [[ "$line" == *"astral/uv:0.12.23-python3.13-trixie-slim@sha256:a6aeb5c1"* ]]
+    read -r uv_version uv_digest < <(grep -v '^#' "$FIXTURE_REPO/scripts/lib/uv-image.txt" | tail -n1)
+    [[ "$line" == *"astral/uv:${uv_version}-python3.13-trixie-slim@${uv_digest}"* ]]
     [[ "$line" == *"/stub/open_meteo_stub.py --host 0.0.0.0 --port 8080"* ]]
 }
 
