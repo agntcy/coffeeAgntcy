@@ -1,5 +1,6 @@
 services:
   dir-api-server:
+    # managed by task versions:sync
     image: ghcr.io/agntcy/dir-apiserver:v1.8.0@sha256:6b49d53c22e049b16d25d588b1f022c92cf573872f19ae55636d52252eb5522e
     env_file:
       - path: ./configs/dir/apiserver.env

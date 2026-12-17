@@ -98,7 +98,7 @@ if ! command -v dirctl &>/dev/null; then
     echo "    brew install dirctl"
     echo ""
     echo "  From Release Binaries:"
-    echo "    curl -L https://github.com/agntcy/dir/releases/latest/download/dirctl-darwin-arm64 -o dirctl"
+    echo "    curl -L https://github.com/agntcy/dir/releases/download/v1.8.0/dirctl-darwin-arm64 -o dirctl"
     echo "    chmod +x dirctl"
     echo "    sudo mv dirctl /usr/local/bin/"
     echo ""

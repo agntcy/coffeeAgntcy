@@ -78,6 +78,16 @@ The same check covers the other pins. The map of every pin is [docs/tool-version
   exempt. `DIR_MCP_VERSION` is a plain `<major>.<minor>.<patch>` version:
   the sync refuses a `-mcp.<build>` suffix before it writes any file, and a
   `DIR_MCP_VERSION` literal in any other Dockerfile fails the check.
+- `DIRCTL_VERSION` (`v<major>.<minor>.<patch>`) is one agntcy/dir release:
+  the `dir-ctl` `FROM` line, the `dir-apiserver` compose `image:` lines
+  (tag and digest, records `scripts/lib/dir-ctl-image.txt` and
+  `scripts/lib/dir-apiserver-image.txt`), the recruiter test constant, the
+  Directory version strings the lungo UI shows, the `push_oasf_records.sh`
+  download hint and the Directory version in two docs are copies written by
+  `task versions:sync`. Each `apiserver.env` is generated from the upstream
+  file `scripts/lib/dir-apiserver-upstream.env` plus the overlay
+  `apiserver.overrides.env` next to it: edit the overlay, never the
+  generated file.
 - Helm CI
   ([`.github/workflows/helm-package-reusable.yaml`](../../../.github/workflows/helm-package-reusable.yaml))
   sources `HELM_VERSION` and passes it without the leading `v`. Only the
