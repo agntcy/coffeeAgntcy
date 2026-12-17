@@ -14,6 +14,13 @@ echo "kubectl $*" >>"$STUB_LOG"
 if [[ "$*" == *port-forward* ]]; then
     echo $$ >"$STUB_PID"
     echo "Forwarding from 127.0.0.1:41234 -> 9090"
+    # kubectl ends a port-forward when the first connection finds nothing
+    # listening in the pod.
+    if [[ -e "$STUB_DIE_ONCE" ]]; then
+        rm "$STUB_DIE_ONCE"
+        echo 'error: lost connection to pod'
+        exit 1
+    fi
     exec sleep 60
 fi
 EOS
@@ -37,7 +44,7 @@ case "$*" in
 esac
 EOS
     chmod +x "$FIXTURE_REPO/.tools/bin/"*
-    export STUB_LOG="$BATS_TEST_TMPDIR/log" STUB_FAIL="$BATS_TEST_TMPDIR/fail" STUB_NOHEALTH="$BATS_TEST_TMPDIR/nohealth" STUB_PID="$BATS_TEST_TMPDIR/pid" STUB_INIT="$BATS_TEST_TMPDIR/init"
+    export STUB_LOG="$BATS_TEST_TMPDIR/log" STUB_FAIL="$BATS_TEST_TMPDIR/fail" STUB_NOHEALTH="$BATS_TEST_TMPDIR/nohealth" STUB_PID="$BATS_TEST_TMPDIR/pid" STUB_INIT="$BATS_TEST_TMPDIR/init" STUB_DIE_ONCE="$BATS_TEST_TMPDIR/die-once"
     export CLONE_NAMESPACE=t1
     touch "$FIXTURE_REPO/.tools/kind/t1-logistics.kubeconfig"
     SCRIPT="$FIXTURE_REPO/scripts/kind/smoke.bash"
@@ -48,6 +55,14 @@ EOS
     [ "$status" -eq 0 ]
     grep -q "^kubectl --kubeconfig $FIXTURE_REPO/.tools/kind/t1-logistics.kubeconfig port-forward svc/logistics-supervisor :9090" "$STUB_LOG"
     grep "/agent/prompt" "$STUB_LOG" | grep -q '"prompt": "order 500 lbs"'
+    [[ "$output" == *"answered"* ]]
+}
+
+@test "starts the port-forward again when kubectl ended it before the service listened" {
+    touch "$STUB_DIE_ONCE"
+    run "$SCRIPT" --role logistics --health-timeout 10
+    [ "$status" -eq 0 ]
+    [ "$(grep -c 'port-forward svc/logistics-supervisor' "$STUB_LOG")" -eq 2 ]
     [[ "$output" == *"answered"* ]]
 }
 

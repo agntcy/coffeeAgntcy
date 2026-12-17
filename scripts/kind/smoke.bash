@@ -98,25 +98,42 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$KUBECTL" --kubeconfig "$KUBECONFIG_FILE" port-forward "svc/$service" ":$port" >"$work/forward.log" 2>&1 &
-forward_pid=$!
+# start_forward: forwards the service to a free local port. Sets forward_pid
+# and base. kubectl ends a forward as soon as one connection finds nothing
+# listening in the pod ("lost connection to pod"), which happens when the
+# first request comes before the supervisor serves, so ensure_forward starts
+# it again whenever it has ended.
+start_forward() {
+    [[ -n "$forward_pid" ]] && kill "$forward_pid" 2>/dev/null
+    "$KUBECTL" --kubeconfig "$KUBECONFIG_FILE" port-forward "svc/$service" ":$port" >"$work/forward.log" 2>&1 &
+    forward_pid=$!
+    local_port=""
+    for _ in $(seq 1 30); do
+        local_port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) ->.*/\1/p' "$work/forward.log" | head -n1)"
+        [[ -n "$local_port" ]] && break
+        sleep 1
+    done
+    if [[ -z "$local_port" ]]; then
+        echo "error: port-forward to $service failed:" >&2
+        cat "$work/forward.log" >&2
+        exit 1
+    fi
+    base="http://127.0.0.1:$local_port"
+}
 
-local_port=""
-for _ in $(seq 1 30); do
-    local_port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) ->.*/\1/p' "$work/forward.log" | head -n1)"
-    [[ -n "$local_port" ]] && break
-    sleep 1
-done
-if [[ -z "$local_port" ]]; then
-    echo "error: port-forward to $service failed:" >&2
-    cat "$work/forward.log" >&2
-    exit 1
-fi
+ensure_forward() {
+    if ! kill -0 "$forward_pid" 2>/dev/null; then
+        echo "port-forward to $service ended, starting it again" >&2
+        start_forward
+    fi
+}
 
-base="http://127.0.0.1:$local_port"
+base=""
+start_forward
 healthy=0
 deadline=$((SECONDS + health_timeout))
 while [[ $SECONDS -lt $deadline ]]; do
+    ensure_forward
     if [[ "$("$CURL" -s -o /dev/null -w '%{http_code}' --max-time 5 "$base/health" 2>/dev/null)" == "200" ]]; then
         healthy=1
         break
@@ -140,6 +157,7 @@ body="$(python3 -I -c 'import json, sys; print(json.dumps({"prompt": sys.argv[1]
 # prompts with 503 "Service initializing": ask again for as long as health took.
 deadline=$((SECONDS + health_timeout))
 while :; do
+    ensure_forward
     code="$("$CURL" -s -o "$work/answer.json" -w '%{http_code}' --max-time "$prompt_timeout" \
         -X POST -H 'content-type: application/json' -d "$body" "$base/agent/prompt")"
     [[ "$code" == "503" && $SECONDS -lt $deadline ]] || break
