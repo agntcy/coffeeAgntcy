@@ -159,6 +159,8 @@ jobs:
       project_dir: coffeeAGNTCY/coffee_agents/lungo
       project_name: lungo
       test_paths: tests -m "not llm"
+      # The recruiter prompt tests publish the farm records with dirctl.
+      install_tools: true
       pip_overrides: ${{ inputs.pip_overrides }}
       pip_constraints: ${{ inputs.pip_constraints }}
       docker_overrides: ${{ inputs.docker_overrides }}

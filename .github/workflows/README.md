@@ -137,6 +137,7 @@ Runs `pytest` via `uv` for a single project directory and explicit path list, wi
 | `test_paths` | Space-separated pytest directory arguments and flags, e.g. `tests -m "not llm"` (required) |
 | `project_name` | Short project name (`corto`, `lungo`, `recruiter`) that selects `<project>:`-prefixed override lines (required) |
 | `install_args` | Arguments of `uv sync`, default `--extra dev`; empty for a project with no extras (`llm_testkit`) |
+| `install_tools` | Run `scripts/setup.sh` and put `.tools/bin` on `PATH` before the tests, for tests that need a pinned tool such as `dirctl` (default `false`; the lungo job sets it) |
 | `pip_overrides` | PEP 508 specs (one per line) forced into the lock |
 | `pip_constraints` | Constraint lines applied during resolution |
 | `docker_overrides` | Lines `service=image[:tag]` to patch docker-compose service images |

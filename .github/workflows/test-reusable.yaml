@@ -20,6 +20,11 @@ on:
         required: false
         type: string
         default: '--extra dev'
+      install_tools:
+        description: 'Install the pinned repository tools of scripts/setup.sh (dirctl among them) and put them on PATH, for tests that publish records to the Directory.'
+        required: false
+        type: boolean
+        default: false
       pip_overrides:
         description: 'One-per-line PEP 508 specs to force (applied only if declared; a <project>: prefix scopes a line).'
         required: false
@@ -94,6 +99,13 @@ jobs:
           docker_overrides: ${{ inputs.docker_overrides }}
           # The recruiter project has no root docker-compose.yaml; corto and lungo must fail loudly.
           allow_missing_compose: ${{ inputs.project_name == 'recruiter' }}
+
+      - name: Install the pinned repository tools
+        if: inputs.install_tools
+        working-directory: ${{ github.workspace }}
+        run: |
+          ./scripts/setup.sh
+          echo "${GITHUB_WORKSPACE}/.tools/bin" >> "$GITHUB_PATH"
 
       - name: Resolve and install
         run: uv sync ${{ inputs.install_args }}
