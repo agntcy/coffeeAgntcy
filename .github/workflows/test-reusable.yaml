@@ -60,6 +60,9 @@ jobs:
       # the container reach the proxy at host.docker.internal, so the proxy
       # must listen beyond loopback. It still requires a per-session key.
       LLM_PROXY_BIND_HOST: 0.0.0.0
+      # A request without a recording prints as the replay normalized it, to
+      # compare it with the request of the machine that recorded.
+      LLM_REPLAY_SHOW_REQUEST: '1'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
