@@ -13,7 +13,8 @@ setup() {
 echo "kubectl $*" >>"$STUB_LOG"
 if [[ "$*" == *port-forward* ]]; then
     echo $$ >"$STUB_PID"
-    echo "Forwarding from 127.0.0.1:41234 -> 9090"
+    # Every forward listens on a port of its own, as kubectl picks a free one.
+    echo "Forwarding from 127.0.0.1:$((41233 + $(grep -c port-forward "$STUB_LOG"))) -> 9090"
     # kubectl ends a port-forward when the first connection finds nothing
     # listening in the pod.
     if [[ -e "$STUB_DIE_ONCE" ]]; then
@@ -66,6 +67,15 @@ EOS
     [[ "$output" == *"answered"* ]]
 }
 
+@test "asks the restarted port-forward, not the one that ended" {
+    touch "$STUB_DIE_ONCE"
+    run "$SCRIPT" --role logistics --health-timeout 10
+    [ "$status" -eq 0 ]
+    grep -q "port-forward to logistics-supervisor: http://127.0.0.1:41235" <<<"$output"
+    [ "$(grep -c 'curl .*127.0.0.1:41234' "$STUB_LOG")" -le 1 ]
+    grep -q 'curl .*127.0.0.1:41235/agent/prompt' "$STUB_LOG"
+}
+
 @test "stops the port-forward when it is done" {
     run "$SCRIPT" --role logistics --health-timeout 3
     [ "$status" -eq 0 ]
@@ -83,6 +93,7 @@ EOS
     [[ "$output" == *"port-forward log:"* ]]
     [[ "$output" == *"Forwarding from 127.0.0.1:"* ]]
     [[ "$output" == *"last request:"* ]]
+    [[ "$output" == *"last health status:"* ]]
 }
 
 @test "a prompt that is not answered with 200 is an error" {

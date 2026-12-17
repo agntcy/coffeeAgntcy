@@ -92,6 +92,8 @@ for items in data.values():
 
 work="$(mktemp -d)"
 forward_pid=""
+forward_log=""
+forward_count=0
 cleanup() {
     [[ -n "$forward_pid" ]] && kill "$forward_pid" 2>/dev/null
     rm -rf "$work"
@@ -105,36 +107,46 @@ trap cleanup EXIT
 # it again whenever it has ended.
 start_forward() {
     [[ -n "$forward_pid" ]] && kill "$forward_pid" 2>/dev/null
-    "$KUBECTL" --kubeconfig "$KUBECONFIG_FILE" port-forward "svc/$service" ":$port" >"$work/forward.log" 2>&1 &
+    # Each forward writes its own log: reading the port from a log that a
+    # restarted forward truncates races with that truncation and can return
+    # the port of the forward that just ended.
+    forward_count=$((forward_count + 1))
+    forward_log="$work/forward.$forward_count.log"
+    "$KUBECTL" --kubeconfig "$KUBECONFIG_FILE" port-forward "svc/$service" ":$port" >"$forward_log" 2>&1 &
     forward_pid=$!
     local_port=""
     for _ in $(seq 1 30); do
-        local_port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) ->.*/\1/p' "$work/forward.log" | head -n1)"
+        local_port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) ->.*/\1/p' "$forward_log" | head -n1)"
         [[ -n "$local_port" ]] && break
         sleep 1
     done
     if [[ -z "$local_port" ]]; then
         echo "error: port-forward to $service failed:" >&2
-        cat "$work/forward.log" >&2
+        cat "$forward_log" >&2
         exit 1
     fi
     base="http://127.0.0.1:$local_port"
 }
 
 ensure_forward() {
-    if ! kill -0 "$forward_pid" 2>/dev/null; then
+    # A forward that kubectl has ended says so in its log, even before bash
+    # has noticed the exit.
+    if ! kill -0 "$forward_pid" 2>/dev/null || grep -q 'lost connection to pod' "$forward_log"; then
         echo "port-forward to $service ended, starting it again" >&2
         start_forward
+        echo "port-forward to $service: $base" >&2
     fi
 }
 
 base=""
 start_forward
 healthy=0
+health_code=""
 deadline=$((SECONDS + health_timeout))
 while [[ $SECONDS -lt $deadline ]]; do
     ensure_forward
-    if [[ "$("$CURL" -s -o /dev/null -w '%{http_code}' --max-time 5 "$base/health" 2>/dev/null)" == "200" ]]; then
+    health_code="$("$CURL" -s -o /dev/null -w '%{http_code}' --max-time 5 "$base/health" 2>/dev/null)"
+    if [[ "$health_code" == "200" ]]; then
         healthy=1
         break
     fi
@@ -145,8 +157,9 @@ if [[ "$healthy" -ne 1 ]]; then
     # Show what a run on a CI runner needs to tell a dead port-forward from a
     # service that does not answer: the forward's own log, and one more
     # request with its verbose output.
+    echo "last health status: ${health_code:-none}, forwarding $base" >&2
     echo "port-forward log:" >&2
-    cat "$work/forward.log" >&2
+    cat "$forward_log" >&2
     echo "last request:" >&2
     "$CURL" -sS -v -o /dev/null --max-time 5 "$base/health" 2>&1 | sed 's/^/  /' >&2 || true
     exit 1
