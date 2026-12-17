@@ -363,3 +363,20 @@ def test_without_a_scope_the_samples_of_two_recordings_stay_apart():
         got = serve(replay, session, shared, follow)
         assert got in (["x", "first decision"], ["y", "second decision"])
         assert got[0] == "y"  # the answer given in more samples wins
+
+
+def test_an_unknown_request_shows_its_normalized_form_when_asked(monkeypatch):
+    recorded = request("same question")
+    changed = {**recorded, "messages": [{"role": "system", "content": "be verbose"}, *recorded["messages"][1:]]}
+    replay = ReplaySet([recording("p", (recorded, "x"))])
+
+    monkeypatch.delenv("LLM_REPLAY_SHOW_REQUEST", raising=False)
+    with pytest.raises(UnknownRequest) as quiet:
+        replay.respond(changed)
+    monkeypatch.setenv("LLM_REPLAY_SHOW_REQUEST", "1")
+    with pytest.raises(UnknownRequest) as shown:
+        replay.respond(changed)
+
+    assert "be verbose" not in str(quiet.value)
+    assert "the request as the replay normalized it:" in str(shown.value)
+    assert "be verbose" in str(shown.value)

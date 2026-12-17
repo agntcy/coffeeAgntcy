@@ -25,6 +25,8 @@ tool schema, the model name).
 from __future__ import annotations
 
 import difflib
+import json
+import os
 import random
 from collections.abc import Iterable
 from pathlib import Path
@@ -33,6 +35,10 @@ from llm_testkit.normalize import normalize_request, request_key, shape_key
 from llm_testkit.recording import Recording, response_signature, summarize
 
 MODES = ("modal", "sample")
+
+# Set it to print the normalized form of a request without a recording, to compare
+# with the request of another machine that has one (a recording made elsewhere).
+SHOW_REQUEST_VARIABLE = "LLM_REPLAY_SHOW_REQUEST"
 
 
 class ReplaySession:
@@ -196,6 +202,11 @@ class ReplaySet:
             "the request changed since it was recorded: record the prompt again "
             "(task llm:record)"
         )
+        if os.environ.get(SHOW_REQUEST_VARIABLE):
+            lines.append("the request as the replay normalized it:")
+            lines.append(
+                json.dumps(normalize_request(request), indent=1, sort_keys=True)
+            )
         return "\n".join(lines)
 
 
