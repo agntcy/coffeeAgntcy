@@ -125,6 +125,13 @@ while [[ $SECONDS -lt $deadline ]]; do
 done
 if [[ "$healthy" -ne 1 ]]; then
     echo "error: $service is not healthy after ${health_timeout}s" >&2
+    # Show what a run on a CI runner needs to tell a dead port-forward from a
+    # service that does not answer: the forward's own log, and one more
+    # request with its verbose output.
+    echo "port-forward log:" >&2
+    cat "$work/forward.log" >&2
+    echo "last request:" >&2
+    "$CURL" -sS -v -o /dev/null --max-time 5 "$base/health" 2>&1 | sed 's/^/  /' >&2 || true
     exit 1
 fi
 

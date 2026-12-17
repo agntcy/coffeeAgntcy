@@ -63,6 +63,11 @@ EOS
     run "$SCRIPT" --role logistics --health-timeout 2
     [ "$status" -eq 1 ]
     [[ "$output" == *"not healthy"* ]]
+    # What a failed run on a CI runner needs: what the port-forward said and
+    # what one more request to the service returns.
+    [[ "$output" == *"port-forward log:"* ]]
+    [[ "$output" == *"Forwarding from 127.0.0.1:"* ]]
+    [[ "$output" == *"last request:"* ]]
 }
 
 @test "a prompt that is not answered with 200 is an error" {
