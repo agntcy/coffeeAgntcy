@@ -26,6 +26,7 @@ import config.config  # noqa: F401 # Note: imports config.config to set environm
 import pytest
 from fastapi.testclient import TestClient
 from tests.integration.helpers.docker_helpers import (
+    _compose_logs,
     down,
     ensure_compose_profile,
     remove_container_if_exists,
@@ -689,6 +690,9 @@ def recruiter_stack():
         yield
     finally:
         with _recruiter_compose_env():
+            # What the service said, for a failed run: pytest shows this
+            # output with the failing test, and hides it otherwise.
+            _compose_logs(stack_files, "recruiter", tail=300)
             down(stack_files)
 
 
