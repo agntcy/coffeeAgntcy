@@ -231,7 +231,8 @@ def agents_up(request, transport_config):
             cwd=str(CORTO_DIR),
             env=env,
             ready_pattern=spec.get("ready_pattern", "Agent ready"),
-            timeout_s=30.0,
+            # A cold start (first run after the infra came up) can take longer than 30s.
+            timeout_s=120.0,
             log_dir=Path(CORTO_DIR) / ".pytest-logs",
         ).start()
         _ACTIVE_RUNNERS.append(runner)

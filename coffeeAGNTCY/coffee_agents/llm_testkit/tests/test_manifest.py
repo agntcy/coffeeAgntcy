@@ -78,3 +78,13 @@ def test_the_manifest_is_json_serializable(tmp_path):
     write_case(tmp_path, p, {"required_terms": ["a"]})
 
     assert json.loads(json.dumps(build_manifest([p], tmp_path)))[0]["covered"] is True
+
+
+def test_the_real_corto_prompts_are_all_covered_with_required_terms():
+    prompts = discover_prompts("corto", AGENTS_ROOT)
+    case_dir = AGENTS_ROOT / "corto/tests/prompt_cases"
+
+    entries = build_manifest(prompts, case_dir)
+
+    assert len(entries) == 3
+    assert all(e["covered"] and e["expectations"]["required_terms"] for e in entries)
