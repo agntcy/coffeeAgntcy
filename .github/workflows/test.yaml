@@ -126,7 +126,7 @@ jobs:
     with:
       project_dir: coffeeAGNTCY/coffee_agents/corto
       project_name: corto
-      test_paths: tests --ignore=tests/integration/llm
+      test_paths: tests --ignore=tests/integration/llm -m "not llm"
       pip_overrides: ${{ inputs.pip_overrides }}
       pip_constraints: ${{ inputs.pip_constraints }}
       docker_overrides: ${{ inputs.docker_overrides }}
@@ -153,7 +153,7 @@ jobs:
     with:
       project_dir: coffeeAGNTCY/coffee_agents/lungo
       project_name: lungo
-      test_paths: tests --ignore=tests/integration/llm
+      test_paths: tests --ignore=tests/integration/llm -m "not llm"
       pip_overrides: ${{ inputs.pip_overrides }}
       pip_constraints: ${{ inputs.pip_constraints }}
       docker_overrides: ${{ inputs.docker_overrides }}

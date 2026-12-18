@@ -133,6 +133,52 @@ tasks:
     cmds:
       - scripts/checks/check_markdown_links.bash
 
+  llm:calibrate:
+    desc: >-
+      Score the recorded samples of one suggested prompt against its
+      expectations and report whether it is stable (at least 95 percent
+      of the samples pass).
+    summary: |
+      Usage:   task llm:calibrate -- <corto|lungo> <prompt id> [--min-pass-rate R]
+      Example: task llm:calibrate -- corto corto-exchange-0-abc12345
+      Reads tests/recordings/<prompt id>.json and
+      tests/prompt_cases/<prompt id>.json of the project and calls no
+      model. Exit code 0 stable, 1 flaky, 2 unusable input. See
+      scripts/llm/calibrate_prompt.bash and
+      .agents/skills/repo-tooling/recording-prompt-responses/SKILL.md.
+    cmds:
+      - scripts/llm/calibrate_prompt.bash {{.CLI_ARGS}}
+
+  llm:proxy:
+    desc: >-
+      Serve the recorded model responses of one project as a fake model
+      proxy until interrupted (calls no model, needs no credentials).
+    summary: |
+      Usage:   task llm:proxy -- <corto|lungo> [--port N] [--host H] [--mode modal|sample] [--seed N]
+      Example: task llm:proxy -- corto --mode sample --seed 4
+      Prints the environment to export (LITELLM_PROXY_BASE_URL,
+      LITELLM_PROXY_API_KEY, LLM_MODEL) so an application asks the fake
+      proxy instead of the real model. The test suites start the same
+      proxy by themselves in fake mode. See scripts/llm/serve_proxy.bash and
+      .agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md.
+    cmds:
+      - scripts/llm/serve_proxy.bash {{.CLI_ARGS}}
+
+  llm:record:
+    desc: >-
+      Record samples of one suggested prompt through the real model
+      (costs real model calls, never run in CI).
+    summary: |
+      Usage:   task llm:record -- <corto|lungo> <test selector> [--samples N] [--env-file PATH]
+      Example: task llm:record -- corto corto-exchange-0-abc12345 --samples 5 --env-file ../coffeeagntcy/coffeeAGNTCY/coffee_agents/corto/.env
+      Runs the prompt test with --llm-record N (default 100): the test sends
+      its prompt N times through the recording proxy, which writes one
+      recording per prompt under the project's tests/recordings/. The real model proxy comes from the
+      env file and is never printed. See scripts/llm/record_prompt.bash and
+      .agents/skills/repo-tooling/recording-prompt-responses/SKILL.md.
+    cmds:
+      - scripts/llm/record_prompt.bash {{.CLI_ARGS}}
+
   locks:check:
     desc: >-
       Check that every pyproject.toml has a sibling uv.lock that is in sync

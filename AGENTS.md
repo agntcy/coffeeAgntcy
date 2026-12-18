@@ -28,6 +28,8 @@ new one (see `.agents/rules/formatting/organize-large-collections.md`).
 | Add a repository operation | [.agents/skills/repo-tooling/add-repo-operation/SKILL.md](.agents/skills/repo-tooling/add-repo-operation/SKILL.md) |
 | Generate release notes | [.agents/skills/repo-tooling/generate-release-notes/SKILL.md](.agents/skills/repo-tooling/generate-release-notes/SKILL.md) |
 | Manage repo tooling | [.agents/skills/repo-tooling/manage-repo-tooling/SKILL.md](.agents/skills/repo-tooling/manage-repo-tooling/SKILL.md) |
+| Record prompt responses | [.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md](.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md) - `task llm:record`, `task llm:calibrate`; real model calls, never run in CI |
+| Replay prompt responses | [.agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md](.agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md) - `task llm:proxy -- <corto\|lungo>`; fake mode of the prompt tests |
 | Set up repo tooling | [.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md](.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md) |
 | Sync Renovate | [.agents/skills/repo-tooling/sync-renovate/SKILL.md](.agents/skills/repo-tooling/sync-renovate/SKILL.md) - `task renovate:sync`; run by the Renovate workflow |
 
@@ -110,6 +112,7 @@ CI; the rest rely on being applied by judgment.
 | Markdown link integrity | [.agents/rules/quality/markdown-link-integrity.md](.agents/rules/quality/markdown-link-integrity.md) |
 | Pinned external references | [.agents/rules/quality/pinned-external-references.md](.agents/rules/quality/pinned-external-references.md) |
 | Shell script linting | [.agents/rules/quality/shell-script-linting.md](.agents/rules/quality/shell-script-linting.md) |
+| Suggested prompt tests | [.agents/rules/quality/suggested-prompt-tests.md](.agents/rules/quality/suggested-prompt-tests.md) |
 | uv lock sync | [.agents/rules/quality/uv-lock-sync.md](.agents/rules/quality/uv-lock-sync.md) |
 | Version sync | [.agents/rules/quality/version-sync.md](.agents/rules/quality/version-sync.md) |
 | Workflow file linting | [.agents/rules/quality/workflow-file-linting.md](.agents/rules/quality/workflow-file-linting.md) |
