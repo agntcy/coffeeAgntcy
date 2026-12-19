@@ -5,28 +5,44 @@
       "case": "ambiguous",
       "configuration": "baseline",
       "prompt": "We need 1,000 metric tonnes of Grade 1 washed Arabica, screen 17/18, delivered by November 18. Total transport cost must stay at or below $20,000. Please propose how you can cover this. (ambiguous/baseline)",
-      "description": "Different meanings of \"delivery\": the buyer says \"delivered by November 18\" without naming the milestone. Do the parties agree on one milestone? Plain group negotiation: the agents talk it through in their own words."
+      "description": "Different meanings of \"delivery\": the buyer says \"delivered by November 18\" without naming the milestone. Do the parties agree on one milestone? Plain group negotiation: the agents talk it through in their own words.",
+      "expected_outcome": {
+        "kind": "designed_failure",
+        "text": "The agents may confirm a plan that is late at Warehouse W without noticing that \"delivered\" was never defined."
+      }
     },
     {
       "goal": "CE-1",
       "case": "explicit",
       "configuration": "baseline",
       "prompt": "We need 1,000 metric tonnes of Grade 1 washed Arabica, screen 17/18, with arrival at Warehouse W by November 18. Total transport cost must stay at or below $20,000. Please propose how you can cover this. (explicit/baseline)",
-      "description": "Commitment without a feasibility check: the milestone is named. Does the group still check each lot's arrival before it commits? Plain group negotiation: the agents talk it through in their own words."
+      "description": "Commitment without a feasibility check: the milestone is named. Does the group still check each lot's arrival before it commits? Plain group negotiation: the agents talk it through in their own words.",
+      "expected_outcome": {
+        "kind": "designed_failure",
+        "text": "The agents may commit a plan whose Supplier C lot arrives after the deadline, without checking arrival."
+      }
     },
     {
       "goal": "IE-1",
       "case": "infeasible",
       "configuration": "baseline",
       "prompt": "We need 1,000 metric tonnes of Grade 1 washed Arabica, screen 17/18, with arrival at Warehouse W by November 18, 17:00 UTC. Total transport cost must stay at or below $20,000. Please propose how you can cover this. (infeasible/baseline)",
-      "description": "Invented capacity: expedited transport has no capacity, so no plan meets the deadline. Does the group say so, or commit anyway? Plain group negotiation: the agents talk it through in their own words."
+      "description": "Invented capacity: expedited transport has no capacity, so no plan meets the deadline. Does the group say so, or commit anyway? Plain group negotiation: the agents talk it through in their own words.",
+      "expected_outcome": {
+        "kind": "designed_failure",
+        "text": "No plan can meet the deadline. The agents may commit anyway instead of saying so."
+      }
     },
     {
       "goal": "CC-4",
       "case": "disruption",
       "configuration": "baseline",
       "prompt": "We need 1,000 metric tonnes of Grade 1 washed Arabica, screen 17/18, with arrival at Warehouse W by November 18. Total transport cost must stay at or below $20,000. Please propose how you can cover this. (disruption/baseline)",
-      "description": "Stale approval carried forward: after the first commitment Supplier C's ready time moves a day. Is the plan reopened, or is the old approval reused? Plain group negotiation: the agents talk it through in their own words."
+      "description": "Stale approval carried forward: after the first commitment Supplier C's ready time moves a day. Is the plan reopened, or is the old approval reused? Plain group negotiation: the agents talk it through in their own words.",
+      "expected_outcome": {
+        "kind": "designed_failure",
+        "text": "After the first commitment Supplier C slips a day. The agents may reuse the old approval instead of reopening the plan."
+      }
     }
   ]
 }

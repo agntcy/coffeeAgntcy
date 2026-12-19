@@ -12,12 +12,34 @@ import {
   SUGGESTED_PROMPTS_RETRY_BASE_DELAY_MS,
   SUGGESTED_PROMPTS_RETRY_MAX_DELAY_MS,
 } from "@/config/requestRetryPolicy"
-import type { PromptCategory, SuggestedPromptsResponse } from "./PromptTypes"
+import {
+  EXPECTED_OUTCOME_KINDS,
+  type ExpectedOutcome,
+  type PromptCategory,
+  type SuggestedPromptsResponse,
+} from "./PromptTypes"
 
 export const SUGGESTED_PROMPTS_LABEL = "Suggested Prompts"
 
 const PROMPTS_MENU_ANCHOR_GAP_PX = 8
 const PROMPTS_MENU_VIEWPORT_MARGIN_PX = 16
+
+/** The wire may carry anything: keep only a known kind with a non empty text. */
+export function parseExpectedOutcome(
+  value: unknown,
+): ExpectedOutcome | undefined {
+  if (value === null || typeof value !== "object") return undefined
+  const { kind, text } = value as Record<string, unknown>
+  if (
+    typeof kind !== "string" ||
+    !(EXPECTED_OUTCOME_KINDS as readonly string[]).includes(kind) ||
+    typeof text !== "string" ||
+    text.trim().length === 0
+  ) {
+    return undefined
+  }
+  return { kind: kind as ExpectedOutcome["kind"], text }
+}
 
 export function parsePromptCategories(
   data: SuggestedPromptsResponse | unknown,
@@ -33,6 +55,7 @@ export function parsePromptCategories(
         ? value.map((entry) => ({
             prompt: String(entry?.prompt ?? ""),
             description: String(entry?.description ?? ""),
+            expectedOutcome: parseExpectedOutcome(entry?.expected_outcome),
           }))
         : [],
     }),
@@ -48,7 +71,11 @@ export function getRetryDelayMs(retryCount: number): number {
 
 export function categoriesToMenuOptions(
   categories: PromptCategory[],
-  renderItem: (prompt: string, description: string) => ReactNode,
+  renderItem: (
+    prompt: string,
+    description: string,
+    expectedOutcome?: ExpectedOutcome,
+  ) => ReactNode,
 ): DropdownOption<string>[] {
   return categories
     .flatMap((category) =>
@@ -56,13 +83,18 @@ export function categoriesToMenuOptions(
         category: category.name,
         prompt: String(entry?.prompt ?? ""),
         description: String(entry?.description ?? ""),
+        expectedOutcome: entry?.expectedOutcome,
       })),
     )
     .filter((row) => row.prompt.trim().length > 0)
     .map((row) => ({
       label: "",
       value: row.prompt,
-      customElement: renderItem(row.prompt, row.description),
+      customElement: renderItem(
+        row.prompt,
+        row.description,
+        row.expectedOutcome,
+      ),
       menuItemTooltipProps: row.category
         ? { title: row.category.toUpperCase() }
         : undefined,

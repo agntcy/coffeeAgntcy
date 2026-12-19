@@ -15,6 +15,16 @@ on:
         description: 'Space-separated pytest directory arguments and flags, e.g. tests --ignore=tests/integration/llm'
         required: true
         type: string
+      install_args:
+        description: 'Arguments of uv sync (the default installs the dev extra; a project with no extras passes an empty value).'
+        required: false
+        type: string
+        default: '--extra dev'
+      install_tools:
+        description: 'Install the pinned repository tools of scripts/setup.sh (dirctl among them) and put them on PATH, for tests that publish records to the Directory.'
+        required: false
+        type: boolean
+        default: false
       pip_overrides:
         description: 'One-per-line PEP 508 specs to force (applied only if declared; a <project>: prefix scopes a line).'
         required: false
@@ -37,11 +47,18 @@ permissions:
 jobs:
   run-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ${{ inputs.project_dir }}
     env:
       WORKFLOW_API_KEY: TheAnswerIs42
+      # The prompt tests replay their recordings through the fake model proxy:
+      # no model, no credentials, never the real model in CI.
+      LLM_TEST_BACKEND: fake
+      # A request without a recording prints as the replay normalized it, to
+      # compare it with the request of the machine that recorded.
+      LLM_REPLAY_SHOW_REQUEST: '1'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,8 +103,15 @@ jobs:
           # The recruiter project has no root docker-compose.yaml; corto and lungo must fail loudly.
           allow_missing_compose: ${{ inputs.project_name == 'recruiter' }}
 
+      - name: Install the pinned repository tools
+        if: inputs.install_tools
+        working-directory: ${{ github.workspace }}
+        run: |
+          ./scripts/setup.sh
+          echo "${GITHUB_WORKSPACE}/.tools/bin" >> "$GITHUB_PATH"
+
       - name: Resolve and install
-        run: uv sync --extra dev
+        run: uv sync ${{ inputs.install_args }}
 
       - name: Run tests
         run: |

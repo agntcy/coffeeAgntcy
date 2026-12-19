@@ -164,6 +164,44 @@ else
     echo "dir-mcp: skipped (--lint-only)"
 fi
 
+# dirctl, kind, kubectl and helmfile run the kind cluster tests of the Helm charts
+# (see .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md), which no
+# lint-only CI job needs, so only the full setup installs them. dirctl (it
+# publishes the records of the Directory), kind and kubectl are single raw
+# binaries, helmfile is a tar.gz with the binary at
+# its root. Their version output differs per tool and release, so, like
+# dir-mcp, a stamp (.tools/stamps/<tool>, written only after a successful
+# install) records the installed version instead of comparing output.
+if [ "$LINT_ONLY" -eq 0 ]; then
+    for cluster_tool in dirctl helmfile kind kubectl; do
+        case "$cluster_tool" in
+            dirctl) cluster_tool_version="$DIRCTL_VERSION" ;;
+            helmfile) cluster_tool_version="$HELMFILE_VERSION" ;;
+            kind) cluster_tool_version="$KIND_VERSION" ;;
+            kubectl) cluster_tool_version="$KUBECTL_VERSION" ;;
+        esac
+        if [ -x "$BIN_DIR/$cluster_tool" ] && [ "$(cat "$STAMPS_DIR/$cluster_tool" 2>/dev/null || true)" = "$cluster_tool_version" ]; then
+            echo "$cluster_tool: already installed ($cluster_tool_version)"
+        else
+            echo "$cluster_tool: installing $cluster_tool_version into $BIN_DIR ..."
+            TMP_DIR="$(mktemp -d)"
+            if [ "$cluster_tool" = "helmfile" ]; then
+                FETCH_VERIFIED "$(asset_url helmfile "$OS" "$ARCH_GNU")" >"$TMP_DIR/helmfile.tar.gz"
+                tar -xzf "$TMP_DIR/helmfile.tar.gz" -C "$TMP_DIR" helmfile
+            else
+                FETCH_VERIFIED "$(asset_url "$cluster_tool" "$OS" "$ARCH_GNU")" >"$TMP_DIR/$cluster_tool"
+            fi
+            install "$TMP_DIR/$cluster_tool" "$BIN_DIR/$cluster_tool"
+            rm -rf "$TMP_DIR"
+            mkdir -p "$STAMPS_DIR"
+            printf '%s\n' "$cluster_tool_version" >"$STAMPS_DIR/$cluster_tool"
+            echo "$cluster_tool: installed ($cluster_tool_version)"
+        fi
+    done
+else
+    echo "dirctl/helmfile/kind/kubectl: skipped (--lint-only)"
+fi
+
 # uv ships as a tar.gz holding uv-<triple>/uv (plus uvx). Installed
 # unconditionally (not gated behind --lint-only): `uv lock --check`, run by
 # check_uv_locks.bash, is one of the standing checks in check_all.bash.

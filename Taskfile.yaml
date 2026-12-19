@@ -281,6 +281,25 @@ tasks:
     cmds:
       - scripts/lint/lint_shell.bash
 
+  test:ui:
+    desc: >-
+      Run the browser (Playwright) tests of one frontend against the real
+      backends, with the fake model (recordings) or the real one.
+    summary: |
+      Usage:   task test:ui -- <corto|lungo> [--backend fake|real] [--group G] [--env-file PATH] [-- <playwright args>]
+      Example: task test:ui -- lungo --group auction --backend real --env-file ../coffeeagntcy/coffeeAGNTCY/coffee_agents/lungo/.env
+      The Playwright global setup starts the backends in a pytest serve
+      run and the Vite dev server on free ports, runs the tests and stops
+      everything. --group picks the lungo page (default auction). --backend
+      is the choice of the backend tests: fake replays the recordings (no
+      model, no credentials), real needs --env-file, and without it the
+      usual rules apply (LLM_TEST_BACKEND, CI, credentials found). The
+      real model proxy comes from the env file and is never printed. See
+      scripts/ui/run_ui_tests.bash and
+      .agents/skills/repo-tooling/running-ui-tests/SKILL.md.
+    cmds:
+      - scripts/ui/run_ui_tests.bash {{.CLI_ARGS}}
+
   tests:bash:
     desc: >-
       Run every bats test under scripts/ (unit tests for scripts/lib/*.sh

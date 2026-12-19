@@ -26,6 +26,7 @@ import config.config  # noqa: F401 # Note: imports config.config to set environm
 import pytest
 from fastapi.testclient import TestClient
 from tests.integration.helpers.docker_helpers import (
+    _compose_logs,
     down,
     ensure_compose_profile,
     remove_container_if_exists,
@@ -55,6 +56,9 @@ AGENTS = {
     "vietnam-farm": {
         "cmd": ["python", "-m", "agents.farms.vietnam.farm_server", "--no-reload"],
         "ready_pattern": r"Agent ready",
+        # A request must look the same whatever was asked before: recordings
+        # and the UI run (one long run of the agents) depend on it.
+        "env": {"VIETNAM_FARM_SESSION_PER_REQUEST": "true"},
     },
     "weather-mcp": {
         "cmd": ["uv", "run", "-m", "agents.mcp_servers.weather_service"],
@@ -686,6 +690,9 @@ def recruiter_stack():
         yield
     finally:
         with _recruiter_compose_env():
+            # What the service said, for a failed run: pytest shows this
+            # output with the failing test, and hides it otherwise.
+            _compose_logs(stack_files, "recruiter", tail=300)
             down(stack_files)
 
 
@@ -726,6 +733,96 @@ def recruiter_supervisor_client(transport_config, monkeypatch, recruiter_stack):
     finally:
         _purge_modules(prefixes)
         _restore_modules(saved)
+
+
+def _start_uvicorn(name, app, port, env, timeout_s=120.0):
+    """Run ``uvicorn <app>`` from the lungo directory as a host process."""
+    runner = ProcessRunner(
+        name=name,
+        cmd=[
+            "python",
+            "-m",
+            "uvicorn",
+            app,
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=str(LUNGO_DIR),
+        env=env,
+        ready_pattern="Application startup complete",
+        timeout_s=timeout_s,
+        log_dir=Path(LUNGO_DIR) / ".pytest-logs",
+    ).start()
+    _ACTIVE_RUNNERS.append(runner)
+    try:
+        runner.wait_ready()
+    except TimeoutError:
+        runner.stop()
+        raise
+    return runner
+
+
+@pytest.fixture
+def ui_servers(transport_config):
+    """The backends of one group as real HTTP servers, for the UI tests.
+
+    A browser cannot reach the in-process supervisor clients. This starts the
+    agentic workflows API server (the catalog of the workflows) and the
+    supervisor of the group in ``UI_SERVE_GROUP`` (default ``auction``), each
+    on a free port, both answering to the origin of the frontend in
+    ``UI_FRONTEND_ORIGIN``. Yields the URLs and the ``VITE_*`` variables with
+    which the frontend finds them. The agents of the group are started by
+    ``agents_up``, the other services of the group by its ``services``.
+    """
+    from llm_testkit.serve import free_port
+
+    from tests.integration import _prompt_support as support
+
+    group = support.GROUPS[os.environ.get("UI_SERVE_GROUP", "auction")]
+    key = os.environ.get("WORKFLOW_API_KEY") or "TheAnswerIs42"
+    env = {**_base_env(), **transport_config, "WORKFLOW_API_KEY": key}
+    origin = os.environ.get("UI_FRONTEND_ORIGIN")
+    if origin:
+        env["CORS_ALLOWED_ORIGINS"] = origin
+    api_port = free_port()
+    group_port = free_port()
+    while group_port == api_port:  # the system may hand out a closed port again
+        group_port = free_port()
+    api_url = f"http://127.0.0.1:{api_port}"
+    group_url = f"http://127.0.0.1:{group_port}"
+    started = []
+    try:
+        started.append(
+            _start_uvicorn(
+                "agentic-workflows-api",
+                "api.agentic_workflows.server:app",
+                api_port,
+                env,
+            )
+        )
+        started.append(
+            _start_uvicorn(
+                f"{group.name}-supervisor",
+                group.server_app,
+                group_port,
+                {**env, "WORKFLOW_API_URL": api_url},
+            )
+        )
+        _wait_http(group_url + group.ready_path, timeout_s=180.0)
+        yield {
+            "group": group.name,
+            "urls": {"agentic_workflows": api_url, group.name: group_url},
+            "frontend_env": {
+                group.frontend_env: group_url,
+                "VITE_AGENTIC_WORKFLOWS_API_URL": api_url,
+                "VITE_AGENTIC_WORKFLOWS_API_KEY": key,
+            },
+        }
+    finally:
+        for runner in reversed(started):
+            runner.stop()
 
 
 @pytest.fixture

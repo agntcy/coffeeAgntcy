@@ -154,6 +154,12 @@ uv run pytest tests/integration/llm/test_suggested_prompts.py -k NATS -q
 
 Tests that need real model credentials carry the `llm` marker, and CI runs `-m "not llm"`. The pytest plugin of [`llm_testkit`](../../llm_testkit/README.md) chooses the fake or the real model once per session and prints the choice in the pytest header (`llm backend: ...`). Set `LLM_TEST_BACKEND=fake` or `LLM_TEST_BACKEND=real` to override it. See the rule [`suggested-prompt-tests`](../../../../.agents/rules/quality/suggested-prompt-tests.md).
 
+## UI tests and CI
+
+The browser (Playwright) tests of the page live in [`frontend/tests/ui`](../frontend/tests/ui) and choose the model like the tests above: `task test:ui -- lungo --group <group> --backend fake` replays the recordings, `--backend real --env-file <file>` calls the real model (see the skill [`running-ui-tests`](../../../../.agents/skills/repo-tooling/running-ui-tests/SKILL.md)).
+
+CI runs everything that needs no secret: the unit and integration tests and the prompt tests of this project against the fake proxy (`-m "not llm"`, `LLM_TEST_BACKEND=fake`, workflow `test.yaml`), the `llm_testkit` unit tests, and the UI tests of each page against the fake proxy (workflow `fe-ci.yaml`), on pull requests, on pushes to main and on tag pushes. Only the real-model runs and the recording (`task llm:record`) stay out of CI.
+
 ## Suggested prompt tests
 
 `tests/integration/llm/test_suggested_prompts.py` reads every prompt a supervisor serves (`agents/supervisors/*/suggested_prompts.json`, never a copy) and sends the ones that have a case file through the supervisor and the agents it needs. The harness is `tests/integration/_prompt_support.py`.
@@ -176,9 +182,15 @@ A case file `tests/prompt_cases/<prompt id>.json` holds:
 
 <!-- alphabetize-exempt: keys follow the order of a case file: what to run, then what to check -->
 
+A served prompt whose designed outcome the text does not show (a refusal on an order that reads like any other, a stock query phrased as an order, a scenario built so the agents can fail) states it in an `expected_outcome` of its entry in `suggested_prompts.json`: `{"kind": "refusal" | "answer_only" | "designed_failure", "text": "<one sentence>"}`. The UI shows it in the dropdown item and never sends it. `tests/unit/prompts/test_expected_outcomes.py` lists the prompts that must state one, and the `llm_testkit` loader rejects a malformed one.
+
 Served prompts whose case does not exist yet are listed in `tests/prompt_cases/PENDING.txt`. The coverage test `tests/unit/prompts/test_suggested_prompt_coverage.py` keeps that list exact: a served prompt must have a case and a recording of 100 samples, or be listed there, and the commit that adds a case removes its id. Record and calibrate a prompt with `task llm:record -- lungo <prompt id>` and `task llm:calibrate -- lungo <prompt id>`, and set `min_similarity` to the suggested floor, as described in the corto [tests README](../../corto/tests/README.md). Which model a run uses is decided by [`llm_testkit`](../../llm_testkit/README.md).
 
 A prompt that fails on the real model is tried once more (`LLM_SAMPLE_RETRIES`, default 1; the failed attempt is not recorded) and the run fails when more than 10 percent of the samples needed a retry (`LLM_MAX_RETRY_RATE`) or one fails both attempts. See the [`llm_testkit`](../../llm_testkit/README.md) README.
+
+The Vietnam farm agent keeps one shared conversation for every request by default. The prompt tests start it with `VIETNAM_FARM_SESSION_PER_REQUEST=true` (the `AGENTS` entry in `tests/integration/conftest.py`), so each request has its own session and looks the same whatever was asked before. Without it the requests of a recording would carry the answers of earlier samples as history, and the UI run, whose agents live for the whole run, could not replay them.
+
+The recruiter supervisor gives a prompt that names no session the shared `default_session`. The UI serve run starts it with `RECRUITER_SESSION_WHEN_MISSING=new`, so each page load is its own conversation, as each sample is in the backend tests; the steps of one sequence still share the session that the first reply returns.
 
 ### Prompts that cases own
 

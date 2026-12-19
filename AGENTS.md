@@ -30,6 +30,7 @@ new one (see `.agents/rules/formatting/organize-large-collections.md`).
 | Manage repo tooling | [.agents/skills/repo-tooling/manage-repo-tooling/SKILL.md](.agents/skills/repo-tooling/manage-repo-tooling/SKILL.md) |
 | Record prompt responses | [.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md](.agents/skills/repo-tooling/recording-prompt-responses/SKILL.md) - `task llm:record`, `task llm:calibrate`; real model calls, never run in CI |
 | Replay prompt responses | [.agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md](.agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md) - `task llm:proxy -- <corto\|lungo>`; fake mode of the prompt tests |
+| Running UI tests | [.agents/skills/repo-tooling/running-ui-tests/SKILL.md](.agents/skills/repo-tooling/running-ui-tests/SKILL.md) - `task test:ui -- <corto\|lungo> --backend fake\|real`; Playwright with a pytest serve run, fake model in CI |
 | Set up repo tooling | [.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md](.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md) |
 | Sync Renovate | [.agents/skills/repo-tooling/sync-renovate/SKILL.md](.agents/skills/repo-tooling/sync-renovate/SKILL.md) - `task renovate:sync`; run by the Renovate workflow |
 

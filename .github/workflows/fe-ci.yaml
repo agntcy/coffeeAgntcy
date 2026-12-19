@@ -1,4 +1,4 @@
-# Frontend CI: typecheck, ESLint, and Prettier for Lungo frontend when files there change.
+# Frontend CI: typecheck, ESLint and Prettier for both frontends, and their browser (Playwright) UI tests against the fake model proxy.
 # CD (deploy to dev/staging) would be a separate workflow. IDE: see TUTORIAL.md § IDE setup for CI (lint/format).
 name: FE CI
 
@@ -6,15 +6,22 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "coffeeAGNTCY/coffee_agents/lungo/frontend/**"
-      - "coffeeAGNTCY/coffee_agents/lungo/schema/openapi/**"
-      - "coffeeAGNTCY/coffee_agents/lungo/schema/jsonschemas/event_v1.json"
+      - "coffeeAGNTCY/coffee_agents/lungo/**"
+      - "coffeeAGNTCY/coffee_agents/corto/**"
+      - "coffeeAGNTCY/coffee_agents/llm_testkit/**"
+      - "coffeeAGNTCY/coffee_agents/ui_testkit/**"
+      - "scripts/ui/**"
+      - ".github/workflows/fe-ci.yaml"
   push:
     branches: [main]
+    tags: ["*"]
     paths:
-      - "coffeeAGNTCY/coffee_agents/lungo/frontend/**"
-      - "coffeeAGNTCY/coffee_agents/lungo/schema/openapi/**"
-      - "coffeeAGNTCY/coffee_agents/lungo/schema/jsonschemas/event_v1.json"
+      - "coffeeAGNTCY/coffee_agents/lungo/**"
+      - "coffeeAGNTCY/coffee_agents/corto/**"
+      - "coffeeAGNTCY/coffee_agents/llm_testkit/**"
+      - "coffeeAGNTCY/coffee_agents/ui_testkit/**"
+      - "scripts/ui/**"
+      - ".github/workflows/fe-ci.yaml"
 
 permissions: read-all
 
@@ -51,3 +58,122 @@ jobs:
 
       - name: Run frontend checks
         run: npm run check
+
+  corto-frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: coffeeAGNTCY/coffee_agents/corto/exchange/frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read pinned Node version
+        id: node-version
+        working-directory: ${{ github.workspace }}
+        run: |
+          # shellcheck source=scripts/lib/versions.sh
+          . scripts/lib/versions.sh
+          echo "version=${NODE_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ steps.node-version.outputs.version }}
+          cache: "npm"
+          cache-dependency-path: coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint:check
+
+      - name: Check formatting
+        run: npm run format:check
+
+  ui-tests:
+    # The browser tests of each page against the real agents and the fake model
+    # proxy (recordings): no model, no credentials. The page of a group serves
+    # only the agents its prompts need.
+    name: ui tests / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: corto, project: corto, group: "" }
+          - { name: lungo auction, project: lungo, group: auction }
+          - { name: lungo logistics, project: lungo, group: logistics }
+          - { name: lungo recruiter, project: lungo, group: recruiter }
+          - { name: lungo supply chain, project: lungo, group: supply_chain }
+    env:
+      LLM_TEST_BACKEND: fake
+      WORKFLOW_API_KEY: TheAnswerIs42
+      LLM_PROXY_BIND_HOST: ${{ matrix.group == 'recruiter' && '0.0.0.0' || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the pinned versions
+        id: pins
+        run: |
+          # shellcheck source=scripts/lib/versions.sh
+          . scripts/lib/versions.sh
+          echo "node=${NODE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "UV_VERSION=${UV_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ steps.pins.outputs.UV_VERSION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ steps.pins.outputs.node }}
+
+      - name: Install the backends
+        working-directory: coffeeAGNTCY/coffee_agents/${{ matrix.project }}
+        run: uv sync --extra dev
+
+      - name: Install the frontend and the browser
+        working-directory: ${{ matrix.project == 'corto' && 'coffeeAGNTCY/coffee_agents/corto/exchange/frontend' || 'coffeeAGNTCY/coffee_agents/lungo/frontend' }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Test the shared Node helpers
+        if: ${{ matrix.project == 'corto' }}
+        working-directory: coffeeAGNTCY/coffee_agents/ui_testkit
+        run: node --test tests/
+
+      - name: Run the UI tests
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          if [[ -n "$GROUP" ]]; then
+            scripts/ui/run_ui_tests.bash "${{ matrix.project }}" --group "$GROUP" --backend fake
+          else
+            scripts/ui/run_ui_tests.bash "${{ matrix.project }}" --backend fake
+          fi
+
+      - name: Upload the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-report-${{ matrix.project }}-${{ matrix.group || 'default' }}
+          path: |
+            coffeeAGNTCY/coffee_agents/*/frontend/playwright-report-ui
+            coffeeAGNTCY/coffee_agents/corto/exchange/frontend/playwright-report-ui
+          if-no-files-found: ignore
+          retention-days: 7

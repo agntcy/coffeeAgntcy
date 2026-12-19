@@ -20,6 +20,7 @@ The system uses Google ADK with LiteLLM for LLM interactions.
 import logging
 
 import os
+import uuid
 import asyncio
 from google.adk.agents import Agent
 from google.adk.models.lite_llm import LiteLlm
@@ -184,6 +185,20 @@ async def get_or_create_session(app_name: str, user_id: str, session_id: str):
     return session
 
 
+# Set to 1 or true to give every request its own ADK session. The default keeps
+# one shared session on purpose; the prompt tests turn this on so that a request
+# looks the same whatever was asked before (recordings and replay depend on it).
+SESSION_PER_REQUEST_VARIABLE = "VIETNAM_FARM_SESSION_PER_REQUEST"
+SHARED_SESSION_ID = "main_session"
+
+
+def session_id_for_request() -> str:
+    """The ADK session a request runs in."""
+    if os.environ.get(SESSION_PER_REQUEST_VARIABLE, "").lower() in ("1", "true", "yes"):
+        return f"request-{uuid.uuid4()}"
+    return SHARED_SESSION_ID
+
+
 async def run_vietnam_agent(query: str) -> str:
     """Execute the Vietnam Farm Agent workflow.
 
@@ -195,7 +210,7 @@ async def run_vietnam_agent(query: str) -> str:
     # Static user_id is intentional: ADK sessions require a user context,
     # and a shared context is sufficient for this agent's use case.
     user_id = "user_1"
-    session_id = "main_session"
+    session_id = session_id_for_request()
 
     # Initialize session for the root agent
     await get_or_create_session(

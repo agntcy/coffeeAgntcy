@@ -11,14 +11,14 @@ This directory contains CI/CD workflows for building images, packaging Helm char
 | [`docker-build-push.yaml`](docker-build-push.yaml) | Build multi-arch Docker images for all agents and optionally push to GHCR, guarded against overwriting an existing tag | push (main, tags), pull_request (paths filter), workflow_dispatch |
 | [`docker-build-reusable.yaml`](docker-build-reusable.yaml) | Reusable job: build and push a single Docker image | workflow_call |
 | [`docs.yaml`](docs.yaml) | Publish MkDocs site to GitHub Pages (gh-pages) | push (main, README.md path) |
-| [`fe-ci.yaml`](fe-ci.yaml) | Typecheck, ESLint, and Prettier for the Lungo frontend | push (main, frontend paths), pull_request (main, frontend paths) |
+| [`fe-ci.yaml`](fe-ci.yaml) | Typecheck, ESLint and Prettier for both frontends, and the Playwright UI tests of each page against the fake model proxy | push (main and tags, frontend, backend and test kit paths), pull_request (main, same paths) |
 | [`helm-package-reusable.yaml`](helm-package-reusable.yaml) | Reusable job: lint, package, and push a single Helm chart | workflow_call |
 | [`helm-push.yaml`](helm-push.yaml) | Lint, package, and (on push to main only) push changed Helm charts to GHCR (OCI), guarded against overwriting an existing chart version | push (main, tags), pull_request (paths filter), workflow_dispatch |
 | [`python-lint.yaml`](python-lint.yaml) | Run `ruff check` (lint only, never reformats) for corto, lungo, recruiter | pull_request (paths filter), push (main, paths filter), workflow_dispatch |
 | [`scorecard.yaml`](scorecard.yaml) | OpenSSF Scorecard security analysis, uploads SARIF to code scanning | push (main), pull_request, schedule (weekly), workflow_dispatch |
 | [`test-reusable.yaml`](test-reusable.yaml) | Reusable job: run pytest for one project directory and path set | workflow_call |
 | [`test-subprojects-reusable.yaml`](test-subprojects-reusable.yaml) | Path-filter job: which agent projects changed | workflow_call |
-| [`test.yaml`](test.yaml) | Run pytest for corto, lungo, recruiter | push (main), pull_request, workflow_call, workflow_dispatch |
+| [`test.yaml`](test.yaml) | Run pytest for corto, lungo, recruiter and the `llm_testkit` unit tests | push (main and tags), pull_request, workflow_call, workflow_dispatch |
 
 ## checks
 
@@ -129,13 +129,15 @@ Orchestrates pytest for each changed agent project (`corto`, `lungo`, `recruiter
 
 ## test-reusable
 
-Runs `pytest` via `uv` for a single project directory and explicit path list. It sources `scripts/lib/versions.sh` only to read `UV_VERSION` for `astral-sh/setup-uv`. The integration tests' `docker compose` calls need no version setup, because the Dockerfiles carry generated defaults.
+Runs `pytest` via `uv` for a single project directory and explicit path list, with `LLM_TEST_BACKEND=fake`: the prompt tests replay their recordings, so CI uses no model and no credentials and never runs the `llm` (real model) tests. It sources `scripts/lib/versions.sh` only to read `UV_VERSION` for `astral-sh/setup-uv`. The integration tests' `docker compose` calls need no version setup, because the Dockerfiles carry generated defaults.
 
 | Input | Description |
 |-------|-------------|
 | `project_dir` | Path to the project directory to test (required) |
-| `test_paths` | Space-separated pytest directory arguments and flags, e.g. `tests --ignore=tests/integration/llm` (required) |
+| `test_paths` | Space-separated pytest directory arguments and flags, e.g. `tests -m "not llm"` (required) |
 | `project_name` | Short project name (`corto`, `lungo`, `recruiter`) that selects `<project>:`-prefixed override lines (required) |
+| `install_args` | Arguments of `uv sync`, default `--extra dev`; empty for a project with no extras (`llm_testkit`) |
+| `install_tools` | Run `scripts/setup.sh` and put `.tools/bin` on `PATH` before the tests, for tests that need a pinned tool such as `dirctl` (default `false`; the lungo job sets it) |
 | `pip_overrides` | PEP 508 specs (one per line) forced into the lock |
 | `pip_constraints` | Constraint lines applied during resolution |
 | `docker_overrides` | Lines `service=image[:tag]` to patch docker-compose service images |
@@ -161,7 +163,7 @@ Override lines apply to every demo that declares the service (compose) or packag
 
 ## fe-ci
 
-Runs frontend checks (TypeScript typecheck, ESLint, Prettier via `npm run check`) for the Lungo frontend. Only triggers when files under `coffeeAGNTCY/coffee_agents/lungo/frontend/` change.
+Runs the frontend checks (TypeScript typecheck, ESLint, Prettier) of the Lungo frontend (`npm run check`) and of the corto frontend, then the browser UI tests (Playwright) of every page with `scripts/ui/run_ui_tests.bash --backend fake`: corto, and the lungo auction, logistics, recruiter and supply chain groups, one matrix job each. The UI tests start the real agents and replay the recorded model responses, so they need no secrets. It triggers on frontend, backend, `llm_testkit` and `ui_testkit` changes, on pushes to main and on tag pushes.
 
 ## docs
 

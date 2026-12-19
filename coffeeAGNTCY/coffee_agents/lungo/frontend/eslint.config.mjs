@@ -58,7 +58,13 @@ export default [
     },
   },
   {
-    files: ["vite.config.ts", "**/*.config.js", "**/logger.ts"],
+    files: [
+      "vite.config.ts",
+      "**/*.config.js",
+      "**/logger.ts",
+      "playwright.ui.config.ts",
+      "tests/ui/**",
+    ],
     languageOptions: {
       globals: {
         ...globals.browser,

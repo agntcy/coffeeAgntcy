@@ -18,6 +18,7 @@
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,json,css,md}\"",
     "format:check": "prettier --check \"src/**/*.{js,jsx,ts,tsx,json,css,md}\"",
     "test": "vitest run",
+    "test:ui": "playwright test -c playwright.ui.config.ts",
     "test:watch": "vitest",
     "generate:api-types": "openapi-typescript ../schema/openapi/openapi.yaml -o src/api/generated/agenticWorkflows.openapi.ts",
     "check:api-types": "npm run generate:api-types && git diff --exit-code -- src/api/generated/agenticWorkflows.openapi.ts"
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
