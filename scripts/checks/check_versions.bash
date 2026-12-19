@@ -592,4 +592,4 @@ check_checksums
 if [[ "$failed" -ne 0 ]]; then
     exit 1
 fi
-echo "All pinned tool versions match scripts/lib/versions.sh (node $NODE_VERSION, uv $UV_VERSION, dir-mcp $DIR_MCP_VERSION, helm $HELM_VERSION)."
+echo "All pinned tool versions match scripts/lib/versions.sh (node $NODE_VERSION, uv $UV_VERSION, dir-mcp $DIR_MCP_VERSION, dirctl $DIRCTL_VERSION, helm $HELM_VERSION)."

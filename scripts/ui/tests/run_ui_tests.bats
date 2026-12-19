@@ -16,7 +16,7 @@ setup() {
 
     cat >"$BATS_TEST_TMPDIR/bin/npm" <<EOS
 #!/usr/bin/env bash
-echo "\$PWD|\$*|\${UI_SERVE_GROUP:-unset}|\${LLM_RECORD_ENV_FILE:-unset}|backend=\${LLM_TEST_BACKEND:-unset}|key=\${LITELLM_PROXY_API_KEY:-unset}" >> "$BATS_TEST_TMPDIR/npm.log"
+echo "\$PWD|\$*|\${UI_SERVE_GROUP:-unset}|\${LLM_RECORD_ENV_FILE:-unset}|backend=\${LLM_TEST_BACKEND:-unset}|key=\${LITELLM_PROXY_API_KEY:-unset}|cluster=\${UI_CLUSTER_ROLE:-unset}" >> "$BATS_TEST_TMPDIR/npm.log"
 exit "\$(cat "$FIXTURE_REPO/npm_exit" 2>/dev/null || echo 0)"
 EOS
     chmod +x "$BATS_TEST_TMPDIR/bin/npm"
@@ -104,4 +104,29 @@ EOS
     run "$SCRIPT" corto
 
     [ "$status" -eq 1 ]
+}
+
+@test "--cluster serves the page of the role from the kind cluster of that role" {
+    run "$SCRIPT" lungo --cluster supply-chain
+
+    [ "$status" -eq 0 ]
+    grep -q "lungo/frontend|run test:ui|supply_chain|unset|backend=unset|key=unset|cluster=supply-chain" "$BATS_TEST_TMPDIR/npm.log"
+}
+
+@test "--cluster takes the page of the observability and full roles from the auction group" {
+    run "$SCRIPT" lungo --cluster observability
+    [ "$status" -eq 0 ]
+    grep -q "|auction|unset|backend=unset|key=unset|cluster=observability" "$BATS_TEST_TMPDIR/npm.log"
+}
+
+@test "--cluster applies to lungo only and not together with --group" {
+    run "$SCRIPT" corto --cluster auction
+    [ "$status" -eq 2 ]
+    run "$SCRIPT" lungo --cluster auction --group logistics
+    [ "$status" -eq 2 ]
+}
+
+@test "--cluster with an unknown role is a usage error" {
+    run "$SCRIPT" lungo --cluster nonsense
+    [ "$status" -eq 2 ]
 }

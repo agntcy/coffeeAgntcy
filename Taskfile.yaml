@@ -138,6 +138,171 @@ tasks:
     cmds:
       - scripts/helm/update_chart_locks.bash
 
+  kind:build:
+    desc: >-
+      Build the images of one kind role with the CI build matrix.
+    summary: |
+      Usage:   task kind:build -- [--role R] [--images a,b] [--tag T]
+      Example: task kind:build -- --role auction
+      Sequential docker builds for the platform of the daemon, tagged kind-<namespace> and labelled with the clone namespace. See scripts/kind/build_images.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/build_images.bash {{.CLI_ARGS}}
+
+  kind:clean:
+    desc: >-
+      Remove every kind cluster resource of this clone's namespace, after a confirmation.
+    summary: |
+      Usage:   task kind:clean -- [--yes] [--namespace N]
+      Example: task kind:clean -- --yes
+      Lists the clusters, networks and containers of the namespace (exact names plus this clone's label), asks, then removes them. Exits 2 without a terminal unless --yes is given; an agent never passes --yes itself. --namespace targets another namespace on purpose. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash clean {{.CLI_ARGS}}
+
+  kind:directory:
+    desc: >-
+      Install the AGNTCY Directory into a kind cluster and publish the OASF records.
+    summary: |
+      Usage:   task kind:directory -- [--role R]
+      Example: task kind:directory -- --role recruiter
+      Postgres, zot and the directory API server of the compose recruiter profile as Deployments, then push_oasf_records.sh through a port-forward (needs dirctl and jq on the PATH). See scripts/kind/directory.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/directory.bash {{.CLI_ARGS}}
+
+  kind:down:
+    desc: >-
+      Remove the kind cluster of one role, the containers on its network and the network.
+    summary: |
+      Usage:   task kind:down -- [--role R]
+      Example: task kind:down -- --role auction
+      Removes only what carries this clone's name and label, and leaves anything else it finds under those names with an error. Nothing to remove is success. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash down {{.CLI_ARGS}}
+
+  kind:env:
+    desc: >-
+      Print the kubeconfig and the names of the kind cluster of one role.
+    summary: |
+      Usage:   task kind:env -- [--role R]
+      Example: task kind:env -- --role auction
+      Prints KUBECONFIG, KIND_CLUSTER_NAME and KIND_NETWORK as lines to eval (prefix them with export). See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash env {{.CLI_ARGS}}
+
+  kind:install:
+    desc: >-
+      Install the parts of one kind role into its cluster with helmfile.
+    summary: |
+      Usage:   task kind:install -- [--role R] [--tag T] [--proxy-url U] [--proxy-key K] [--model M]
+      Example: task kind:install -- --role auction
+      Disables every chart outside the role, pins the loaded images and uses the fake model proxy. See scripts/kind/install_group.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/install_group.bash {{.CLI_ARGS}}
+
+  kind:list:
+    desc: >-
+      List the kind cluster resources of this clone's namespace.
+    summary: |
+      Usage:   task kind:list
+      Example: task kind:list
+      One line per cluster, container and network, nothing else. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash list {{.CLI_ARGS}}
+
+  kind:load:
+    desc: >-
+      Load the built images of one kind role into the nodes of its cluster.
+    summary: |
+      Usage:   task kind:load -- [--role R] [--images a,b] [--tag T]
+      Example: task kind:load -- --role auction
+      No registry: docker save piped into ctr import in every node. See scripts/kind/load_images.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/load_images.bash {{.CLI_ARGS}}
+
+  kind:proxy:
+    desc: >-
+      Start the fake model proxy container on the network of one kind cluster.
+    summary: |
+      Usage:   task kind:proxy -- [--role R] [--token KEY]
+      Example: task kind:proxy -- --role auction
+      Serves the lungo recordings at http://<cluster>-proxy:4000 and prints the settings for the services. See scripts/kind/proxy.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/proxy.bash {{.CLI_ARGS}}
+
+  kind:observability:
+    desc: >-
+      Check the observability stack of one kind role (spans, datasource, dashboard).
+    summary: |
+      Usage:   task kind:observability -- [--role R] [--timeout S]
+      Example: task kind:observability -- --role observability
+      After kind:smoke: requires spans of the lungo services in the otel_traces table of ClickHouse, a healthy ClickHouse datasource in Grafana and the
+      provisioned dashboard. See scripts/kind/observability_check.bash and .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/observability_check.bash {{.CLI_ARGS}}
+
+  kind:smoke:
+    desc: >-
+      Ask the supervisor of one kind role its first suggested prompt.
+    summary: |
+      Usage:   task kind:smoke -- [--role R] [--health-timeout S] [--prompt-timeout S]
+      Example: task kind:smoke -- --role logistics
+      Forwards the supervisor service, waits for /health and requires a 200 with a non-empty response from the fake model. See scripts/kind/smoke.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/smoke.bash {{.CLI_ARGS}}
+
+  kind:test:
+    desc: >-
+      Run the whole kind test of one role and remove its cluster.
+    summary: |
+      Usage:   task kind:test -- [--role R] [--keep] [--skip-build]
+      Example: task kind:test -- --role logistics
+      Up, build, load, proxy, install, wait, smoke (and the observability check of a role with ClickHouse and Grafana), then down (also after a failure unless --keep). See scripts/kind/run_group.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/run_group.bash {{.CLI_ARGS}}
+
+  kind:up:
+    desc: >-
+      Create the kind cluster of one role on its own network.
+    summary: |
+      Usage:   task kind:up -- [--role R]
+      Example: task kind:up -- --role auction
+      R is one of auction, full, lungo, logistics, observability, recruiter, supply-chain (default lungo). Refuses a name that already exists and rolls back a failed start. The kubeconfig goes to .tools/kind/<cluster>.kubeconfig inside the clone. See scripts/kind/cluster.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/cluster.bash up {{.CLI_ARGS}}
+
+  kind:wait:
+    desc: >-
+      Wait until every workload of one kind cluster has rolled out.
+    summary: |
+      Usage:   task kind:wait -- [--role R] [--timeout SECONDS]
+      Example: task kind:wait -- --role auction --timeout 600
+      Names the workloads that are not ready and prints the pods on failure. See scripts/kind/wait_ready.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/wait_ready.bash {{.CLI_ARGS}}
+
+  kind:weather:
+    desc: >-
+      Start the Open-Meteo stub container on the network of one kind cluster.
+    summary: |
+      Usage:   task kind:weather -- [--role R]
+      Example: task kind:weather -- --role auction
+      Serves the stub of the host tests at http://<cluster>-weather:8080/v1/forecast so that the Colombia farm sees the forecast its recordings hold. See scripts/kind/weather_stub.bash and
+      .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md.
+    cmds:
+      - scripts/kind/weather_stub.bash {{.CLI_ARGS}}
+
   links:check:
     desc: >-
       Check that every relative markdown link in every git-tracked *.md

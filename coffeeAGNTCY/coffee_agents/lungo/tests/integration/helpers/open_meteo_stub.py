@@ -43,7 +43,7 @@ class OpenMeteoStubServer:
         with self._lock:
             return self._mode
 
-    def start(self) -> None:
+    def start(self, host: str = "127.0.0.1", port: int = 0) -> None:
         stub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -65,10 +65,10 @@ class OpenMeteoStubServer:
                 self.end_headers()
                 self.wfile.write(payload)
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        host, port = self._server.server_address
-        self.port = int(port)
-        self.url = f"http://{host}:{self.port}"
+        self._server = ThreadingHTTPServer((host, port), Handler)
+        self.port = int(self._server.server_address[1])
+        # A stub bound to every interface is still addressed on the loopback by its owner.
+        self.url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{self.port}"
 
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
@@ -84,3 +84,16 @@ class OpenMeteoStubServer:
 
     def forecast_base_url(self) -> str:
         return f"{self.url}/v1/forecast"
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Serve the Open-Meteo stub until interrupted.")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=0)
+    args = parser.parse_args()
+    server = OpenMeteoStubServer()
+    server.start(host=args.host, port=args.port)
+    print(f"serving {server.forecast_base_url()}", flush=True)
+    threading.Event().wait()

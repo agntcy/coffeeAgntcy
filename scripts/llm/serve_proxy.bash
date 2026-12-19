@@ -5,7 +5,7 @@
 # of the UI ask it instead of the real model. Calls no model and needs no
 # credentials.
 #
-# Usage: serve_proxy.bash <corto|lungo> [--port N] [--host H] [--mode modal|sample] [--seed N]
+# Usage: serve_proxy.bash <corto|lungo> [--port N] [--host H] [--mode modal|sample] [--seed N] [--token KEY]
 #
 # See .agents/skills/repo-tooling/replaying-prompt-responses/SKILL.md.
 set -uo pipefail
@@ -14,7 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 usage() {
-    echo "usage: serve_proxy.bash <corto|lungo> [--port N] [--host H] [--mode modal|sample] [--seed N]" >&2
+    echo "usage: serve_proxy.bash <corto|lungo> [--port N] [--host H] [--mode modal|sample] [--seed N] [--token KEY]" >&2
 }
 
 if [[ $# -lt 1 ]]; then

@@ -24,6 +24,8 @@ flowchart TD
     sync --> dpy["docker/Dockerfile.python-agent: ARG defaults and digests"]
     sync --> dmimg["scripts/lib/dir-mcp-image.txt"]
     sync --> dmcompose["lungo and recruiter compose: dir-mcp image line"]
+    sync --> dcimg["dir-ctl and dir-apiserver image records, FROM and compose image lines"]
+    sync --> denv["upstream apiserver.env snapshot, generated apiserver.env files, Directory version strings"]
     nodedetail --> dui
     uvimg --> dpy
     dmimg --> dpy
@@ -72,7 +74,9 @@ The uv CLI that CI itself runs comes from `astral-sh/setup-uv` in `.github/workf
 
 Python agent images used uv 0.11.16 before this pin took over the `FROM` line. They now build on `UV_VERSION`, so the uv that runs `uv sync --locked` is a newer 0.x minor. Mention it in the release notes migration block.
 
-`task versions:sync` (`scripts/tools/sync_versions.bash`) writes the `ARG UV_VERSION` default, `scripts/lib/uv-image.txt`, and the `@sha256:` on that `FROM` line. The last two are the manifest-list digest of `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. Renovate runs that script on a `versions.sh` bump and leaves the dir-ctl `FROM` line in the same Dockerfile managed.
+`task versions:sync` (`scripts/tools/sync_versions.bash`) writes the `ARG UV_VERSION` default, `scripts/lib/uv-image.txt`, and the `@sha256:` on that `FROM` line. The last two are the manifest-list digest of `astral/uv:<UV_VERSION>-python3.13-trixie-slim`. Renovate runs that script on a `versions.sh` bump.
+
+`DIRCTL_VERSION` (`v<major>.<minor>.<patch>`) is the version of one agntcy/dir release, whose `dirctl` binary, `dir-ctl` image and `dir-apiserver` image share a tag. `task versions:sync` rewrites the `dir-ctl` `FROM` line in `docker/Dockerfile.python-agent` and the `dir-apiserver` `image:` line in the lungo and recruiter compose files (tag and digest, records `scripts/lib/dir-ctl-image.txt` and `scripts/lib/dir-apiserver-image.txt`), the `DIRCTL_VERSION` constant of the recruiter integration tests, the Directory version the lungo UI shows (the two Helm values files, `.env.example` and `urls.ts`), the release download hint of `push_oasf_records.sh`, and the Directory version in the lungo Directory integration doc and the recruiter README. The Directory API server settings are the upstream `install/docker/apiserver.env` at that tag, kept unmodified in `scripts/lib/dir-apiserver-upstream.env` (fetched only when its first line names another tag). Each `apiserver.env` is generated from it with the overlay `apiserver.overrides.env` next to it, which holds only our deviations; an overlay key that the upstream file does not have fails the run. Renovate bumps `DIRCTL_VERSION` and runs the sync, and its own `dir-ctl` and `dir-apiserver` image updates are disabled so the copies cannot drift. A Directory upgrade is therefore one reviewed PR whose diff shows the upstream settings change in the snapshot.
 
 The dir-mcp image works the same way for `DIR_MCP_VERSION`. The same sync writes the `ARG DIR_MCP_VERSION` default and the `@sha256:` on the dir-mcp `FROM` line in `docker/Dockerfile.python-agent`, `scripts/lib/dir-mcp-image.txt`, and the `image:` line of the `dir-mcp-server` service in the lungo and recruiter compose files, which cannot read an `ARG`. The record holds the manifest-list digest of `ghcr.io/agntcy/dir-mcp:<DIR_MCP_VERSION>`, read from ghcr.io only when the record is for another version. Each default and each compose line has a `# managed by task versions:sync` comment above it. Renovate's dockerfile and docker-compose managers are disabled for the dir-mcp image, so a `DIR_MCP_VERSION` bump is the only way its pins change. The docs name the image without a tag. `DIR_MCP_VERSION` is a plain `<major>.<minor>.<patch>` version: the sync refuses a build suffix such as `-mcp.1` before it writes any file, and Renovate proposes plain releases only.
 

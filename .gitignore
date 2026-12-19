@@ -223,3 +223,6 @@ todo.local.md
 
 # Supply Chain Commitment run artifacts (transcripts, records, verdicts).
 /coffeeAGNTCY/coffee_agents/lungo/runs/
+
+# Subcharts that helmfile builds for the local cluster (see scripts/kind/install_group.bash)
+coffeeAGNTCY/coffee_agents/lungo/deployment/helm/local-cluster/charts/

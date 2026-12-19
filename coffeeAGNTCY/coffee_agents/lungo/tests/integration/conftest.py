@@ -25,6 +25,7 @@ from pathlib import Path
 import config.config  # noqa: F401 # Note: imports config.config to set environment variables.
 import pytest
 from fastapi.testclient import TestClient
+from tests.integration._cluster_serve import in_cluster_mode
 from tests.integration.helpers.docker_helpers import (
     _compose_logs,
     down,
@@ -196,7 +197,7 @@ _session_docker_torn_down = False
 def _teardown_session_docker():
     """Run docker compose down so session containers (slim, nats, grafana, etc.) are stopped. Idempotent."""
     global _session_docker_torn_down
-    if _session_docker_torn_down:
+    if _session_docker_torn_down or in_cluster_mode():
         return
     _session_docker_torn_down = True
     print(
@@ -260,6 +261,10 @@ atexit.register(_shutdown_otel_sdk)
 
 @pytest.fixture(scope="session", autouse=True)
 def orchestrate_session_services():
+    if in_cluster_mode():
+        # The services and their infrastructure run in the cluster.
+        yield
+        return
     print("\n--- Setting up session level service integrations ---")
     down(files)
     remove_container_if_exists("lungo-slim")

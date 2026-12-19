@@ -19,6 +19,23 @@
 # line of the dir-mcp service in the lungo and recruiter compose files, which
 # cannot read an ARG. The digest comes from ghcr.io.
 #
+# dirctl: DIRCTL_VERSION (v<major>.<minor>.<patch>) is the version of the whole
+# agntcy/dir release, whose dirctl binary, dir-ctl image and dir-apiserver
+# image share one tag. The generator rewrites the dir-ctl FROM line in
+# docker/Dockerfile.python-agent and the dir-apiserver image: line in the lungo
+# and recruiter compose files (tag and digest, records
+# scripts/lib/dir-ctl-image.txt and scripts/lib/dir-apiserver-image.txt), the
+# recruiter test constant DIRCTL_VERSION, the Directory version the lungo UI
+# shows (the Helm values, .env.example and urls.ts), the download hint of
+# push_oasf_records.sh and the Directory version in two docs.
+#
+# The Directory API server settings are the upstream file at that tag
+# (scripts/lib/dir-apiserver-upstream.env, fetched from raw.githubusercontent.com
+# only when its first line names another tag than the pin) with an overlay
+# applied: apiserver.env is generated next to its apiserver.overrides.env,
+# which holds only our deviations. An overlay key the upstream file does not
+# have fails the run, so a setting that upstream removed cannot linger.
+#
 # Each ARG default, and each compose image line, has the line
 # "# managed by task versions:sync" above it.
 # A digest is fetched from its registry (Docker Hub for node and uv, ghcr.io
@@ -34,8 +51,10 @@
 # with the committed ones. Any difference, or a digest record for another
 # version than the pin, is reported and the exit status is 1.
 #
-# NODE_IMAGE_DIGEST, UV_IMAGE_DIGEST and DIR_MCP_IMAGE_DIGEST, when set, are
-# used instead of a registry fetch (tests). REPO_ROOT, when set, is the tree to edit (tests).
+# NODE_IMAGE_DIGEST, UV_IMAGE_DIGEST, DIR_MCP_IMAGE_DIGEST, DIR_CTL_IMAGE_DIGEST
+# and DIR_APISERVER_IMAGE_DIGEST, when set, are used instead of a registry
+# fetch, and DIR_APISERVER_ENV_UPSTREAM, a file, instead of the upstream
+# apiserver.env download (tests). REPO_ROOT, when set, is the tree to edit (tests).
 # Otherwise the repo that contains this script.
 #
 # Usage: scripts/tools/sync_versions.bash [--check]
@@ -71,6 +90,11 @@ UV_TAG_SUFFIX="-python3.13-trixie-slim"
 DIR_MCP_IMAGE_REL="scripts/lib/dir-mcp-image.txt"
 DIR_MCP_DOCKERFILE_REL="docker/Dockerfile.python-agent"
 DIR_MCP_REPOSITORY="ghcr.io/agntcy/dir-mcp"
+DIR_CTL_IMAGE_REL="scripts/lib/dir-ctl-image.txt"
+DIR_CTL_REPOSITORY="ghcr.io/agntcy/dir-ctl"
+DIR_APISERVER_IMAGE_REL="scripts/lib/dir-apiserver-image.txt"
+DIR_APISERVER_REPOSITORY="ghcr.io/agntcy/dir-apiserver"
+UPSTREAM_ENV_REL="scripts/lib/dir-apiserver-upstream.env"
 
 # Literal markdown backticks: the marker the version check looks for.
 # shellcheck disable=SC2016
@@ -90,6 +114,34 @@ DIR_MCP_COMPOSE_RELS=(
     "coffeeAGNTCY/coffee_agents/recruiter/docker/docker-compose.yaml"
 )
 
+DIR_APISERVER_COMPOSE_RELS=("${DIR_MCP_COMPOSE_RELS[@]}")
+
+# Files that show or use the DIRCTL_VERSION tag as text. Each must hold at
+# least one version after one of the DIRCTL_TOKEN_CONTEXTS.
+DIRCTL_TOKEN_RELS=(
+    "coffeeAGNTCY/coffee_agents/recruiter/tests/integration/conftest.py"
+    "coffeeAGNTCY/coffee_agents/lungo/deployment/helm/local-cluster/values.yaml"
+    "coffeeAGNTCY/coffee_agents/lungo/deployment/helm/ui/values.yaml"
+    "coffeeAGNTCY/coffee_agents/lungo/frontend/.env.example"
+    "coffeeAGNTCY/coffee_agents/lungo/frontend/src/urls.ts"
+    "coffeeAGNTCY/coffee_agents/lungo/scripts/push_oasf_records.sh"
+    "coffeeAGNTCY/coffee_agents/lungo/docs/agent_directory_integration.md"
+    "coffeeAGNTCY/coffee_agents/recruiter/README.md"
+)
+
+# The texts that come right before a Directory version in those files,
+# separated by |. Only a v<x>.<y>.<z> right after one is rewritten, so the
+# version of another tool on the same line (zot, postgres) stays.
+# shellcheck disable=SC2016
+DIRCTL_TOKEN_CONTEXTS='AGNTCY Directory |dir-apiserver:|dir-ctl:|dirctl` |CLI tool (|VITE_DIRECTORY_VERSION: |VITE_DIRECTORY_VERSION=|directoryVersion: "|DIRCTL_VERSION = "|agntcy/dir/releases/download/'
+
+# The generated apiserver.env files. Next to each is its overlay,
+# apiserver.overrides.env, which a human edits.
+DIR_ENV_RELS=(
+    "coffeeAGNTCY/coffee_agents/lungo/config/docker/dir/apiserver.env"
+    "coffeeAGNTCY/coffee_agents/recruiter/docker/configs/dir/apiserver.env"
+)
+
 ENGINE_RELS=(
     "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package.json"
     "coffeeAGNTCY/coffee_agents/corto/exchange/frontend/package-lock.json"
@@ -106,7 +158,19 @@ ALL_RELS=(
     "${DIR_MCP_COMPOSE_RELS[@]}"
     "${ENGINE_RELS[@]}"
     "${DOC_RELS[@]}"
+    "$DIR_CTL_IMAGE_REL"
+    "$DIR_APISERVER_IMAGE_REL"
+    "$UPSTREAM_ENV_REL"
+    "${DIRCTL_TOKEN_RELS[@]}"
+    "${DIR_ENV_RELS[@]}"
 )
+
+# Files the generator reads and never writes.
+INPUT_RELS=()
+for env_rel in "${DIR_ENV_RELS[@]}"; do
+    INPUT_RELS+=("${env_rel%apiserver.env}apiserver.overrides.env")
+done
+unset env_rel
 
 # Digest records that name another version than the pin, found in check
 # mode where the right digest cannot be known without the network.
@@ -123,6 +187,12 @@ die() {
 validate_dir_mcp_version() {
     if [[ ! "$DIR_MCP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         die "DIR_MCP_VERSION must be a plain <major>.<minor>.<patch> version, got ${DIR_MCP_VERSION}: a -mcp.<build> suffix is not supported"
+    fi
+}
+
+validate_dirctl_version() {
+    if [[ ! "$DIRCTL_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        die "DIRCTL_VERSION must be v<major>.<minor>.<patch>, got ${DIRCTL_VERSION}"
     fi
 }
 
@@ -158,7 +228,7 @@ read_record() {
     while IFS= read -r line || [[ -n "$line" ]]; do
         [[ "$line" =~ ^# ]] && continue
         [[ -z "$line" ]] && continue
-        if [[ "$line" =~ ^([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]+(sha256:[0-9a-f]{64})$ ]]; then
+        if [[ "$line" =~ ^(v?[0-9]+\.[0-9]+\.[0-9]+)[[:space:]]+(sha256:[0-9a-f]{64})$ ]]; then
             version="${BASH_REMATCH[1]}"
             digest="${BASH_REMATCH[2]}"
             count=$((count + 1))
@@ -322,6 +392,127 @@ rewrite_compose_image() {
     cat "$tmp" >"$file"
 }
 
+# rewrite_from_tag_digest <relative path> <image prefix> <tag> <digest>
+# Sets the tag and the digest on the first FROM line that names the image
+# prefix (for example "ghcr.io/agntcy/dir-ctl:"), keeping the rest of the line.
+rewrite_from_tag_digest() {
+    local file="$ROOT/$1" prefix="$2" tag="$3" digest="$4" tmp="$TMP_DIR/out"
+    awk -v prefix="$prefix" -v tag="$tag" -v digest="$digest" '
+        BEGIN { done = 0 }
+        done == 0 && /^FROM / && (i = index($0, prefix)) > 0 {
+            rest = substr($0, i + length(prefix))
+            if (match(rest, /^[^@[:space:]]+@sha256:[0-9a-f]+/)) {
+                $0 = substr($0, 1, i - 1) prefix tag "@" digest substr(rest, RLENGTH + 1)
+                done = 1
+            }
+        }
+        { print }
+        END { if (done == 0) exit 2 }
+    ' "$file" >"$tmp" || die "$file has no digest-pinned FROM ${prefix%:} line"
+    cat "$tmp" >"$file"
+}
+
+# rewrite_dirctl_tokens <relative path>: sets DIRCTL_VERSION on every
+# v<x>.<y>.<z> that follows one of the DIRCTL_TOKEN_CONTEXTS.
+rewrite_dirctl_tokens() {
+    local rel="$1" file="$ROOT/$1" tmp="$TMP_DIR/out"
+    CONTEXTS="$DIRCTL_TOKEN_CONTEXTS" VER="$DIRCTL_VERSION" awk '
+        BEGIN { n = split(ENVIRON["CONTEXTS"], ctx, "|"); ver = ENVIRON["VER"]; done = 0 }
+        {
+            line = $0
+            for (c = 1; c <= n; c++) {
+                out = ""
+                while ((i = index(line, ctx[c])) > 0) {
+                    out = out substr(line, 1, i - 1 + length(ctx[c]))
+                    line = substr(line, i + length(ctx[c]))
+                    if (match(line, /^v[0-9]+\.[0-9]+\.[0-9]+/)) {
+                        line = ver substr(line, RLENGTH + 1)
+                        done = 1
+                    }
+                }
+                line = out line
+            }
+            print line
+        }
+        END { if (done == 0) exit 2 }
+    ' "$file" >"$tmp" || die "$rel has no Directory version to rewrite"
+    cat "$tmp" >"$file"
+}
+
+# upstream_env_tag: the tag the snapshot names on its first line, empty when
+# the snapshot is missing or has no such line.
+upstream_env_tag() {
+    local file="$ROOT/$UPSTREAM_ENV_REL" first
+    [[ -f "$file" ]] || return 0
+    IFS= read -r first <"$file" || true
+    if [[ "$first" =~ ^\#\ Upstream\ agntcy/dir\ (v[0-9]+\.[0-9]+\.[0-9]+)\ install/docker/apiserver\.env, ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+    fi
+}
+
+# write_apiserver_env <generated relative path>: the upstream snapshot with
+# the overlay's values in place of the upstream ones, under a header.
+write_apiserver_env() {
+    local rel="$1" overlay key line tag="$DIRCTL_VERSION" tmp="$TMP_DIR/env"
+    local overlay_rel="${rel%apiserver.env}apiserver.overrides.env"
+    overlay="$ROOT/$overlay_rel"
+    [[ -f "$overlay" ]] || die "$overlay_rel is missing: it holds the settings that differ from the upstream apiserver.env"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ ^([A-Za-z0-9_]+)= ]] || continue
+        key="${BASH_REMATCH[1]}"
+        grep -q "^${key}=" "$ROOT/$UPSTREAM_ENV_REL" ||
+            die "$overlay_rel sets $key, which the upstream file for $tag does not have"
+    done <"$overlay"
+    {
+        echo "# Generated by task versions:sync from $UPSTREAM_ENV_REL (agntcy/dir $tag)"
+        echo "# and apiserver.overrides.env next to this file. Do not edit: change the overlay."
+        awk -v overlay="$overlay" '
+            BEGIN {
+                while ((getline l < overlay) > 0) {
+                    if (match(l, /^[A-Za-z0-9_]+=/)) {
+                        k = substr(l, 1, RLENGTH - 1)
+                        ov[k] = l
+                    }
+                }
+            }
+            NR == 1 { next }
+            {
+                if (match($0, /^[A-Za-z0-9_]+=/)) {
+                    k = substr($0, 1, RLENGTH - 1)
+                    if (k in ov) { print ov[k]; next }
+                }
+                print
+            }
+        ' "$ROOT/$UPSTREAM_ENV_REL"
+    } >"$tmp"
+    cat "$tmp" >"$ROOT/$rel"
+}
+
+sync_dir_apiserver_env() {
+    local tag body="$TMP_DIR/upstream-body" rel
+    tag="$(upstream_env_tag)"
+    if [[ "$tag" != "$DIRCTL_VERSION" ]]; then
+        if [[ "$MODE" == "check" ]]; then
+            STALE+=("$UPSTREAM_ENV_REL names ${tag:-no version}, but the pin is $DIRCTL_VERSION")
+            return 0
+        fi
+        if [[ -n "${DIR_APISERVER_ENV_UPSTREAM:-}" ]]; then
+            cat "$DIR_APISERVER_ENV_UPSTREAM" >"$body"
+        else
+            curl -fsSL "https://raw.githubusercontent.com/agntcy/dir/${DIRCTL_VERSION}/install/docker/apiserver.env" >"$body" ||
+                die "could not download install/docker/apiserver.env of agntcy/dir ${DIRCTL_VERSION}"
+        fi
+        mkdir -p "$(dirname "$ROOT/$UPSTREAM_ENV_REL")"
+        {
+            echo "# Upstream agntcy/dir ${DIRCTL_VERSION} install/docker/apiserver.env, unmodified below. Regenerated by task versions:sync."
+            cat "$body"
+        } >"$ROOT/$UPSTREAM_ENV_REL"
+    fi
+    for rel in "${DIR_ENV_RELS[@]}"; do
+        write_apiserver_env "$rel"
+    done
+}
+
 rewrite_engines() {
     local file="$ROOT/$1" tmp="$TMP_DIR/out"
     awk -v ver="$NODE_VERSION" '
@@ -403,6 +594,36 @@ sync_dir_mcp() {
     rewrite_arg_default "$DIR_MCP_DOCKERFILE_REL" DIR_MCP_VERSION "$DIR_MCP_VERSION"
 }
 
+# resolve_dirctl_image <override> <record> <repository>
+# Resolves the digest of <repository>:DIRCTL_VERSION. Writes the record when
+# the digest is known, and sets IMAGE_DIGEST to the digest to put on the image
+# lines: the known one, or in check mode the recorded one (or a placeholder),
+# so that a stale tag is still named.
+resolve_dirctl_image() {
+    local override="$1" record="$2" repo="$3"
+    resolve_digest "$override" "$DIRCTL_VERSION" "$record" "$repo" "$DIRCTL_VERSION"
+    if [[ -n "$DIGEST" ]]; then
+        write_record "$record" "${repo}:<version>" "$DIRCTL_VERSION" "$DIGEST"
+        IMAGE_DIGEST="$DIGEST"
+    else
+        IMAGE_DIGEST="${RECORD_DIGEST:-sha256:0000000000000000000000000000000000000000000000000000000000000000}"
+    fi
+}
+
+sync_dirctl() {
+    local rel
+    resolve_dirctl_image "${DIR_CTL_IMAGE_DIGEST:-}" "$DIR_CTL_IMAGE_REL" "$DIR_CTL_REPOSITORY"
+    rewrite_from_tag_digest "$DIR_MCP_DOCKERFILE_REL" "${DIR_CTL_REPOSITORY}:" "$DIRCTL_VERSION" "$IMAGE_DIGEST"
+    resolve_dirctl_image "${DIR_APISERVER_IMAGE_DIGEST:-}" "$DIR_APISERVER_IMAGE_REL" "$DIR_APISERVER_REPOSITORY"
+    for rel in "${DIR_APISERVER_COMPOSE_RELS[@]}"; do
+        rewrite_compose_image "$rel" "${DIR_APISERVER_REPOSITORY}:" "$DIRCTL_VERSION" "$IMAGE_DIGEST"
+    done
+    for rel in "${DIRCTL_TOKEN_RELS[@]}"; do
+        rewrite_dirctl_tokens "$rel"
+    done
+    sync_dir_apiserver_env
+}
+
 # One checksum per file under ROOT, so a run that changes nothing can say so.
 snapshot() {
     local rel
@@ -418,15 +639,17 @@ snapshot() {
 run_sync() {
     local before after
     validate_dir_mcp_version
+    validate_dirctl_version
     before="$(snapshot)"
     sync_node
     sync_uv
     sync_dir_mcp
+    sync_dirctl
     after="$(snapshot)"
     if [[ "$before" == "$after" ]]; then
-        echo "node, uv and dir-mcp consumers already match $NODE_VERSION, $UV_VERSION and $DIR_MCP_VERSION" >&2
+        echo "node, uv, dir-mcp and dirctl consumers already match $NODE_VERSION, $UV_VERSION, $DIR_MCP_VERSION and $DIRCTL_VERSION" >&2
     else
-        echo "updated node consumers to $NODE_VERSION, the uv image to $UV_VERSION and the dir-mcp image to $DIR_MCP_VERSION" >&2
+        echo "updated node consumers to $NODE_VERSION, the uv image to $UV_VERSION, the dir-mcp image to $DIR_MCP_VERSION and the Directory consumers to $DIRCTL_VERSION" >&2
     fi
 }
 
@@ -435,8 +658,9 @@ run_sync() {
 run_check() {
     local rel differs=0 message
     validate_dir_mcp_version
+    validate_dirctl_version
     ROOT="$TMP_DIR/tree"
-    for rel in "${ALL_RELS[@]}"; do
+    for rel in "${ALL_RELS[@]}" "${INPUT_RELS[@]}"; do
         if [[ -f "$REPO_ROOT/$rel" ]]; then
             mkdir -p "$(dirname "$ROOT/$rel")"
             cp -p "$REPO_ROOT/$rel" "$ROOT/$rel"
@@ -445,6 +669,7 @@ run_check() {
     sync_node
     sync_uv
     sync_dir_mcp
+    sync_dirctl
     for message in "${STALE[@]}"; do
         echo "$message" >&2
         differs=1
@@ -462,7 +687,7 @@ run_check() {
         echo "Run: task versions:sync" >&2
         exit 1
     fi
-    echo "node, uv and dir-mcp consumers match $NODE_VERSION, $UV_VERSION and $DIR_MCP_VERSION" >&2
+    echo "node, uv, dir-mcp and dirctl consumers match $NODE_VERSION, $UV_VERSION, $DIR_MCP_VERSION and $DIRCTL_VERSION" >&2
 }
 
 if [[ "$MODE" == "check" ]]; then

@@ -4,8 +4,10 @@ description: >-
   Runs task versions:check to confirm every versions.sh pin is the only
   copy of that tool. Use when changing a pin, a Node or uv install,
   docker/Dockerfile.ui, docker/Dockerfile.python-agent, a compose build
-  or dir-mcp image line, a frontend engines field, or a doc that states
-  the Node version or names a dir-mcp image tag.
+  or dir-mcp or dir-apiserver image line, an apiserver.env, a frontend
+  engines field, or a doc that states
+  the Node version or names a dir-mcp image tag. The apiserver.env files
+  are generated from an overlay: edit apiserver.overrides.env.
 ---
 
 # Checking version sync
@@ -55,7 +57,8 @@ for the underlying rule.
         "without passing UV_VERSION", read UV_VERSION from
         scripts/lib/versions.sh into a step output and pass
         version: ${{ steps.<id>.outputs.UV_VERSION }}. For a uv digest
-        or ARG default, or a dir-mcp digest or compose image line, run:
+        or ARG default, a dir-mcp or dir-ctl digest, a compose image line or an
+        apiserver.env, run:
         task versions:sync
 - [ ] 5. Re-run task versions:check to confirm it's clean
 ```

@@ -8,9 +8,11 @@ import { startServe } from "../../../../ui_testkit/src/serve.mjs"
 
 const FRONTEND_DIR = resolve(import.meta.dirname, "../..")
 const LUNGO_DIR = resolve(FRONTEND_DIR, "..")
+const REPO_ROOT = resolve(LUNGO_DIR, "../../..")
 
 // Starts what the UI tests need and returns the teardown:
-//   1. pytest in serve mode: the agents of one group, the supervisor of the group
+//   1. pytest in serve mode (or, against a kind cluster, scripts/kind/serve.bash,
+//      which forwards the services of the cluster and writes the same manifest): the agents of one group, the supervisor of the group
 //      and the agentic workflows API as real HTTP servers, with the manifest of
 //      the served prompts and the VITE_* variables the frontend needs;
 //   2. the dev server of the frontend, pointed at them.
@@ -18,19 +20,18 @@ const LUNGO_DIR = resolve(FRONTEND_DIR, "..")
 // environment, which the workers inherit.
 export default async function globalSetup() {
   const workDir = mkdtempSync(join(tmpdir(), "lungo-ui-"))
-  const vitePort = await freePort()
+  // Against a kind cluster (UI_CLUSTER_ROLE, set by `run_ui_tests.bash --cluster`)
+  // the services allow the origins of the local dev setup, so the page is served
+  // on the port 3000 they know (UI_VITE_PORT overrides it).
+  const clusterRole = process.env.UI_CLUSTER_ROLE
+  const vitePort = clusterRole ? Number(process.env.UI_VITE_PORT ?? 3000) : await freePort()
   const frontendUrl = `http://localhost:${vitePort}`
 
   const serve = await startServe({
-    command: "uv",
-    args: [
-      "run",
-      "pytest",
-      "tests/integration/ui_serve",
-      "-p",
-      "no:cacheprovider",
-      "-s",
-    ],
+    command: clusterRole ? join(REPO_ROOT, "scripts/kind/serve.bash") : "uv",
+    args: clusterRole
+      ? ["--role", clusterRole]
+      : ["run", "pytest", "tests/integration/ui_serve", "-p", "no:cacheprovider", "-s"],
     cwd: LUNGO_DIR,
     env: {
       UI_SERVE_GROUP: process.env.UI_SERVE_GROUP ?? "auction",

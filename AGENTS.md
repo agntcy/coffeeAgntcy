@@ -33,6 +33,7 @@ new one (see `.agents/rules/formatting/organize-large-collections.md`).
 | Running UI tests | [.agents/skills/repo-tooling/running-ui-tests/SKILL.md](.agents/skills/repo-tooling/running-ui-tests/SKILL.md) - `task test:ui -- <corto\|lungo> --backend fake\|real`; Playwright with a pytest serve run, fake model in CI |
 | Set up repo tooling | [.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md](.agents/skills/repo-tooling/setup-repo-tooling/SKILL.md) |
 | Sync Renovate | [.agents/skills/repo-tooling/sync-renovate/SKILL.md](.agents/skills/repo-tooling/sync-renovate/SKILL.md) - `task renovate:sync`; run by the Renovate workflow |
+| Test charts on kind | [.agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md](.agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md) - `task kind:up`, `kind:build`, `kind:load`, `kind:proxy`, `kind:weather`, `kind:directory`, `kind:install`, `kind:wait`, `kind:smoke`, `kind:test`, `kind:down`, `kind:env`, `kind:list`, `kind:clean` |
 
 ### Quality checks
 
