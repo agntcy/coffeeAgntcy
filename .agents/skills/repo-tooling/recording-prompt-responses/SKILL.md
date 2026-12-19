@@ -41,7 +41,9 @@ and needs credentials.
   the real model proxy (for example the `.env` of another clone). Pass it
   with `--env-file`. Never copy it into the repository and never print it.
 - A new recording replaces the old file as a whole, it is never merged.
+- A recording is keyed by the exact model requests, so any change to a system prompt, a classifier, a tool schema or the messages an agent sends makes the recordings of every prompt that reaches it stale. Record those prompts again (the auction router fix needed all seven auction prompts re-recorded).
 - Recordings are committed, so review the file before committing it.
+- A sequence of prompts (the recruiter's `seq:1..5`) is recorded in one run, through its last prompt, which records every step and writes one recording per prompt. Never record a middle prompt alone: the harness skips it and names the last prompt. A prompt whose stack runs in Docker (the recruiter) reaches the proxy at `host.docker.internal`: the lungo `tests/conftest.py` binds the proxy beyond loopback for that, so no variable is needed in front of the command.
 - The test must call `llm_recorder.begin(prompt_id)` before the pipeline
   runs, then loop `llm_samples` times and call `llm_recorder.add_final(answer)`
   after each run, see

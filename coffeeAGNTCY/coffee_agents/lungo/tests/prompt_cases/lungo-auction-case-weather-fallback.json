@@ -1,0 +1,15 @@
+{
+  "agents": [
+    "weather-mcp",
+    "colombia-farm"
+  ],
+  "prompt": "What is the inventory of coffee in the Colombia farm?",
+  "group": "auction",
+  "markers": {
+    "open_meteo_stub": "error",
+    "use_weather_fallback": "true"
+  },
+  "required_patterns": [
+    "\\b[\\d,]+(?:\\.\\d+)?\\s*(pounds|lbs\\.?|kg|kilograms?|kilos?)\\b"
+  ]
+}

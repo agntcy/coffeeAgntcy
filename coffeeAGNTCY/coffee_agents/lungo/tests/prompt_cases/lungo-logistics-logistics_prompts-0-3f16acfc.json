@@ -1,0 +1,26 @@
+{
+  "agents": [
+    "logistics-farm",
+    "accountant",
+    "shipper"
+  ],
+  "required_terms": [
+    "successfully delivered"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ],
+  "variants": {
+    "stream": {
+      "endpoint": "/agent/prompt/stream",
+      "options": {
+        "min_chunks": 6,
+        "answer": "last"
+      },
+      "recorded": true
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "prompt": "What is a group of crows called?",
+  "group": "auction",
+  "required_terms": [
+    "i'm not sure how to handle that"
+  ],
+  "similarity_references": [
+    "I'm not sure how to handle that. Could you please clarify?"
+  ]
+}

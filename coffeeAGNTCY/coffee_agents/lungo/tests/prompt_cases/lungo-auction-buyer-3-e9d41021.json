@@ -1,0 +1,19 @@
+{
+  "agents": [
+    "weather-mcp",
+    "colombia-farm"
+  ],
+  "required_terms": [
+    "colombia",
+    "farm"
+  ],
+  "required_patterns": [
+    "\\b[\\d,]+(?:\\.\\d+)?\\s*(pounds|lbs\\.?|kg|kilograms?|kilos?)\\b"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ]
+}

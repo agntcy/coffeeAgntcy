@@ -25,3 +25,24 @@ def test_dir_mcp_path_raises_when_binary_missing(monkeypatch):
 
     with pytest.raises(RuntimeError, match="dir-mcp binary not found"):
         rsa._dir_mcp_path()
+
+
+def test_dir_mcp_daemon_switch_reaches_the_server(monkeypatch):
+    # dir-mcp starts its own Directory daemon for a local address. The tests run
+    # against a Directory that is already up, so they turn the daemon off, and
+    # the stdio client only passes the variables the toolset names.
+    monkeypatch.setattr(rsa.shutil, "which", lambda name: f"/usr/local/bin/{name}")
+    monkeypatch.setenv("DIR_MCP_DAEMON", "false")
+
+    toolset = rsa.create_discovery_mcp_toolset()
+
+    assert toolset._connection_params.server_params.env["DIR_MCP_DAEMON"] == "false"
+
+
+def test_dir_mcp_daemon_is_left_to_dir_mcp_when_unset(monkeypatch):
+    monkeypatch.setattr(rsa.shutil, "which", lambda name: f"/usr/local/bin/{name}")
+    monkeypatch.delenv("DIR_MCP_DAEMON", raising=False)
+
+    toolset = rsa.create_discovery_mcp_toolset()
+
+    assert "DIR_MCP_DAEMON" not in toolset._connection_params.server_params.env

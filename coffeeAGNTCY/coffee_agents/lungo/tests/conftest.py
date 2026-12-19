@@ -4,11 +4,20 @@
 # exists on the module means a2a's import never triggers __getattr__, so no warning.
 import starlette.status  # noqa: E402
 
+import os  # noqa: E402
+
 import pytest  # noqa: E402
 
 starlette.status.HTTP_413_REQUEST_ENTITY_TOO_LARGE = (  # noqa: E402
     starlette.status.HTTP_413_CONTENT_TOO_LARGE
 )
+
+# The recruiter service runs in Docker and reaches the model proxy of this
+# process at host.docker.internal, which a proxy bound to 127.0.0.1 never
+# answers (the container only reports "Connection error"). Bind it beyond
+# loopback unless the developer chose a bind host; it still requires a random
+# per-session key. This runs before the plugin below starts the proxy.
+os.environ.setdefault("LLM_PROXY_BIND_HOST", "0.0.0.0")
 
 # Chooses the fake or the real model once per session (see llm_testkit/README.md).
 # llm_testkit is on the pythonpath (pyproject.toml), not a locked dependency,

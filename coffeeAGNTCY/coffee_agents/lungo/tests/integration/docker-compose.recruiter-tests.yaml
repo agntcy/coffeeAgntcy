@@ -1,0 +1,24 @@
+# Override of the recruiter service for the suggested prompt tests, applied on
+# top of docker-compose.yaml (see the recruiter_stack fixture in conftest.py).
+#
+# - The model comes from the test process, which may be the recording proxy:
+#   a container reaches it at host.docker.internal, so the base URL is its own
+#   variable. The key is the session key of the proxy, or the real key.
+# - The card must advertise an address the host can reach, not the Docker name
+#   the base file sets, because the supervisor of the test runs on the host.
+# - The response cache would hide model calls, and the recordings need them.
+# - The stack runs under its own compose project, so the fixed container names
+#   of the base file are reset: they would collide with a stack the developer
+#   runs by hand, and the project name keeps its volumes apart from theirs.
+services:
+  dir-api-server:
+    container_name: !reset null
+  recruiter:
+    container_name: !reset null
+    environment:
+      - LITELLM_PROXY_BASE_URL=${RECRUITER_TEST_LLM_BASE_URL:?set by the recruiter_stack fixture}
+      - LITELLM_PROXY_API_KEY=${LITELLM_PROXY_API_KEY:?}
+      - LLM_MODEL=${LLM_MODEL:?}
+      - RECRUITER_AGENT_URL=http://localhost:8881
+      - CACHE_ENABLED=false
+      - OTEL_SDK_DISABLED=true

@@ -5,10 +5,8 @@
 
 from __future__ import annotations
 
-import json
 import re
 import ssl
-from pathlib import Path
 
 import httpx
 import pytest
@@ -81,28 +79,11 @@ def get_semantic_similarity(text1, text2):
     return cosine_score.item()
 
 
-def load_auction_prompt_cases():
-    """Load auction prompt cases from JSON in ``tests/integration/``."""
-    data_file = Path(__file__).resolve().parent / "auction_prompt_cases.json"
-    if not data_file.exists():
-        raise FileNotFoundError(f"Prompt cases file not found: {data_file}")
-    with data_file.open() as f:
-        raw = json.load(f)
-
-    cases = raw.get("cases")
-    if not isinstance(cases, list) or not cases:
-        raise ValueError("auction_prompt_cases.json must have a non-empty 'cases' list")
-
-    for case in cases:
-        missing = [k for k in ("id", "prompt", "reference_responses") if k not in case]
-        if missing:
-            raise ValueError(f"Prompt case missing keys {missing}: {case}")
-        if not case["reference_responses"]:
-            raise ValueError(
-                f"Prompt case '{case['id']}' has empty reference_responses"
-            )
-
-    return cases
-
-
-AUCTION_PROMPT_CASES = load_auction_prompt_cases()
+def best_similarity(text, references):
+    """Highest cosine similarity between a text and any of the references."""
+    global _cached_model
+    if _cached_model is None:
+        _cached_model = _load_sommelier_model()
+    vector = _cached_model.encode(text, convert_to_tensor=True)
+    reference_vectors = _cached_model.encode(references, convert_to_tensor=True)
+    return float(util.cos_sim(vector, reference_vectors).max())

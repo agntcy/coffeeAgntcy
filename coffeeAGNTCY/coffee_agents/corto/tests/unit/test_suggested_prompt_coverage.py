@@ -38,7 +38,9 @@ def test_prompt_has_a_case(prompt):
         f"no case for {prompt.prompt_id} ({prompt.text!r}): add {path.relative_to(TESTS_DIR.parent)}"
     )
     expectations, _ = load_expectations(path)
-    assert expectations.required_terms, "a case needs at least one required term"
+    assert expectations.required_terms or expectations.required_patterns, (
+        "a case needs at least one required term or pattern"
+    )
 
 
 @pytest.mark.parametrize("prompt", PROMPTS, ids=IDS)

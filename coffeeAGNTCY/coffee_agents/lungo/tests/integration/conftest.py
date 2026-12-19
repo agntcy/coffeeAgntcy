@@ -7,6 +7,7 @@ Replace prior xprocess usage with these.
 """
 
 import atexit
+import contextlib
 import os
 from urllib.parse import urlparse
 
@@ -485,7 +486,8 @@ def agents_up(request, transport_config):
             cwd=str(LUNGO_DIR),
             env=env,
             ready_pattern=spec.get("ready_pattern", r"Agent ready"),
-            timeout_s=60.0,
+            # A cold start (first run after the infra came up) can take longer than 60s.
+            timeout_s=120.0,
             log_dir=Path(LUNGO_DIR) / ".pytest-logs",
         ).start()
         _ACTIVE_RUNNERS.append(runner)
@@ -565,6 +567,167 @@ def _close_llm_clients_on_app_loop(client):
         pass
 
 
+RECRUITER_TESTS_COMPOSE = "tests/integration/docker-compose.recruiter-tests.yaml"
+RECRUITER_SERVICE_URL = "http://localhost:8881"
+DIRECTORY_ADDRESS = "127.0.0.1:8888"
+
+
+def _wait_http(url: str, timeout_s: float = 120.0, poll_s: float = 1.0) -> None:
+    """Wait until a URL answers 200, for services without a healthcheck."""
+    import urllib.error
+    import urllib.request
+
+    deadline = time.time() + timeout_s
+    last = None
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=5) as response:
+                if response.status == 200:
+                    return
+        except (urllib.error.URLError, OSError) as error:
+            last = error
+        time.sleep(poll_s)
+    raise RuntimeError(f"{url} did not answer 200 within {timeout_s}s (last: {last})")
+
+
+def _push_oasf_records() -> None:
+    """Publish the farm records to the directory with the repository script."""
+    import subprocess
+
+    result = subprocess.run(
+        [
+            str(LUNGO_DIR / "scripts" / "push_oasf_records.sh"),
+            "--server-addr",
+            DIRECTORY_ADDRESS,
+        ],
+        capture_output=True,
+        text=True,
+        cwd=LUNGO_DIR,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "push_oasf_records.sh failed (needs dirctl and jq on PATH and network "
+            f"access for the OASF schema):\n{result.stdout}\n{result.stderr}"
+        )
+
+
+def _recruiter_project_name() -> str:
+    """A compose project of its own, named from this clone.
+
+    The default project (``lungo``) is the one a developer runs by hand, with a
+    zot volume of directory records that a test must neither write to nor
+    remove. Two clones get two projects, so they do not meet either.
+    """
+    import hashlib
+
+    return "lungo-rt-" + hashlib.sha1(str(LUNGO_DIR).encode()).hexdigest()[:8]
+
+
+@contextlib.contextmanager
+def _recruiter_compose_env():
+    """The compose project and profile of the recruiter stack, for one block.
+
+    Both are restored afterwards: a profile left in COMPOSE_PROFILES would make
+    the session teardown of the default project reach the recruiter services.
+    """
+    names = ("COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES")
+    saved = {name: os.environ.get(name) for name in names}
+    os.environ["COMPOSE_PROJECT_NAME"] = _recruiter_project_name()
+    os.environ["COMPOSE_PROFILES"] = "recruiter"
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+@pytest.fixture(scope="session")
+def recruiter_stack():
+    """Directory stack and recruiter service for the recruiter prompts.
+
+    Starts postgres, zot and the directory API server, publishes the farm
+    records, then starts the recruiter service in Docker with the model
+    settings of the test process. The recruiter reaches the model at
+    ``LLM_PROXY_CONTAINER_URL`` when a test proxy runs (``tests/conftest.py``
+    binds it beyond loopback for that), and at the configured proxy
+    otherwise. The stack runs under its own compose project and is removed,
+    volumes included, when the session ends.
+    """
+    base_url = os.environ.get("LLM_PROXY_CONTAINER_URL") or os.environ.get(
+        "LITELLM_PROXY_BASE_URL"
+    )
+    missing = [
+        name
+        for name, value in (
+            ("LITELLM_PROXY_BASE_URL (or LLM_PROXY_CONTAINER_URL)", base_url),
+            ("LITELLM_PROXY_API_KEY", os.environ.get("LITELLM_PROXY_API_KEY")),
+            ("LLM_MODEL", os.environ.get("LLM_MODEL")),
+        )
+        if not value
+    ]
+    if missing:
+        pytest.fail(
+            "the recruiter service runs in Docker and needs a model proxy: "
+            f"{', '.join(missing)} is not set"
+        )
+    os.environ["RECRUITER_TEST_LLM_BASE_URL"] = base_url
+    stack_files = [*files, RECRUITER_TESTS_COMPOSE]
+
+    try:
+        with _recruiter_compose_env():
+            up(stack_files, ["postgres", "zot", "dir-api-server"])
+        _push_oasf_records()
+        with _recruiter_compose_env():
+            up(stack_files, ["recruiter"])
+        _wait_http(f"{RECRUITER_SERVICE_URL}/.well-known/agent.json")
+        yield
+    finally:
+        with _recruiter_compose_env():
+            down(stack_files)
+
+
+@pytest.fixture
+def recruiter_supervisor_client(transport_config, monkeypatch, recruiter_stack):
+    for k, v in _base_env().items():
+        monkeypatch.setenv(k, str(v))
+    for k, v in transport_config.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("RECRUITER_AGENT_URL", RECRUITER_SERVICE_URL)
+    # The directory records carry http://0.0.0.0:<port>; the supervisor runs on the host.
+    monkeypatch.setenv("DISCOVERED_AGENT_HOST", "localhost")
+
+    prefixes = [
+        "agents.supervisors.recruiter",
+        "common.a2a_transport_config",
+        "config.config",
+    ]
+    saved = _save_modules(prefixes)
+    try:
+        # Drop the other supervisors so SLIM native state is not shared.
+        for m in list(sys.modules):
+            if m.startswith(
+                ("agents.supervisors.auction", "agents.supervisors.logistics")
+            ):
+                sys.modules.pop(m, None)
+        _purge_modules(prefixes)
+
+        import importlib
+
+        import agents.supervisors.recruiter.main as recruiter_main
+
+        importlib.reload(recruiter_main)
+        with TestClient(recruiter_main.app) as client:
+            _wait_ready(client, "/v1/ready", timeout_s=120.0)
+            yield client
+            _close_llm_clients_on_app_loop(client)
+    finally:
+        _purge_modules(prefixes)
+        _restore_modules(saved)
+
+
 @pytest.fixture
 def auction_supervisor_client(transport_config, monkeypatch):
     for k, v in _base_env().items():
@@ -606,6 +769,47 @@ def auction_supervisor_client(transport_config, monkeypatch):
         _purge_modules(prefixes)
         _purge_farm_card_modules()
         _restore_modules(saved)
+
+
+@pytest.fixture
+def pattern_chat_client():
+    """The agentic workflows API as a uvicorn subprocess, for the chat of a pattern.
+
+    A TestClient buffers a streamed response and breaks the async LiteLLM client
+    of ADK, so the server runs as a process of its own. It inherits the
+    environment, with the model (the recording proxy, the replay or the real
+    one) the plugin exported.
+    """
+    import subprocess
+
+    import httpx
+    from tests.helpers.agentic_uvicorn_helpers import (
+        assert_lungo_package_layout,
+        free_tcp_port,
+        start_agentic_uvicorn,
+        wait_health,
+    )
+    from tests.helpers.workflow_api_auth import workflow_api_auth_headers
+
+    assert_lungo_package_layout()
+    port = free_tcp_port()
+    base_url = f"http://127.0.0.1:{port}"
+    proc = start_agentic_uvicorn(port)
+    try:
+        wait_health(base_url)
+        with httpx.Client(
+            base_url=base_url,
+            timeout=httpx.Timeout(120.0),
+            trust_env=False,
+            headers=workflow_api_auth_headers(),
+        ) as client:
+            yield client
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 @pytest.fixture
@@ -676,6 +880,9 @@ def supply_chain_buyer_client(transport_config, monkeypatch, tmp_path):
                 time.sleep(0.5)
             else:
                 raise RuntimeError("Supply chain runner was not built within 60s")
+            # Where the runs are written, for the check that each run leaves one
+            # directory with its files.
+            client.runs_dir = tmp_path / "runs"
             yield client
             _close_llm_clients_on_app_loop(client)
     finally:

@@ -1,0 +1,17 @@
+{
+  "agents": [
+    "weather-mcp",
+    "colombia-farm"
+  ],
+  "required_terms": [
+    "successful",
+    "order id",
+    "tracking number"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ]
+}

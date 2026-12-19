@@ -1,0 +1,13 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "after": [
+    "lungo-recruiter-recruiter_prompts-0-f9a10c44",
+    "lungo-recruiter-recruiter_prompts-1-0af9f514"
+  ],
+  "required_terms": [
+    "order id",
+    "tracking number"
+  ]
+}

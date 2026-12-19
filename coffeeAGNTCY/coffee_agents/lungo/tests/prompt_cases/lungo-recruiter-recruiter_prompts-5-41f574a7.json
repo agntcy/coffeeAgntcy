@@ -1,0 +1,16 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "after": [],
+  "required_terms": [
+    "auction supervisor",
+    "logistics supervisor"
+  ],
+  "forbidden_terms": [
+    "error",
+    "sorry",
+    "unable",
+    "cannot"
+  ]
+}

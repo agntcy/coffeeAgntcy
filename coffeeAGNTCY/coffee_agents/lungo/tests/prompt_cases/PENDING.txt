@@ -1,0 +1,4 @@
+# Served suggested prompts whose case and recording do not exist yet.
+# One id per line. The commit that adds a prompt's case removes its id from here;
+# tests/unit/prompts/test_suggested_prompt_coverage.py keeps this list exact.
+

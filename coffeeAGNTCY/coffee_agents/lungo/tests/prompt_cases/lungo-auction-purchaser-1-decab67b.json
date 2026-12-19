@@ -1,0 +1,13 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "statuses": [
+    200,
+    500
+  ],
+  "required_terms": [
+    "identity verification failed",
+    "brazil"
+  ]
+}

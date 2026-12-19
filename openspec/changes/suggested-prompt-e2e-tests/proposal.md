@@ -1,6 +1,6 @@
 # Proposal
 
-Tracked by [agntcy/coffeeAgntcy#892](https://github.com/agntcy/coffeeAgntcy/issues/892).
+Tracking issue: agntcy/coffeeAgntcy#892 ([link](https://github.com/agntcy/coffeeAgntcy/issues/892)).
 
 ## Why
 

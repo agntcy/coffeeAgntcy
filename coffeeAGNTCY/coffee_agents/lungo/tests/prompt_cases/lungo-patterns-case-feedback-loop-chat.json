@@ -1,0 +1,11 @@
+{
+  "agents": [],
+  "prompt": "In one sentence, what is the Feedback Loop pattern?",
+  "group": "patterns",
+  "options": {
+    "pattern": "Feedback Loop"
+  },
+  "required_patterns": [
+    "(?s).{21,}"
+  ]
+}

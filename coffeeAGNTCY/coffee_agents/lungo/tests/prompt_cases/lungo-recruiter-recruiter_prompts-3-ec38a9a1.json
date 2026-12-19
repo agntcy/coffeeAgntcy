@@ -1,0 +1,13 @@
+{
+  "agents": [
+    "brazil-farm"
+  ],
+  "after": [
+    "lungo-recruiter-recruiter_prompts-0-f9a10c44",
+    "lungo-recruiter-recruiter_prompts-1-0af9f514",
+    "lungo-recruiter-recruiter_prompts-2-f40a6aff"
+  ],
+  "required_patterns": [
+    "supervisor mode|disconnected|no longer connected|ended communication"
+  ]
+}
