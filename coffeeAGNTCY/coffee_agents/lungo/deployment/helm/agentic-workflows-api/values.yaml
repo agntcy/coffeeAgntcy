@@ -19,6 +19,8 @@ service:
 config:
   azureApiBase: ""
   azureApiVersion: ""
+  # Address of an optional model proxy (a LiteLLM compatible endpoint); with its key it replaces Azure.
+  litellmProxyBaseUrl: ""
   corsAllowedOrigins: ""
   llmModel: ""
   # Set for local/dev chart installs only; production should use an external Secret.
@@ -71,3 +73,6 @@ resources:
 serviceaccount:
   annotations:
     eks.amazonaws.com/role-arn: REPLACE_WITH_ROLE_ARN
+
+# Extra environment variables, rendered as keys of the ConfigMap.
+extraEnv: {}

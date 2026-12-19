@@ -5,7 +5,8 @@ tasks:
     desc: >-
       Run every standing check in this repo in parallel (dashes, shell
       lint, workflow lint, workflow permissions, markdown links, pinned
-      references, Helm chart version bumps, Helm chart lock sync, pipeline
+      references, Helm chart version bumps, Helm chart lock sync, Helm chart
+      pod contract, pipeline
       exceptions, uv.lock sync, bash tests, bash test coverage), never
       failing fast
       (see .agents/rules/meta/repo-operation-pipeline.md).
@@ -14,7 +15,8 @@ tasks:
       Example: task check:all
       Runs dashes:check, shell:lint, workflows:lint,
       workflows:check-permissions, links:check, pins:check,
-      helm:check-versions, helm:check-locks, pipeline:check-exceptions,
+      helm:check-versions, helm:check-locks, helm:check-pod-contract,
+      pipeline:check-exceptions,
       locks:check, tests:bash, and tests:coverage together and reports a pass/fail
       table. What the "Checks" CI workflow runs after a single tooling
       bootstrap. See scripts/checks/check_all.bash.
@@ -87,6 +89,22 @@ tasks:
       scripts/checks/check_helm_chart_locks.bash.
     cmds:
       - scripts/checks/check_helm_chart_locks.bash
+
+  helm:check-pod-contract:
+    desc: >-
+      Check that every service Helm chart renders pods that turn
+      Kubernetes service links off
+      (see .agents/rules/quality/helm-chart-pod-contract.md).
+    summary: |
+      Usage:   task helm:check-pod-contract [-- <charts-dir>]
+      Example: task helm:check-pod-contract
+      Renders every chart under the lungo helm directory with
+      `helm template` and fails for each Deployment that does not set
+      `enableServiceLinks: false`, and for each chart with a `config:` values
+      section that does not render `--set extraEnv.<key>` into its ConfigMap. See
+      scripts/checks/check_chart_pod_contract.bash.
+    cmds:
+      - scripts/checks/check_chart_pod_contract.bash {{.CLI_ARGS}}
 
   helm:check-versions:
     desc: >-

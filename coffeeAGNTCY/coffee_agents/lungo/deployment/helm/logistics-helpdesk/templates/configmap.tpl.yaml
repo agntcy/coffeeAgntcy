@@ -6,6 +6,7 @@ metadata:
 data:
   AZURE_API_BASE: "{{ .Values.config.azureApiBase }}"
   AZURE_API_VERSION: "{{ .Values.config.azureApiVersion }}"
+  LITELLM_PROXY_BASE_URL: "{{ .Values.config.litellmProxyBaseUrl }}"
   CORS_ALLOWED_ORIGINS: "{{ .Values.config.corsAllowedOrigins }}"
   LLM_MODEL: "{{ .Values.config.llmModel }}"
   TRANSPORT_SERVER_ENDPOINT: "{{ .Values.config.transportServerEndpoint }}"
@@ -14,3 +15,6 @@ data:
   NATS_SERVER: "{{ .Values.config.natsServer }}"
   SLIM_ALLOW_PLACEHOLDER_SECRET: "{{ .Values.config.slimAllowPlaceholderSecret | default false }}"
   OTLP_HTTP_ENDPOINT: "{{ .Values.config.otlpHttpEndpoint }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

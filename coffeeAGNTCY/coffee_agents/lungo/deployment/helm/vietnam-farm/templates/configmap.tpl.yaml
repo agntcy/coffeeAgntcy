@@ -6,6 +6,7 @@ metadata:
 data:
   AZURE_API_BASE: "{{ .Values.config.azureApiBase }}"
   AZURE_API_VERSION: "{{ .Values.config.azureApiVersion }}"
+  LITELLM_PROXY_BASE_URL: "{{ .Values.config.litellmProxyBaseUrl }}"
   LLM_MODEL: "{{ .Values.config.llmModel }}"
   TRANSPORT_SERVER_ENDPOINT: "{{ .Values.config.transportServerEndpoint }}"
   DEFAULT_MESSAGE_TRANSPORT: "{{ .Values.config.defaultMessageTransport }}"
@@ -15,7 +16,12 @@ data:
   FARM_AGENT_HOST: "{{ .Values.config.farmAgentHost }}"
   FARM_AGENT_PORT: "{{ .Values.service.port }}"
   OTLP_HTTP_ENDPOINT: "{{ .Values.config.otlpHttpEndpoint }}"
-  IDENTITY_API_SERVER_URL: "{{ .Values.config.identityApiServerUrl }}"
+  {{- if .Values.config.identityApiServerUrl }}
+  IDENTITY_API_SERVER_URL: {{ .Values.config.identityApiServerUrl | quote }}
+  {{- end }}
   IDENTITY_AUTH_ENABLED: "{{ .Values.config.identityAuthEnabled }}"
   IDENTITY_SERVICE_API_KEY: "{{ .Values.config.identityServiceApiKey }}"
   MCP_PAYMENT_SERVICE_URL : "{{ .Values.config.mcpPaymentServiceUrl }}"
+{{- range $key, $value := .Values.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}

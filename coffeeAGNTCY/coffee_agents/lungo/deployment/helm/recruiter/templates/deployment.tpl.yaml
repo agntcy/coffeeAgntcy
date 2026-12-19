@@ -17,6 +17,7 @@ spec:
         app:  {{ .Values.appName }}
         version: {{ .Values.appVersion }}
     spec:
+      enableServiceLinks: false
     {{ if .Values.image.pullSecret }}
       imagePullSecrets:
         - name: {{ .Values.image.pullSecret }}

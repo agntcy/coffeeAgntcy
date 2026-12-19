@@ -21,6 +21,7 @@
 {{- $shared := dict "config" (dict
   "azureApiBase" (env "AZURE_API_BASE")
   "azureApiVersion" (env "AZURE_API_VERSION")
+  "litellmProxyBaseUrl" (env "LITELLM_PROXY_BASE_URL")
   "llmModel" (env "LLM_MODEL")
   "otlpHttpEndpoint" "http://lungo-local-cluster-opentelemetry-collector:4318"
   "identityApiServerUrl" "https://api.agent-identity.outshift.com"
@@ -70,6 +71,10 @@
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -91,6 +96,10 @@
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -112,6 +121,10 @@
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -131,6 +144,10 @@ auction-supervisor:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -148,6 +165,10 @@ supply-chain-buyer:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -165,6 +186,10 @@ logistics-supervisor:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -188,6 +213,10 @@ recruiter:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
 
 weather-mcp-server:
   externalSecrets:
@@ -225,6 +254,10 @@ recruiter-supervisor:
         remoteRef:
           key: my-local-secret
           property: AZURE_API_KEY
+      - secretKey: LITELLM_PROXY_API_KEY
+        remoteRef:
+          key: my-local-secret
+          property: LITELLM_PROXY_API_KEY
       - secretKey: SLIM_SHARED_SECRET
         remoteRef:
           key: my-local-secret
@@ -232,6 +265,7 @@ recruiter-supervisor:
 
 localExternalSecret:
   azureApiKey: {{ env "AZURE_API_KEY" | quote }}
+  litellmProxyApiKey: {{ env "LITELLM_PROXY_API_KEY" | quote }}
   # Local development only. SLIM clients reject secrets shorter than 32 characters. The default is the
   # public placeholder of the app-sdk (agntcy_app_sdk PLACEHOLDER_SHARED_SECRET), which the SDK logs a warning for and
   # accepts only because the farm and logistics agents above get slimAllowPlaceholderSecret: true (the default).

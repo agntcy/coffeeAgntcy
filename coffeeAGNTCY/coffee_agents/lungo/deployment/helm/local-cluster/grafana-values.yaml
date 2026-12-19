@@ -12,7 +12,9 @@ grafana:
       disable_login_form: true
 
   env:
-    GF_INSTALL_PLUGINS: "grafana-clickhouse-datasource"
+    # Pinned, and installed before Grafana starts serving: unpinned, every start
+    # downloaded whatever the latest plugin was (4.25.0 when this was pinned).
+    GF_PLUGINS_PREINSTALL_SYNC: "grafana-clickhouse-datasource@4.25.0"
 
   service:
     type: ClusterIP
