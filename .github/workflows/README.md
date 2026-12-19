@@ -14,6 +14,7 @@ This directory contains CI/CD workflows for building images, packaging Helm char
 | [`fe-ci.yaml`](fe-ci.yaml) | Typecheck, ESLint and Prettier for both frontends, and the Playwright UI tests of each page against the fake model proxy | push (main and tags, frontend, backend and test kit paths), pull_request (main, same paths) |
 | [`helm-package-reusable.yaml`](helm-package-reusable.yaml) | Reusable job: lint, package, and push a single Helm chart | workflow_call |
 | [`helm-push.yaml`](helm-push.yaml) | Lint, package, and (on push to main only) push changed Helm charts to GHCR (OCI), guarded against overwriting an existing chart version | push (main, tags), pull_request (paths filter), workflow_dispatch |
+| [`kind-tests.yaml`](kind-tests.yaml) | Install the lungo Helm charts of one group into a kind cluster (auction, logistics, observability, recruiter, supply-chain; a `full` job on tags or on request, not required) and ask the supervisor a prompt through the replay proxy | pull_request (paths filter), push (main, tags), workflow_dispatch |
 | [`python-lint.yaml`](python-lint.yaml) | Run `ruff check` (lint only, never reformats) for corto, lungo, recruiter | pull_request (paths filter), push (main, paths filter), workflow_dispatch |
 | [`scorecard.yaml`](scorecard.yaml) | OpenSSF Scorecard security analysis, uploads SARIF to code scanning | push (main), pull_request, schedule (weekly), workflow_dispatch |
 | [`test-reusable.yaml`](test-reusable.yaml) | Reusable job: run pytest for one project directory and path set | workflow_call |
@@ -164,6 +165,12 @@ Override lines apply to every demo that declares the service (compose) or packag
 ## fe-ci
 
 Runs the frontend checks (TypeScript typecheck, ESLint, Prettier) of the Lungo frontend (`npm run check`) and of the corto frontend, then the browser UI tests (Playwright) of every page with `scripts/ui/run_ui_tests.bash --backend fake`: corto, and the lungo auction, logistics, recruiter and supply chain groups, one matrix job each. The UI tests start the real agents and replay the recorded model responses, so they need no secrets. It triggers on frontend, backend, `llm_testkit` and `ui_testkit` changes, on pushes to main and on tag pushes.
+
+## kind-tests
+
+One job per group of services, each on its own runner: `task kind:test -- --role <role> --keep --remove-images` (see `scripts/kind/run_group.bash` and the skill [`testing-charts-on-kind`](../../.agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md)) creates a kind cluster, builds the images of the role from the working tree, loads them into the node, installs only the charts of the role from `lungo/deployment/helm/local-cluster`, waits for the workloads and asks the supervisor its first suggested prompt through the replay proxy of `llm_testkit`. No job needs a secret or a real model. The `observability` job also requires spans of the lungo services in the ClickHouse table `otel_traces`, a healthy ClickHouse datasource in Grafana and the provisioned dashboard; the `recruiter` job installs the Directory (Postgres, Zot, API server) and publishes the OASF records first (`dirctl` comes from `scripts/setup.sh`, `jq` from the runner).
+
+The runner disk is the limit (the jobs free the preinstalled SDKs first, and `--remove-images` deletes the host copy of each image once the node holds it). A failed job prints the pods, their descriptions and the last 200 log lines of each; the cluster is removed in a step that always runs. The `full` job (every group and the observability stack in one cluster, 8 to 10 GB of memory) runs for tags and on `workflow_dispatch` with `full` set; it is `continue-on-error`, so it never fails the workflow. The Playwright UI tests against a cluster (`task test:ui -- lungo --cluster <role>`) are not run here: `fe-ci.yaml` runs the same suites against the replay proxy on the host.
 
 ## docs
 

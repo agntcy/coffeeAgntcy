@@ -1,0 +1,146 @@
+name: Kind Chart Tests
+
+# Installs the lungo Helm charts into a real kind cluster, one job per group
+# of services (see .agents/skills/repo-tooling/testing-charts-on-kind/SKILL.md
+# and scripts/kind/run_group.bash): build the images of the group from the
+# working tree, load them into the cluster, install only the charts of the
+# group, wait until they are ready and ask the supervisor its first suggested
+# prompt. The model is the replay proxy of llm_testkit on the recorded
+# responses, so no job needs a model credential or the network of a model. The
+# observability job also checks that the spans reach ClickHouse and that Grafana
+# reads them.
+#
+# The jobs run on a standard runner one role at a time. The disk is the limit
+# (14 GB free by default): the runner drops what it does not need first, and
+# --remove-images drops the host copy of each image once the node holds it.
+
+on:
+  pull_request:
+    paths:
+      - "coffeeAGNTCY/coffee_agents/llm_testkit/**"
+      - "coffeeAGNTCY/coffee_agents/lungo/agents/**"
+      - "coffeeAGNTCY/coffee_agents/lungo/common/**"
+      - "coffeeAGNTCY/coffee_agents/lungo/config/**"
+      - "coffeeAGNTCY/coffee_agents/lungo/deployment/helm/**"
+      - "coffeeAGNTCY/coffee_agents/lungo/tests/recordings/**"
+      - "coffeeAGNTCY/coffee_agents/recruiter/**"
+      - "docker/**"
+      - "scripts/kind/**"
+      - "scripts/lib/**"
+      - "scripts/setup.sh"
+      - ".github/workflows/kind-tests.yaml"
+  push:
+    branches: [main]
+    tags: ["*"]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Also run the job with every group and the observability stack together (needs about 8 to 10 GB of memory; not required)."
+        required: false
+        type: boolean
+        default: false
+
+# The jobs only check the repository out and use the Docker daemon of the runner.
+permissions:
+  contents: read
+
+concurrency:
+  group: kind-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  group:
+    name: kind / ${{ matrix.role }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [auction, logistics, observability, recruiter, supply-chain]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Free disk space
+        run: |
+          # Preinstalled SDKs and toolchains this job never uses (about 30 GB).
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker image prune --all --force
+          df -h /
+
+      - name: Bootstrap repo-local tooling
+        run: ./scripts/setup.sh
+
+      - name: Run the kind test of the group
+        env:
+          ROLE: ${{ matrix.role }}
+        run: |
+          source scripts/env.sh
+          task kind:test -- --role "$ROLE" --keep --remove-images
+
+      - name: Show the state of the cluster
+        if: failure()
+        env:
+          ROLE: ${{ matrix.role }}
+        run: |
+          source scripts/env.sh
+          eval "$(task kind:env -- --role "$ROLE" | sed 's/^/export /')"
+          kubectl get pods --all-namespaces -o wide || true
+          kubectl describe pods || true
+          for pod in $(kubectl get pods -o name); do
+            echo "=== logs of $pod"
+            kubectl logs "$pod" --all-containers --tail=200 || true
+          done
+          df -h /
+          docker system df
+
+      - name: Remove the cluster
+        if: always()
+        env:
+          ROLE: ${{ matrix.role }}
+        run: |
+          source scripts/env.sh
+          task kind:down -- --role "$ROLE"
+
+  full:
+    # Every group and the observability stack in one cluster. Tight on a standard
+    # runner next to Docker, so it is not part of the required runs: it runs for
+    # a tag or when asked for, and a failure of it does not fail the workflow.
+    name: kind / full
+    if: ${{ startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker image prune --all --force
+          df -h /
+
+      - name: Bootstrap repo-local tooling
+        run: ./scripts/setup.sh
+
+      - name: Run the kind test of every group
+        run: |
+          source scripts/env.sh
+          task kind:test -- --role full --keep --remove-images
+
+      - name: Show the state of the cluster
+        if: failure()
+        run: |
+          source scripts/env.sh
+          eval "$(task kind:env -- --role full | sed 's/^/export /')"
+          kubectl get pods --all-namespaces -o wide || true
+          kubectl describe pods || true
+          df -h /
+          docker system df
+
+      - name: Remove the cluster
+        if: always()
+        run: |
+          source scripts/env.sh
+          task kind:down -- --role full
