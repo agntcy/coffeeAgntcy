@@ -78,3 +78,68 @@ JSON
     [ "$status" -eq 0 ]
     [[ "$output" == *"settled=true"* ]]
 }
+
+# The runs of one workflow on one commit are collapsed to a single run in
+# runs.json. GitHub can deliver two pull_request events for one head SHA,
+# and a cancel-in-progress concurrency group then cancels one run of the
+# pair, either the older or the newer one.
+
+collapsed_run_of() {
+    jq -r --argjson workflow "$1" '.[] | select(.workflow_id == $workflow) | "\(.id) \(.conclusion)"' runs.json
+}
+
+@test "keeps the successful run when the newer duplicate was cancelled" {
+    mock_command gh '
+cat <<JSON
+{"id":100,"workflow_id":1,"run_number":9,"name":"CI Gate","status":"in_progress"}
+{"id":200,"workflow_id":2,"run_number":10,"name":"Python Tests","status":"completed","conclusion":"success"}
+{"id":201,"workflow_id":2,"run_number":11,"name":"Python Tests","status":"completed","conclusion":"cancelled"}
+JSON
+'
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(collapsed_run_of 2)" = "200 success" ]
+}
+
+@test "keeps the newer run when the older duplicate was cancelled" {
+    mock_command gh '
+cat <<JSON
+{"id":100,"workflow_id":1,"run_number":9,"name":"CI Gate","status":"in_progress"}
+{"id":200,"workflow_id":2,"run_number":10,"name":"Build","status":"completed","conclusion":"cancelled"}
+{"id":201,"workflow_id":2,"run_number":11,"name":"Build","status":"completed","conclusion":"success"}
+JSON
+'
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(collapsed_run_of 2)" = "201 success" ]
+}
+
+@test "keeps a failed run over a cancelled duplicate, so a real failure still fails the gate" {
+    mock_command gh '
+cat <<JSON
+{"id":100,"workflow_id":1,"run_number":9,"name":"CI Gate","status":"in_progress"}
+{"id":200,"workflow_id":2,"run_number":10,"name":"Checks","status":"completed","conclusion":"failure"}
+{"id":201,"workflow_id":2,"run_number":11,"name":"Checks","status":"completed","conclusion":"cancelled"}
+JSON
+'
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(collapsed_run_of 2)" = "200 failure" ]
+}
+
+@test "keeps the newest run when every run of the workflow was cancelled" {
+    mock_command gh '
+cat <<JSON
+{"id":100,"workflow_id":1,"run_number":9,"name":"CI Gate","status":"in_progress"}
+{"id":200,"workflow_id":2,"run_number":10,"name":"Checks","status":"completed","conclusion":"cancelled"}
+{"id":201,"workflow_id":2,"run_number":11,"name":"Checks","status":"completed","conclusion":"cancelled"}
+JSON
+'
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$(collapsed_run_of 2)" = "201 cancelled" ]
+}
