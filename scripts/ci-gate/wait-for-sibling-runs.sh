@@ -17,16 +17,20 @@
 # Gate never waits on itself, no matter how many of its own runs share a
 # commit.
 #
-# Also collapses each remaining workflow id down to its single
-# highest-run_number run before writing runs.json: GitHub can deliver two
-# near-simultaneous pull_request events for the same HEAD_SHA, spawning a
-# full duplicate set of sibling runs. Workflows with a cancel-in-progress
-# concurrency group scoped by ref (not run id) - e.g. the per-project jobs
-# in test.yaml, or docker-build-push.yaml's workflow-level group - then
-# cancel the earlier duplicate once the later one's job starts. Without
-# collapsing, that superseded run's "cancelled" conclusion would fail the
-# gate even though the newer run of the identical workflow, for the
-# identical commit, completed successfully.
+# Also collapses each remaining workflow id down to a single run before
+# writing runs.json: GitHub can deliver two near-simultaneous pull_request
+# events for the same HEAD_SHA, spawning a full duplicate set of sibling
+# runs. Workflows with a cancel-in-progress concurrency group scoped by ref
+# (not run id) - e.g. the per-project jobs in test.yaml, or
+# docker-build-push.yaml's workflow-level group - then cancel one run of the
+# pair, and it is not always the older one. Without collapsing, that
+# superseded run's "cancelled" conclusion would fail the gate even though
+# the other run of the identical workflow, for the identical commit,
+# completed successfully. The kept run is the highest-run_number run that
+# is not cancelled (a cancelled run never outranks a passed or failed one,
+# so a real failure still fails the gate); when every run of the workflow
+# was cancelled, the highest-run_number run, so a lone cancelled run still
+# fails the gate.
 #
 # Reads GITHUB_REPOSITORY, GITHUB_RUN_ID (both set automatically inside a
 # real Actions run), HEAD_SHA (set by the calling workflow step), and needs
@@ -100,7 +104,7 @@ while true; do
     sleep "$POLL_INTERVAL_SECONDS"
 done
 
-last_good_runs_json=$(jq '[group_by(.workflow_id)[] | max_by(.run_number)]' <<<"$last_good_runs_json")
+last_good_runs_json=$(jq '[group_by(.workflow_id)[] | ((map(select(.conclusion != "cancelled")) | select(length > 0)) // .) | max_by(.run_number)]' <<<"$last_good_runs_json")
 
 echo "$last_good_runs_json" >runs.json
 echo "settled=$settled" | tee -a "${GITHUB_OUTPUT:-/dev/stdout}"
