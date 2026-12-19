@@ -77,7 +77,7 @@ The real model fails a prompt now and then on its own (1 to 3 samples in 100). A
 
 ## Reaching the proxy from a container
 
-The recording and replay proxies bind to 127.0.0.1. Set `LLM_PROXY_BIND_HOST=0.0.0.0` when a container has to reach it (the lungo recruiter service runs in Docker): the plugin then also exports `LLM_PROXY_CONTAINER_URL`, the address a container uses for the host (`http://host.docker.internal:<port>`). The session key in `LITELLM_PROXY_API_KEY` is random for every run and the proxy rejects any other key, because the proxy forwards with the real upstream key and must not answer a stranger on the network.
+The recording and replay proxies bind to 127.0.0.1 unless `LLM_PROXY_BIND_HOST` says otherwise. Set `LLM_PROXY_BIND_HOST=0.0.0.0` when a container has to reach it (the lungo recruiter service runs in Docker; the lungo `tests/conftest.py` sets it for you): the plugin then also exports `LLM_PROXY_CONTAINER_URL`, the address a container uses for the host (`http://host.docker.internal:<port>`). The session key in `LITELLM_PROXY_API_KEY` is random for every run and the proxy rejects any other key, because the proxy forwards with the real upstream key and must not answer a stranger on the network.
 
 ## Case files
 

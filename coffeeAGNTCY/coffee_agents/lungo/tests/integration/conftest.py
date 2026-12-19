@@ -651,8 +651,8 @@ def recruiter_stack():
     Starts postgres, zot and the directory API server, publishes the farm
     records, then starts the recruiter service in Docker with the model
     settings of the test process. The recruiter reaches the model at
-    ``LLM_PROXY_CONTAINER_URL`` when the recording proxy runs (set
-    ``LLM_PROXY_BIND_HOST=0.0.0.0`` for that), and at the configured proxy
+    ``LLM_PROXY_CONTAINER_URL`` when a test proxy runs (``tests/conftest.py``
+    binds it beyond loopback for that), and at the configured proxy
     otherwise. The stack runs under its own compose project and is removed,
     volumes included, when the session ends.
     """
