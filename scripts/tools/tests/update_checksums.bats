@@ -155,13 +155,13 @@ teardown() {
     [ "$(wc -l <"$UV_LOG" | tr -d ' ')" -eq 2 ]
 }
 
-@test "creates the venv on Python >=3.10 and never lets uv download an interpreter" {
+@test "creates the venv on Python >=3.12 and never lets uv download an interpreter" {
     run "$SCRIPT"
     [ "$status" -eq 0 ]
 
     local venv
     venv="$(grep '^--no-config venv ' "$UV_LOG")"
-    [[ "$venv" == *" --python >=3.10 "* ]]
+    [[ "$venv" == *" --python >=3.12 "* ]]
     [[ "$venv" == *" --no-python-downloads "* ]]
     [[ "$venv" == *"/sigstore-venv" ]]
 }
