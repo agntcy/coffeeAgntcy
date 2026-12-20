@@ -29,7 +29,7 @@ teardown() {
     mock_teardown
 }
 
-@test "compiles a universal, hashed, age-gated requirements file for the pinned sigstore on the lowest supported Python, ignoring uv config, and writes it" {
+@test "compiles a universal, hashed, age-gated requirements file for the pinned sigstore on the Python floor, ignoring uv config, and writes it" {
     export UV_BIN="$MOCK_BIN_DIR/uv"
 
     run "$SCRIPT"
@@ -38,7 +38,7 @@ teardown() {
     # shellcheck disable=SC1091
     source "$BATS_TEST_DIRNAME/../../lib/versions.sh"
     [[ "$(cat "$BATS_TEST_TMPDIR/uv.args")" == "--no-config pip compile "* ]]
-    [[ "$(cat "$BATS_TEST_TMPDIR/uv.args")" == *" --universal --generate-hashes --no-header --exclude-newer 14 days --python-version 3.10 -o "* ]]
+    [[ "$(cat "$BATS_TEST_TMPDIR/uv.args")" == *" --universal --generate-hashes --no-header --exclude-newer 14 days --python-version 3.12 -o "* ]]
     [ "$(cat "$BATS_TEST_TMPDIR/seen-input.txt")" = "sigstore==$SIGSTORE_VERSION" ]
     [ "$(cat "$LOCK_DIR/requirements.txt")" = "generated" ]
 }

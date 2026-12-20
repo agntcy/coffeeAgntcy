@@ -23,7 +23,8 @@
 # and all its dependencies are installed into a throwaway venv from
 # scripts/lib/sigstore/requirements.txt with `uv pip install
 # --require-hashes --no-deps --no-build`, ignoring any uv config file. The
-# venv needs Python >=3.10 (what sigstore requires) and is created with
+# venv needs Python >=3.12 (the floor of the sigstore lock, see
+# update_sigstore_lock.bash) and is created with
 # --no-python-downloads, so a machine without a suitable interpreter fails
 # loudly instead of uv fetching an unpinned one. The script refuses to run
 # when that file pins a different sigstore than SIGSTORE_VERSION (regenerate
@@ -105,7 +106,7 @@ for tool in "${ASSET_TOOLS[@]}"; do
         # --no-build: a missing wheel fails instead of fetching build backends
         # that the lock's hashes do not cover; --no-python-downloads: only an
         # interpreter already on the machine is used.
-        "$UV_BIN" --no-config venv --python '>=3.10' --no-python-downloads "$TMP_DIR/sigstore-venv" >&2
+        "$UV_BIN" --no-config venv --python '>=3.12' --no-python-downloads "$TMP_DIR/sigstore-venv" >&2
         "$UV_BIN" --no-config pip install --python "$TMP_DIR/sigstore-venv/bin/python" \
             --require-hashes --no-deps --no-build \
             -r "$SIGSTORE_REQUIREMENTS_FILE" >&2
