@@ -27,7 +27,7 @@
     "@mui/system": "7.3.11",
     "@open-ui-kit/core": "3.2.1",
     "@xyflow/react": "12.12.1",
-    "axios": "1.21.1",
+    "axios": "1.22.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-resizable-panels": "4.24.0",
