@@ -1,6 +1,6 @@
 ## Prerequisites
 
-- Ensure your **Node.js** version is **26.13.1** (`NODE_VERSION` in `scripts/lib/versions.sh`) or higher with **npm** 11.20.0 or higher. Check your version with:
+- Ensure your **Node.js** version is **26.15.0** (`NODE_VERSION` in `scripts/lib/versions.sh`) or higher with **npm** 11.20.0 or higher. Check your version with:
   ```sh
   node -v
   ```

@@ -16,22 +16,22 @@ ACTIONLINT_VERSION="1.7.12"
 # renovate: datasource=github-releases depName=bats-core/bats-core extractVersion=^v(?<version>.*)$
 BATS_VERSION="1.14.0" # bats-core git tag, installed from its own source tarball - not the npm "bats" package version
 # renovate: datasource=github-releases depName=agntcy/dir-mcp versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.*)$
-DIR_MCP_VERSION="1.3.9"
+DIR_MCP_VERSION="1.3.10"
 # renovate: datasource=github-releases depName=helm/helm
-HELM_VERSION="v4.3.2"
+HELM_VERSION="v4.3.3"
 # renovate: datasource=node-version depName=node
-NODE_VERSION="26.13.1"
+NODE_VERSION="26.15.0"
 # renovate: datasource=npm depName=@fission-ai/openspec
-OPENSPEC_VERSION="2.1.0"
+OPENSPEC_VERSION="2.4.0"
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION="44.247.2"
+RENOVATE_VERSION="44.264.1"
 # renovate: datasource=github-releases depName=koalaman/shellcheck extractVersion=^v(?<version>.*)$
-SHELLCHECK_VERSION="0.11.0"
+SHELLCHECK_VERSION="0.12.0"
 # renovate: datasource=github-releases depName=mvdan/sh extractVersion=^v(?<version>.*)$
-SHFMT_VERSION="3.14.1"
+SHFMT_VERSION="3.15.0"
 # renovate: datasource=pypi depName=sigstore
-SIGSTORE_VERSION="4.5.1"
+SIGSTORE_VERSION="4.6.0"
 # renovate: datasource=github-releases depName=go-task/task
-TASK_VERSION="v3.54.0"
+TASK_VERSION="v3.55.0"
 # renovate: datasource=github-releases depName=astral-sh/uv
-UV_VERSION="0.13.8"
+UV_VERSION="0.13.15"
