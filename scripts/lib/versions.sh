@@ -24,7 +24,7 @@ NODE_VERSION="26.13.1"
 # renovate: datasource=npm depName=@fission-ai/openspec
 OPENSPEC_VERSION="2.1.0"
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION="44.247.2"
+RENOVATE_VERSION="45.30.3"
 # renovate: datasource=github-releases depName=koalaman/shellcheck extractVersion=^v(?<version>.*)$
 SHELLCHECK_VERSION="0.11.0"
 # renovate: datasource=github-releases depName=mvdan/sh extractVersion=^v(?<version>.*)$
