@@ -25,36 +25,36 @@
     "@mui/icons-material": "7.3.11",
     "@mui/material": "7.3.11",
     "@mui/system": "7.3.11",
-    "@open-ui-kit/core": "3.2.1",
+    "@open-ui-kit/core": "3.2.6",
     "@xyflow/react": "12.12.1",
     "axios": "1.21.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-resizable-panels": "4.24.0",
+    "react-resizable-panels": "4.27.2",
     "uuid": "14.0.3"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.65.1",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@typescript-eslint/eslint-plugin": "8.73.0",
-    "@typescript-eslint/parser": "8.73.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "eslint": "10.15.0",
-    "eslint-config-prettier": "10.1.8",
+    "@typescript-eslint/eslint-plugin": "8.75.0",
+    "@typescript-eslint/parser": "8.75.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
-    "globals": "17.14.0",
-    "prettier": "3.10.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
     "typescript": "5.9.3",
-    "vite": "8.3.8"
+    "vite": "8.4.2"
   },
   "overrides": {
     "minimatch@10": {
-      "brace-expansion": "5.0.13"
+      "brace-expansion": "5.1.4"
     }
   }
 }
